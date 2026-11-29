@@ -113,13 +113,20 @@ def main() -> int:
                 errors.append("pre-load /health body missing status")
             if path == "/" and (not body or b"<" not in body):
                 errors.append("pre-load / body empty or not markup")
+            if path == "/":
+                if b"login" not in body.lower() and "تسجيل الدخول".encode("utf-8") not in body:
+                    errors.append("pre-load / must serve login.html")
+                if "إدارة الهوية البصرية".encode("utf-8") in body:
+                    errors.append("pre-load / must not serve header-logo settings fragment")
 
         await _lifespan_startup(app)
 
         for path in ("/", "/health"):
-            status, _body = await _get(app, path)
+            status, body = await _get(app, path)
             if status != 200:
                 errors.append(f"post-lifespan GET {path} status {status}")
+            if path == "/" and "إدارة الهوية البصرية".encode("utf-8") in body:
+                errors.append("post-lifespan / must not serve header-logo settings fragment")
 
         # محاكاة فشل التطبيق الكامل: الجذر يبقى 200
         app._app = None

@@ -39,13 +39,13 @@ async def _send_http(
 
 
 def _root_payload() -> tuple[bytes, bytes]:
-    for name in ("index.html", "login.html"):
-        path = _CANVAS / name
-        try:
-            if path.is_file():
-                return path.read_bytes(), b"text/html; charset=utf-8"
-        except OSError:
-            continue
+    # الجذر = صفحة الدخول المألوفة فقط — لا index.html (كان مقطع إعداد ترويسة).
+    path = _CANVAS / "login.html"
+    try:
+        if path.is_file():
+            return path.read_bytes(), b"text/html; charset=utf-8"
+    except OSError:
+        pass
     return _FALLBACK_HTML, b"text/html; charset=utf-8"
 
 
