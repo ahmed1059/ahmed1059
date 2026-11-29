@@ -65,13 +65,62 @@ REGISTERS_DIR = Path(__file__).resolve().parent / "registers_bank"
 _EVIDENCE_FILE = "توثيق شواهد التقويم والاعتماد المدرسي - متوسطة سعد بن الربيع الأنصاري (الردود).xlsx"
 _STAGES = {"ابتدائي", "متوسط", "ثانوي"}
 _GENDERS = {"male", "female"}
-_OFFICIAL_PRINCIPAL_NAME = "نايف بن سمير حجيف المخلفي"
-_DUAL_ROLES = {
-    "1009058346": ["محضر مختبر علوم", "أمين مصادر تعلم ومحضر معمل حاسب"],
-    "1008379958": ["مسؤول النظام والقيادة الشاملة", "معلم رياضيات"],
-}
-_ACADEMIC_VICE_NAME = "محمد بن فايز بن هلال الحربي"
-_STUDENTS_VICE_NAME = "خالد بن علي بن حجري العمري"
+# الأسماء والهويات الشخصية تُقرأ من overlay محلي خاص — الحزمة العامة بلا أسماء ثابتة
+_OFFICIAL_PRINCIPAL_NAME = ""
+_DUAL_ROLES: dict[str, list[str]] = {}
+_ACADEMIC_VICE_NAME = ""
+_STUDENTS_VICE_NAME = ""
+_COUNSELOR_NAME = ""
+_ACTIVITY_LEADER_NAME = ""
+
+
+def _leadership_overlay() -> dict:
+    """يحمّل أسماء القيادة من ملف خاص محلي؛ النشر العام يبقى بلا أسماء شخصية ثابتة."""
+    from .runtime_env import published_or_remote_runtime
+
+    if published_or_remote_runtime():
+        return {}
+    path = SCHOOL_DATA / "private" / "leadership_overlay.json"
+    if not path.is_file():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _apply_leadership_overlay() -> None:
+    global _OFFICIAL_PRINCIPAL_NAME, _DUAL_ROLES, _ACADEMIC_VICE_NAME
+    global _STUDENTS_VICE_NAME, _COUNSELOR_NAME, _ACTIVITY_LEADER_NAME
+    data = _leadership_overlay()
+    _OFFICIAL_PRINCIPAL_NAME = str(data.get("principal") or "").strip()
+    _ACADEMIC_VICE_NAME = str(data.get("academic_vice") or "").strip()
+    _STUDENTS_VICE_NAME = str(data.get("students_vice") or "").strip()
+    _COUNSELOR_NAME = str(data.get("counselor") or "").strip()
+    _ACTIVITY_LEADER_NAME = str(data.get("activity_leader") or "").strip()
+    dual = data.get("dual_roles") or {}
+    _DUAL_ROLES = {
+        str(nid): [str(r) for r in (roles or []) if str(r).strip()]
+        for nid, roles in dual.items()
+        if str(nid).strip()
+    } if isinstance(dual, dict) else {}
+
+
+_apply_leadership_overlay()
+
+
+def _evidence_workbook_path() -> Path:
+    """مسار ملف الشواهد: private محلياً، ولا يُشحن في النشر العام."""
+    from .runtime_env import published_or_remote_runtime
+
+    private = SCHOOL_DATA / "private" / _EVIDENCE_FILE
+    public = SCHOOL_DATA / _EVIDENCE_FILE
+    if published_or_remote_runtime():
+        return public
+    if private.is_file():
+        return private
+    return public
 
 
 @asynccontextmanager
@@ -676,13 +725,19 @@ class DeckTombstoneBody(BaseModel):
 _DECK_CELL_FIELDS = {"title", "execution_method", "execution_time", "evidence", "executor"}
 
 
-_DECK_ROLES = {
-    "principal": ("مدير المدرسة", "نايف بن سمير بن حجيف الحربي"),
-    "vice_teachers": ("وكيل الشؤون التعليمية", "محمد بن فايز بن هلال الحربي"),
-    "vice_students": ("وكيل شؤون الطلاب", "خالد بن علي بن حجري العمري"),
-    "student_counselor": ("الموجه الطلابي", "منور بن محمد بن عليان اللهيبي"),
-    "activity_leader": ("رائد النشاط الطلابي", "محمد حامد عماش السهلي"),
-}
+def _deck_roles() -> dict[str, tuple[str, str]]:
+    """ألقاب الأدوار مع الأسماء من الـ overlay المحلي فقط."""
+    _apply_leadership_overlay()
+    return {
+        "principal": ("مدير المدرسة", _OFFICIAL_PRINCIPAL_NAME),
+        "vice_teachers": ("وكيل الشؤون التعليمية", _ACADEMIC_VICE_NAME),
+        "vice_students": ("وكيل شؤون الطلاب", _STUDENTS_VICE_NAME),
+        "student_counselor": ("الموجه الطلابي", _COUNSELOR_NAME),
+        "activity_leader": ("رائد النشاط الطلابي", _ACTIVITY_LEADER_NAME),
+    }
+
+
+_DECK_ROLES = _deck_roles()
 
 
 def _stage_label(explicit: str, school_name: str) -> str:
@@ -799,8 +854,6 @@ def _planning_team(requested: list[DeckTeammate], names_resolved: bool = False) 
             title = _DECK_ROLES[item.role_id][0]
         if not title and not name:
             continue
-        if name == "فهد حنيف بن محمد العمري":
-            name = "منور بن محمد بن عليان اللهيبي"
         rows.append({"title": title, "name": name})
     return rows
 
@@ -893,15 +946,23 @@ def _calendar_year() -> dict:
 
 
 def _excel_file(filename: str) -> Path:
-    """يبني مسار الملف داخل School_Data ويرفض الخروج من المجلد."""
+    """يبني مسار الملف داخل School_Data أو private محلياً، ويرفض الخروج من المجلد."""
+    from .runtime_env import published_or_remote_runtime
+
     if not filename or Path(filename).name != filename:
         raise HTTPException(status_code=400, detail="اسم ملف الإكسل غير صالح")
-    path = (SCHOOL_DATA / filename).resolve()
-    if path.parent != SCHOOL_DATA.resolve():
-        raise HTTPException(status_code=400, detail="اسم ملف الإكسل غير صالح")
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="ملف الإكسل غير موجود")
-    return path
+    candidates = []
+    if not published_or_remote_runtime():
+        candidates.append((SCHOOL_DATA / "private" / filename).resolve())
+    candidates.append((SCHOOL_DATA / filename).resolve())
+    root = SCHOOL_DATA.resolve()
+    private_root = (SCHOOL_DATA / "private").resolve()
+    for path in candidates:
+        if path.parent not in {root, private_root}:
+            raise HTTPException(status_code=400, detail="اسم ملف الإكسل غير صالح")
+        if path.is_file():
+            return path
+    raise HTTPException(status_code=404, detail="ملف الإكسل غير موجود")
 
 
 def _staff_directory_people() -> list[dict]:
@@ -1726,7 +1787,8 @@ def generate_plans_api(body: GeneratePlansRequest, x_session_token: str = Header
         excel_path=str(excel_path),
         weeks_count=weeks_count,
     )
-    evidence_path = SCHOOL_DATA / _EVIDENCE_FILE
+    _apply_leadership_overlay()
+    evidence_path = _evidence_workbook_path()
     deputies = []
     teachers = []
     principal = {}
@@ -2018,12 +2080,14 @@ def _copy_people(people):
 
 def _evidence_directory():
     """يقرأ المدير والوكيلين وكامل المنسوبين من ملف الردود الرسمي."""
-    path = SCHOOL_DATA / _EVIDENCE_FILE
+    _apply_leadership_overlay()
+    path = _evidence_workbook_path()
     if not path.is_file():
         return {"name": "", "id": ""}, [], [], []
     parsed = parse_evidence_staff(path)
     principal = dict(parsed.get("principal") or {"name": "", "id": ""})
-    principal["name"] = _OFFICIAL_PRINCIPAL_NAME
+    if _OFFICIAL_PRINCIPAL_NAME:
+        principal["name"] = _OFFICIAL_PRINCIPAL_NAME
     return (
         principal,
         _copy_people(parsed.get("teachers", [])),

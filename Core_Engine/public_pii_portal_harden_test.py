@@ -78,6 +78,7 @@ def main() -> int:
         "Core_Engine/database/private/",
         "School_Data/imports/_pending/",
         "School_Data/imports/*.xlsx",
+        "School_Data/*.xlsx",
         "School_Data/signatures/",
     ):
         if marker not in gitignore:
