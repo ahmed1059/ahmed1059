@@ -373,6 +373,17 @@ def _require_portal(token: str, actor_types: tuple[str, ...] | None = None) -> d
         connection.close()
 
 
+def portal_token_active(token: str) -> bool:
+    """للبوابة المحيطية: True فقط إن وُجدت جلسة بوابة سارية في portal_sessions."""
+    try:
+        _require_portal(token)
+        return True
+    except HTTPException:
+        return False
+    except Exception:
+        return False
+
+
 def _create_session(connection, actor_type: str, actor_key: str, student_nid: str, display_name: str, payload: dict) -> dict:
     token = secrets.token_urlsafe(24)
     created = _now()

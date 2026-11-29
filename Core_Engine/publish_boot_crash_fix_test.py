@@ -42,10 +42,13 @@ def main() -> int:
     app_src = (ROOT / "Core_Engine" / "app.py").read_text(encoding="utf-8")
     if "_boot_background" not in app_src:
         errors.append("lifespan must boot database in background")
-    if "except Exception:\n        return await call_next(request)" not in app_src.replace("\r\n", "\n"):
-        # soft check — middleware fail-open
-        if "return await call_next(request)" not in app_src[app_src.index("require_api_identity") :]:
-            errors.append("require_api_identity must fail open")
+    gate = app_src[app_src.index("async def require_api_identity") : app_src.index("async def protect_sensitive_static")]
+    if "portal_token_active" not in gate:
+        errors.append("require_api_identity must validate portal tokens")
+    # fail-closed: آخر except يجب ألا يمرّر الطلب
+    tail = gate[gate.rfind("except Exception") :]
+    if "call_next" in tail:
+        errors.append("require_api_identity must fail closed on exception")
     if (ROOT / "Core_Engine" / "1.py").exists():
         errors.append("Core_Engine/1.py is invalid Python and must not ship")
 
