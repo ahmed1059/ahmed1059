@@ -112,7 +112,9 @@ def _iso(dt: datetime | None = None) -> str:
 
 
 def mask_nid(value: str, tail: int = 3) -> str:
-    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    from .portal_ssot import western_digits
+
+    digits = western_digits(value)
     if not digits:
         return ""
     if len(digits) <= tail:

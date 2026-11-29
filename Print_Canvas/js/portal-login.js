@@ -59,17 +59,21 @@
         nidInput && typeof nidInput._nidGet === "function"
           ? nidInput._nidGet()
           : westernDigits(nidInput && nidInput.value);
-      var last4 = westernDigits(document.getElementById("student-last4").value).slice(-4);
+      var phone = (document.getElementById("student-guardian-phone").value || "").trim();
       var qr = (document.getElementById("student-qr").value || "").trim();
-      if (last4.length !== 4 || (!nid && !qr)) {
-        message.textContent = "أدخل الهوية (أو رمز QR) مع آخر ٤ أرقام من جوال ولي الأمر.";
+      if (!nid || !phone) {
+        message.textContent = "أدخل الهوية الوطنية وجوال ولي الأمر بالكامل.";
         return;
       }
       message.textContent = "جارٍ التحقق…";
       fetch("/api/portal/login/student", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ national_id: nid, phone_last4: last4, qr_code: qr })
+        body: JSON.stringify({
+          national_id: nid,
+          guardian_phone: phone,
+          qr_code: qr
+        })
       })
         .then(function (response) {
           return response.json().then(function (payload) {
@@ -108,15 +112,20 @@
         childInput && typeof childInput._nidGet === "function"
           ? childInput._nidGet()
           : westernDigits(childInput && childInput.value);
-      if (!phone || !childNid) {
-        message.textContent = "أدخل جوال ولي الأمر ورقم هوية أحد الأبناء.";
+      var tail = westernDigits(document.getElementById("parent-child-nid-tail").value).slice(-4);
+      if (!phone || !childNid || tail.length !== 4) {
+        message.textContent = "أدخل الجوال وهوية الابن وآخر ٤ من هويته.";
         return;
       }
       message.textContent = "جارٍ التحقق…";
       fetch("/api/portal/login/parent", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ phone: phone, student_national_id: childNid })
+        body: JSON.stringify({
+          phone: phone,
+          student_national_id: childNid,
+          student_nid_tail: tail
+        })
       })
         .then(function (response) {
           return response.json().then(function (payload) {

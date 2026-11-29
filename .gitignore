@@ -58,3 +58,9 @@ School_Data/assets/pen_*.png
 School_Data/assets/ص*.jpg
 School_Data/assets/صورة2.jpg
 School_Data/.initial_admin_password
+
+# بيانات شخصية تشغيلية — لا تُشحن في حزمة النشر العام
+data/private/
+School_Data/private/
+Print_Canvas/banks/private/
+School_Data/imports/_pending/

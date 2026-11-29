@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY_PATHS = [
+    ROOT / "Print_Canvas" / "banks" / "private" / "students_registry.json",
     ROOT / "Print_Canvas" / "banks" / "students_registry.json",
     ROOT / "Core_Engine" / "database" / "students_registry.json",
 ]
@@ -33,8 +34,14 @@ def _now() -> str:
 
 
 def _load_registry() -> list[dict]:
+    from .runtime_env import published_or_remote_runtime
+
+    published = published_or_remote_runtime()
     for path in REGISTRY_PATHS:
         if not path.is_file():
+            continue
+        # النشر العام لا يقرأ مجلد private حتى لو وُجد على القرص
+        if published and "private" in path.parts:
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))

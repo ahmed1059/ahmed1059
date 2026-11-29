@@ -10,7 +10,9 @@ from pathlib import Path
 from .database import connect
 
 ROOT = Path(__file__).resolve().parents[1]
-SEED = ROOT / "data" / "pilot-1448-seed.json"
+SEED_PUBLIC = ROOT / "data" / "pilot-1448-seed.json"
+SEED_PRIVATE = ROOT / "data" / "private" / "pilot-1448-seed.json"
+SEED = SEED_PRIVATE if SEED_PRIVATE.is_file() else SEED_PUBLIC
 
 FILTERS = (
     ("teacher_documents", "source LIKE 'pilot-1448%'"),
@@ -31,12 +33,46 @@ FILTERS = (
 )
 
 
+def seed_path() -> Path:
+    from .runtime_env import published_or_remote_runtime
+
+    if published_or_remote_runtime():
+        return SEED_PUBLIC
+    return SEED_PRIVATE if SEED_PRIVATE.is_file() else SEED_PUBLIC
+
+
 def seed_exists() -> bool:
-    return SEED.is_file()
+    path = seed_path()
+    if not path.is_file():
+        return False
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    tables = payload.get("tables") if isinstance(payload, dict) else None
+    if not isinstance(tables, dict):
+        return False
+    # البذرة العامة الفارغة لا تُعدّ موجودة للزرع
+    return any(isinstance(rows, list) and rows for rows in tables.values())
 
 
 def load_seed() -> dict:
-    return json.loads(SEED.read_text(encoding="utf-8"))
+    return json.loads(seed_path().read_text(encoding="utf-8"))
+
+
+def allow_auto_import() -> bool:
+    """يمنع الاستيراد التلقائي في النشر العام حتى لا تُحقن هويات حقيقية عند التشغيل."""
+    from .runtime_env import published_or_remote_runtime
+
+    if published_or_remote_runtime():
+        return False
+    if str(__import__("os").environ.get("SKIP_PILOT_SEED") or "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }:
+        return False
+    return seed_exists()
 
 
 def _count(connection: sqlite3.Connection, table: str, where: str) -> int:

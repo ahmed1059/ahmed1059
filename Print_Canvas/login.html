@@ -72,11 +72,11 @@
                     </form>
 
                     <form id="student-login-form" class="portal-gate-panel" data-gate-panel="student" autocomplete="off">
-                        <p>ادخل برقم الهوية الوطنية وآخر ٤ أرقام من جوال ولي الأمر. رمز QR Pass اختياري للمساعدة في التعرف ولا يغني عن آخر ٤ أرقام.</p>
+                        <p>ادخل رقم الهوية الوطنية وجوال ولي الأمر المسجّل في نور بالكامل. رمز QR اختياري ولا يغني عن الجوال والهوية.</p>
                         <label for="student-nid">رقم الهوية الوطنية</label>
                         <input id="student-nid" name="student-nid-masked" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="يُعرض مقنّعاً (آخر ٣ أرقام)">
-                        <label for="student-last4">آخر ٤ أرقام من جوال ولي الأمر</label>
-                        <input id="student-last4" name="student_last4" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="مثال: ٢٦١٩" dir="ltr">
+                        <label for="student-guardian-phone">جوال ولي الأمر (كامل)</label>
+                        <input id="student-guardian-phone" name="student_guardian_phone" type="text" inputmode="tel" autocomplete="off" placeholder="05xxxxxxxx أو 9665xxxxxxxx" dir="ltr">
                         <label for="student-qr">رمز بطاقة QR Pass (اختياري)</label>
                         <input id="student-qr" name="student_qr" type="text" autocomplete="off" placeholder="NAFS-…" dir="ltr">
                         <div class="login-actions">
@@ -86,11 +86,13 @@
                     </form>
 
                     <form id="parent-login-form" class="portal-gate-panel" data-gate-panel="parent" autocomplete="off">
-                        <p>ادخل رقم جوال ولي الأمر المسجّل في نور مع رقم هوية أحد الأبناء المرتبطين بهذا الجوال.</p>
+                        <p>ادخل جوال ولي الأمر وهوية أحد الأبناء وتأكيد آخر ٤ أرقام من هوية الابن.</p>
                         <label for="parent-phone">رقم جوال ولي الأمر</label>
                         <input id="parent-phone" name="parent_phone" type="text" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx أو 9665xxxxxxxx" dir="ltr">
                         <label for="parent-child-nid">رقم هوية أحد الأبناء</label>
                         <input id="parent-child-nid" name="parent-child-nid-masked" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="يُعرض مقنّعاً (آخر ٣ أرقام)">
+                        <label for="parent-child-nid-tail">آخر ٤ من هوية الابن</label>
+                        <input id="parent-child-nid-tail" name="parent_child_nid_tail" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="مثال: ٩٢٧٧" dir="ltr">
                         <div class="login-actions">
                             <button class="btn-unified-primary" type="submit">دخول بوابة ولي الأمر</button>
                         </div>
