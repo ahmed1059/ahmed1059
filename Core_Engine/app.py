@@ -403,14 +403,15 @@ async def events_socket(websocket: WebSocket):
 @app.get("/api/trial-launch")
 def trial_launch_api():
     """حالة الإطلاق التجريبي — بلا كلمة مرور في الاستجابة، ومعطّل في النشر بلا TRIAL_PASSWORD."""
-    from .access import load_trial_config, trial_password_from_env
+    from .access import load_trial_config, trial_password_for_runtime
     from .runtime_env import published_or_remote_runtime
 
     cfg = load_trial_config()
-    secret = trial_password_from_env()
+    secret = trial_password_for_runtime()
     enabled = bool(cfg.get("enabled")) and bool(secret)
     if published_or_remote_runtime() and not secret:
         enabled = False
+    # لا تُرجع نص الإعداد إن تعطّل — قد يلمّح لكلمة ثابتة
     payload = {
         "enabled": enabled,
         "title": (cfg.get("title") or "") if enabled else "",

@@ -12,8 +12,6 @@ from pathlib import Path
 LOGIN_MAX_FAILURES = 5
 LOGIN_LOCK_MINUTES = 15
 STAFF_PICK_TTL_MINUTES = 20
-# رمز التجربة الابتدائي المعتمد (١٤٤٨) — استثناء طول فقط قبل إلزام التغيير إلى ≥٨
-TRIAL_BOOTSTRAP_PASSWORD = "1448"
 
 BACKUP_NAME = re.compile(r"^school_1059_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(?:-\d{2})?\.db$")
 # توحيد الأرقام الهندية ٠–٩ إلى ASCII للتخزين والمطابقة (الدخول لا يفشل بسبب شكل الرقم)
@@ -27,19 +25,26 @@ def normalize_national_id(value: str) -> str:
 
 
 def trial_password_from_env():
-    """كلمة تجربة: من TRIAL_PASSWORD أو الرمز الابتدائي ١٤٤٨ عند تفعيل الإطلاق التجريبي."""
-    configured = str(os.environ.get("TRIAL_PASSWORD") or "").strip()
-    if configured:
-        return configured
-    if load_trial_config().get("enabled"):
-        return TRIAL_BOOTSTRAP_PASSWORD
-    return ""
+    """كلمة التجربة من سر البيئة TRIAL_PASSWORD فقط — لا قيمة افتراضية في الحزمة."""
+    return str(os.environ.get("TRIAL_PASSWORD") or "").strip()
+
+
+def trial_password_for_runtime():
+    """كلمة تجربة صالحة للاستخدام: على المضيف العام تُرفض إن نقصت أو ضعفت (<٨)."""
+    secret = trial_password_from_env()
+    if not secret:
+        return ""
+    from .runtime_env import published_or_remote_runtime
+
+    if published_or_remote_runtime() and len(secret) < 8:
+        return ""
+    return secret
 
 
 def is_trial_bootstrap_password(password: str) -> bool:
-    """هل الكلمة هي رمز التجربة الابتدائي المعتمد في وضع التجربة؟"""
+    """هل الكلمة تطابق TRIAL_PASSWORD الصالح على هذا المضيف؟"""
     secret = str(password or "")
-    trial = trial_password_from_env()
+    trial = trial_password_for_runtime()
     if not trial:
         return False
     return secrets.compare_digest(secret, trial)
@@ -107,11 +112,16 @@ def seed_trial_accounts(connection=None, password=None, overwrite=False):
     updated = 0
     skipped = 0
     try:
-        secret = str(password or trial_password_from_env() or "").strip()
+        secret = str(password or trial_password_for_runtime() or "").strip()
         if not secret:
-            raise ValueError("عيّن TRIAL_PASSWORD أو فعّل الإطلاق التجريبي (الرمز الابتدائي ١٤٤٨)")
-        if len(secret) < 8 and secret != TRIAL_BOOTSTRAP_PASSWORD:
-            raise ValueError("كلمة التجربة إما ١٤٤٨ (رمز ابتدائي) أو ٨ أحرف على الأقل")
+            raise ValueError(
+                "عيّن TRIAL_PASSWORD في الأسرار (٨ أحرف على الأقل على المضيف العام) قبل بذر التجربة"
+            )
+        if len(secret) < 8:
+            from .runtime_env import published_or_remote_runtime
+
+            if published_or_remote_runtime():
+                raise ValueError("على المضيف العام يجب أن تكون TRIAL_PASSWORD ٨ أحرف على الأقل")
         stored = hash_password(secret)
         owner_nid = normalize_national_id(os.environ.get("PORTAL_OWNER_NID") or "")
         rows = connection.execute(
@@ -168,7 +178,7 @@ def seed_trial_accounts(connection=None, password=None, overwrite=False):
             "skipped": skipped,
             "total": len(rows),
             "password_set": True,
-            "bootstrap": secret == TRIAL_BOOTSTRAP_PASSWORD,
+            "from_env": True,
         }
     finally:
         if own:
@@ -354,12 +364,16 @@ def prepare_access(connection):
             "UPDATE school_programs SET is_deleted = 1 WHERE id = 3 AND COALESCE(is_deleted, 0) = 0"
         )
     cfg = load_trial_config()
-    if cfg.get("enabled") and cfg.get("seed_accounts") and trial_password_from_env():
-        seed_trial_accounts(
-            connection,
-            password=trial_password_from_env(),
-            overwrite=bool(cfg.get("overwrite_passwords")),
-        )
+    # على المضيف العام: لا بذر تلقائي — البذر عبر تصفير الإدارة فقط مع TRIAL_PASSWORD قوية
+    if cfg.get("enabled") and cfg.get("seed_accounts") and trial_password_for_runtime():
+        from .runtime_env import published_or_remote_runtime
+
+        if not published_or_remote_runtime():
+            seed_trial_accounts(
+                connection,
+                password=trial_password_for_runtime(),
+                overwrite=bool(cfg.get("overwrite_passwords")),
+            )
 
 
 def _user_row(connection, national_id):
@@ -684,7 +698,7 @@ def change_own_password(national_id, password):
     if len(secret) < 8:
         raise ValueError("كلمة المرور لا تقل عن 8 أحرف")
     if is_trial_bootstrap_password(secret):
-        raise ValueError("اختر كلمة غير كلمة التجربة الابتدائية (١٤٤٨)")
+        raise ValueError("اختر كلمة غير كلمة التجربة")
     connection = _connect()
     try:
         current = connection.execute(
