@@ -230,7 +230,7 @@ fetch("/api/trial-launch", { cache: "no-store" })
             return;
         }
         banner.hidden = false;
-        banner.textContent = "وضع التجربة مفعّل. استخدم بياناتك الفردية من الإدارة، ثم عيّن كلمة خاصة بك عند الطلب.";
+        banner.textContent = "وضع التجربة مفعّل. للمنسوبين الرمز الابتدائي ١٤٤٨ ثم غيّره فوراً إلى ٨ أحرف على الأقل. الطالب وولي الأمر: هوية + جوال.";
     })
     .catch(function () {});
 

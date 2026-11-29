@@ -12,6 +12,8 @@ from pathlib import Path
 LOGIN_MAX_FAILURES = 5
 LOGIN_LOCK_MINUTES = 15
 STAFF_PICK_TTL_MINUTES = 20
+# رمز التجربة الابتدائي المعتمد (١٤٤٨) — استثناء طول فقط قبل إلزام التغيير إلى ≥٨
+TRIAL_BOOTSTRAP_PASSWORD = "1448"
 
 BACKUP_NAME = re.compile(r"^school_1059_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(?:-\d{2})?\.db$")
 # توحيد الأرقام الهندية ٠–٩ إلى ASCII للتخزين والمطابقة (الدخول لا يفشل بسبب شكل الرقم)
@@ -25,8 +27,22 @@ def normalize_national_id(value: str) -> str:
 
 
 def trial_password_from_env():
-    """كلمة تجربة من البيئة فقط — لا تُقرأ من ملف مرفوع."""
-    return str(os.environ.get("TRIAL_PASSWORD") or "").strip()
+    """كلمة تجربة: من TRIAL_PASSWORD أو الرمز الابتدائي ١٤٤٨ عند تفعيل الإطلاق التجريبي."""
+    configured = str(os.environ.get("TRIAL_PASSWORD") or "").strip()
+    if configured:
+        return configured
+    if load_trial_config().get("enabled"):
+        return TRIAL_BOOTSTRAP_PASSWORD
+    return ""
+
+
+def is_trial_bootstrap_password(password: str) -> bool:
+    """هل الكلمة هي رمز التجربة الابتدائي المعتمد في وضع التجربة؟"""
+    secret = str(password or "")
+    trial = trial_password_from_env()
+    if not trial:
+        return False
+    return secrets.compare_digest(secret, trial)
 
 
 def initial_admin_password():
@@ -91,11 +107,13 @@ def seed_trial_accounts(connection=None, password=None, overwrite=False):
     updated = 0
     skipped = 0
     try:
-        cfg = load_trial_config()
         secret = str(password or trial_password_from_env() or "").strip()
-        if len(secret) < 8:
-            raise ValueError("عيّن TRIAL_PASSWORD في البيئة (8 أحرف على الأقل)")
+        if not secret:
+            raise ValueError("عيّن TRIAL_PASSWORD أو فعّل الإطلاق التجريبي (الرمز الابتدائي ١٤٤٨)")
+        if len(secret) < 8 and secret != TRIAL_BOOTSTRAP_PASSWORD:
+            raise ValueError("كلمة التجربة إما ١٤٤٨ (رمز ابتدائي) أو ٨ أحرف على الأقل")
         stored = hash_password(secret)
+        owner_nid = normalize_national_id(os.environ.get("PORTAL_OWNER_NID") or "")
         rows = connection.execute(
             """
             SELECT national_id, name, role, specialty
@@ -105,8 +123,12 @@ def seed_trial_accounts(connection=None, password=None, overwrite=False):
             """
         ).fetchall()
         for national_id, name, role, specialty in rows:
-            identity = str(national_id or "").strip()
+            identity = normalize_national_id(national_id)
             if not identity:
+                skipped += 1
+                continue
+            # لا تُستبدل كلمة مالك المنظومة من أسرار النشر
+            if owner_nid and identity == owner_nid:
                 skipped += 1
                 continue
             current = connection.execute(
@@ -121,7 +143,8 @@ def seed_trial_accounts(connection=None, password=None, overwrite=False):
                 connection.execute(
                     """
                     UPDATE users
-                    SET password_hash = ?, name = ?, role = ?, specialty = ?
+                    SET password_hash = ?, name = ?, role = ?, specialty = ?,
+                        failed_attempts = 0, locked_until = ''
                     WHERE national_id = ?
                     """,
                     (stored, name or "", role or "", specialty or "", identity),
@@ -131,8 +154,8 @@ def seed_trial_accounts(connection=None, password=None, overwrite=False):
                 connection.execute(
                     """
                     INSERT INTO users (
-                        national_id, name, role, specialty, password_hash, failed_attempts
-                    ) VALUES (?, ?, ?, ?, ?, 0)
+                        national_id, name, role, specialty, password_hash, failed_attempts, is_active
+                    ) VALUES (?, ?, ?, ?, ?, 0, 1)
                     """,
                     (identity, name or "", role or "", specialty or "", stored),
                 )
@@ -145,6 +168,7 @@ def seed_trial_accounts(connection=None, password=None, overwrite=False):
             "skipped": skipped,
             "total": len(rows),
             "password_set": True,
+            "bootstrap": secret == TRIAL_BOOTSTRAP_PASSWORD,
         }
     finally:
         if own:
@@ -502,9 +526,8 @@ def login(national_id, password, pick_token: str = ""):
         token = secrets.token_urlsafe(32)
         moment = datetime.now().replace(microsecond=0).isoformat(sep=" ")
         cfg = load_trial_config()
-        trial = str(cfg.get("password") or "")
         limited = 0
-        if not cfg.get("open_all_windows") and trial and secrets.compare_digest(str(password or ""), trial):
+        if not cfg.get("open_all_windows") and is_trial_bootstrap_password(str(password or "")):
             limited = 1
         connection.execute(
             """
@@ -656,13 +679,12 @@ def require_principal(token):
 
 def change_own_password(national_id, password):
     """يبدّل كلمة الحساب وحده، ولا يمس الدور ولا سجل المنسوبين."""
-    identity = str(national_id or "").strip()
+    identity = normalize_national_id(national_id)
     secret = str(password or "")
     if len(secret) < 8:
         raise ValueError("كلمة المرور لا تقل عن 8 أحرف")
-    trial = trial_password_from_env()
-    if trial and secrets.compare_digest(secret, trial):
-        raise ValueError("اختر كلمة غير كلمة التجربة")
+    if is_trial_bootstrap_password(secret):
+        raise ValueError("اختر كلمة غير كلمة التجربة الابتدائية (١٤٤٨)")
     connection = _connect()
     try:
         current = connection.execute(
