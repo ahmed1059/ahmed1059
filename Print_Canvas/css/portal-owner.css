@@ -1,0 +1,263 @@
+@import url("portal-student.css?v=p16");
+
+.owner-layout {
+  display: grid;
+  gap: 14px;
+}
+
+.owner-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.owner-panel { display: none; }
+.owner-panel.is-active { display: block; }
+
+.owner-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.owner-form label {
+  font-size: 13px;
+  color: #5c675f;
+}
+
+.owner-form input,
+.owner-form select,
+.owner-form textarea {
+  border: 1px solid #c9d7d3;
+  border-radius: 8px;
+  padding: 9px 10px;
+  font: inherit;
+}
+
+.owner-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.owner-table th,
+.owner-table td {
+  border: 1px solid #c9d7d3;
+  padding: 8px;
+  text-align: right;
+}
+
+.owner-table th {
+  background: #f3f7f6;
+  color: #0b5e56;
+}
+
+.owner-print {
+  border: 2px solid #005a53;
+  padding: 16px;
+  background: #fff;
+  margin-top: 12px;
+}
+
+.owner-print h3 {
+  color: #0b5e56;
+  margin: 0 0 8px;
+}
+
+.peek-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.peek-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1px solid #b7e4d8;
+  color: #0b5e56;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.peek-chip.is-hot {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+.peek-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.peek-status.is-open {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.peek-status.is-recovering {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.peek-status.is-recovered {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.peek-etec {
+  display: inline-block;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clinic-card {
+  border: 1px solid #c9d7d3;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0 0 10px;
+  background: #fafcfb;
+}
+
+.clinic-card h3 {
+  margin: 0 0 6px;
+  color: #0b5e56;
+  font-size: 16px;
+}
+
+.clinic-card .clinic-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+
+.clinic-card.is-open {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.clinic-worksheet {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #b7e4d8;
+  border-radius: 12px;
+  background: #f3faf7;
+}
+
+.clinic-worksheet ol {
+  margin: 8px 0 0;
+  padding-inline-start: 22px;
+}
+
+.clinic-worksheet li {
+  margin: 0 0 8px;
+}
+
+.counselor-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.counselor-legend .peek-chip {
+  background: #f0f9ff;
+  border-color: #bae6fd;
+  color: #0c4a6e;
+}
+
+.counselor-card {
+  border: 1px solid #c9d7d3;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0 0 10px;
+  background: #fafcfb;
+}
+
+.counselor-card h4 {
+  margin: 0 0 6px;
+  color: #0b5e56;
+  font-size: 15px;
+}
+
+.counselor-card .counselor-msg {
+  margin: 6px 0;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  color: #1f2937;
+}
+
+.counselor-card textarea {
+  width: 100%;
+  min-height: 64px;
+  border: 1px solid #c9d7d3;
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  margin: 6px 0;
+}
+
+.counselor-card .counselor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.counselor-card select {
+  border: 1px solid #c9d7d3;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+}
+
+.counselor-rules {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #b7e4d8;
+  border-radius: 12px;
+  background: #f3faf7;
+}
+
+.counselor-rules table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.counselor-rules th,
+.counselor-rules td {
+  border: 1px solid #c9d7d3;
+  padding: 7px 8px;
+  text-align: right;
+}
+
+.counselor-rules th {
+  background: #e8f5f1;
+  color: #0b5e56;
+}
+
+.survey-stats-filters .survey-sensitive-toggle { display:flex; align-items:center; gap:8px; margin:8px 0; font-size:13px; color:#5c675f; }
+.survey-stats-groups { display:grid; gap:12px; margin:12px 0; }
+.survey-stats-card { border:1px solid #c9d7d3; border-radius:12px; padding:10px 12px; background:#f8fbfa; }
+.survey-stats-card h3 { margin:0 0 8px; font-size:16px; color:#0b5e56; }
+.survey-stats-items article { border:1px solid #e2e8f0; border-radius:12px; padding:10px; margin-bottom:10px; background:#fff; }
+.survey-stats-items .delta-up { color:#15803d; font-weight:700; }
+.survey-stats-items .delta-down { color:#b91c1c; font-weight:700; }
+.survey-stats-items .delta-flat { color:#64748b; }
+.survey-stats-items table { width:100%; border-collapse:collapse; font-size:12.5px; }
+.survey-stats-items th,.survey-stats-items td { border:1px solid #e2e8f0; padding:6px 7px; text-align:right; }
+.survey-stats-items th { background:#eef7f4; color:#0b5e56; }
+.survey-sensitive-badge { display:inline-block; margin-inline-start:6px; font-size:11px; color:#9a3412; background:#ffedd5; padding:2px 6px; border-radius:999px; }

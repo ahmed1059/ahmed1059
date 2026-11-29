@@ -1,0 +1,374 @@
+/* نواتج التعلم ونافس — الوحدة 3-أ */
+#view-nafes .aj-nafs-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+#view-nafes .aj-nafs-card {
+  background: #fff;
+  border: 1px solid #c9d7d3;
+  border-radius: 10px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+
+#view-nafes .aj-nafs-card span {
+  display: block;
+  font-size: 13px;
+  color: #5c675f;
+  margin-bottom: 6px;
+}
+
+#view-nafes .aj-nafs-card strong {
+  display: block;
+  font-size: 22px;
+  font-weight: 800;
+  color: #0b5e56;
+  line-height: 1.2;
+}
+
+#view-nafes .aj-nafs-card.is-priority {
+  border-color: #0b5e56;
+  box-shadow: inset 0 0 0 1px #0b5e56;
+}
+
+#view-nafes .aj-group-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0b5e56;
+  margin: 18px 0 10px;
+}
+
+#view-nafes .aj-nafs-domains {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+#view-nafes .aj-nafs-domain {
+  background: #fff;
+  border: 1px solid #c9d7d3;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+#view-nafes .aj-nafs-domain h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #0b5e56;
+}
+
+#view-nafes .aj-nafs-domain p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #5c675f;
+}
+
+#view-nafes .aj-nafs-domain .aj-nafs-score {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0b5e56;
+}
+
+#view-nafes .aj-nafs-domain.is-first {
+  border-color: #0b5e56;
+}
+
+#view-nafes .aj-nafs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 16px;
+}
+
+#view-nafes .aj-nafs-list,
+#view-nafes .aj-nafs-table-wrap {
+  background: #fff;
+  border: 1px solid #c9d7d3;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+}
+
+#view-nafes .aj-nafs-list ul {
+  margin: 0;
+  padding: 0 18px 0 0;
+}
+
+#view-nafes .aj-nafs-list li {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #24312c;
+}
+
+#view-nafes .aj-nafs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+#view-nafes .aj-nafs-table th,
+#view-nafes .aj-nafs-table td {
+  border: 1px solid #c9d7d3;
+  padding: 8px 10px;
+  text-align: right;
+}
+
+#view-nafes .aj-nafs-table th {
+  background: #f3f7f6;
+  color: #0b5e56;
+  font-weight: 700;
+}
+
+#view-nafes .aj-nafs-empty {
+  margin: 0;
+  font-size: 13px;
+  color: #5c675f;
+}
+
+#view-nafes .aj-status.is-error {
+  color: #8a1f1f;
+}
+
+@media (max-width: 960px) {
+  #view-nafes .aj-nafs-summary,
+  #view-nafes .aj-nafs-domains {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  #view-nafes .aj-nafs-summary,
+  #view-nafes .aj-nafs-domains {
+    grid-template-columns: 1fr;
+  }
+}
+
+#view-nafes .aj-nafs-panel {
+  background: #fff;
+  border: 1px solid #c9d7d3;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin: 0 0 14px;
+}
+
+#view-nafes .aj-nafs-whatif-grid {
+  display: grid;
+  gap: 12px;
+}
+
+#view-nafes .aj-nafs-slider {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: #5c675f;
+}
+
+#view-nafes .aj-nafs-slider input[type="range"] {
+  width: 100%;
+  accent-color: #0b5e56;
+}
+
+#view-nafes .aj-nafs-whatif-result {
+  margin: 12px 0 8px;
+  font-size: 14px;
+  color: #24312c;
+}
+
+#view-nafes .aj-nafs-check {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: #5c675f;
+}
+
+#view-nafes .aj-nafs-bank-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+#view-nafes .aj-nafs-bank-list {
+  display: grid;
+  gap: 12px;
+  max-height: 520px;
+  overflow: auto;
+}
+
+#view-nafes .aj-nafs-q {
+  border: 1px solid #d7e3df;
+  border-radius: 8px;
+  padding: 12px;
+  background: #fafcfb;
+}
+
+#view-nafes .aj-nafs-q header {
+  font-size: 13px;
+  color: #0b5e56;
+  margin-bottom: 8px;
+}
+
+#view-nafes .aj-nafs-passage {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  background: #fff;
+  border-right: 3px solid #0b5e56;
+  font-size: 12.5px;
+  color: #24312c;
+}
+
+#view-nafes .aj-nafs-stem {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: #24312c;
+  font-weight: 600;
+}
+
+#view-nafes .aj-nafs-choices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+#view-nafes .aj-nafs-choices li {
+  font-size: 13px;
+  color: #24312c;
+  display: flex;
+  gap: 8px;
+}
+
+#view-nafes .aj-nafs-choices li span {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #e7efed;
+  color: #0b5e56;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#view-nafes .aj-nafs-choices li.is-correct {
+  color: #0b5e56;
+  font-weight: 700;
+}
+
+#view-nafes .aj-nafs-why {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: #5c675f;
+}
+
+/* محرّك الرياضيات العربية: كسور عمودية وأسس */
+#view-nafes .frac,
+.aj-nafs-print-page .frac,
+.pm-body .frac {
+  display: inline-block;
+  vertical-align: middle;
+  text-align: center;
+  margin: 0 0.15em;
+  line-height: 1.05;
+}
+
+#view-nafes .frac .num,
+#view-nafes .frac .den,
+.aj-nafs-print-page .frac .num,
+.aj-nafs-print-page .frac .den,
+.pm-body .frac .num,
+.pm-body .frac .den {
+  display: block;
+  padding: 0 0.2em;
+  font-size: 0.92em;
+}
+
+#view-nafes .frac .num,
+.aj-nafs-print-page .frac .num,
+.pm-body .frac .num {
+  border-bottom: 1px solid currentColor;
+}
+
+#view-nafes .aj-nafs-stem sup,
+#view-nafes .aj-nafs-choices sup,
+#view-nafes .aj-nafs-why sup,
+.aj-nafs-print-page sup,
+.pm-body .aj-nafs-print-page sup {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+}
+
+.aj-nafs-init-cell {
+  white-space: normal;
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1.35;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.aj-nafs-initiatives-line .aj-nafs-init-cell {
+  white-space: normal;
+}
+
+/* جداول السجل المطبوع: منع تداخل أعمدة المبادرات والقياس */
+.aj-nafs-print-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.aj-nafs-print-table th,
+.aj-nafs-print-table td {
+  vertical-align: top;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.aj-nafs-print-table th:nth-child(1),
+.aj-nafs-print-table td:nth-child(1) {
+  width: 12%;
+}
+
+.aj-nafs-print-table th:nth-child(3),
+.aj-nafs-print-table td:nth-child(3) {
+  width: 34%;
+}
+
+#view-nafes .etec-code,
+.aj-nafs-print-page .etec-code,
+.pm-body .etec-code {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+}
+
+.aj-nafs-page-foot {
+  margin-top: 8mm;
+  padding-top: 2mm;
+  border-top: 0.3mm solid #c9d7d3;
+  text-align: left;
+  font-size: 9pt;
+  color: #0b5e56;
+}
+
+body.app-journey.print-master .pm-head .header-logo-left {
+  overflow: visible !important;
+}
+
+body.app-journey.print-master .pm-head .header-logo-left img[src*="vision"] {
+  max-height: 52px !important;
+  max-width: 140px !important;
+  object-fit: contain !important;
+  object-position: center !important;
+}

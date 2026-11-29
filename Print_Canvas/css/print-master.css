@@ -1,0 +1,775 @@
+/* قرار 296 — المقاسات الحية تأتي من PrintMasterCore.options عبر arm().
+   الاحتياط هنا يطابق الافتراضي: هامش 15mm، رأس 40mm، تذييل 20mm. */
+
+@page print-master-a4 {
+  size: A4 portrait;
+  margin: 15mm;
+}
+
+@page print-master-a4-landscape {
+  size: A4 landscape;
+  margin: 15mm;
+}
+
+.pm-document {
+  width: 210mm;
+  max-width: 210mm;
+  margin: 0 auto 12px;
+  background: #ffffff;
+  color: #1a1a1a;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 297mm;
+}
+
+/* عمود مرن يملأ ورقة A4 ويدفع التوقيعات للتذييل في القوالب القصيرة */
+.pm-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-height: calc(297mm - 30mm - var(--pm-footer-height, 20mm)) !important;
+}
+
+.pm-stack > .pm-body {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+}
+
+.pm-stack > .pm-end {
+  margin-top: auto !important;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-stack > .pm-body:not(:has(.aj-jp-print-appendix)) > .aj-jp-print-signoff-keep {
+  margin-top: auto !important;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-document.pm-landscape {
+  width: 297mm;
+  max-width: 297mm;
+}
+
+.pm-sheet {
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+.pm-sheet > thead > tr > td,
+.pm-sheet > tfoot > tr > td,
+.pm-sheet > tbody > tr > td {
+  padding: 0;
+  border: 0;
+  vertical-align: top;
+}
+
+.pm-head {
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+.pm-foot,
+.pm-foot-slot {
+  height: var(--pm-footer-height, 20mm);
+  min-height: var(--pm-footer-height, 20mm);
+  box-sizing: border-box;
+}
+
+.pm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8mm;
+  border-top: 0.4mm solid #005a53;
+  color: #0b5e56;
+  font-size: 9pt;
+  line-height: 1.3;
+  background: #ffffff;
+}
+
+.pm-clearance {
+  display: block;
+  height: 0 !important;
+  min-height: 0 !important;
+}
+
+.pm-body {
+  box-sizing: border-box;
+  padding-inline: 5mm;
+}
+
+.doc-signoff-block[data-cols="2"] .signoff-grid {
+  grid-template-columns: 1fr 1fr !important;
+}
+
+.doc-signoff-block[data-cols="2"] .pm-signoff-table td.signoff-col {
+  width: 50% !important;
+}
+
+.doc-signoff-block .pm-signoff-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  table-layout: fixed !important;
+  border: 1px solid #005a53 !important;
+  border-top: none !important;
+  background: #ffffff !important;
+}
+
+.doc-signoff-block .pm-signoff-table td.signoff-col {
+  width: 33.33% !important;
+  padding: 8px 6px !important;
+  border-left: 1px solid #005a53 !important;
+  vertical-align: top !important;
+  text-align: center !important;
+  display: table-cell !important;
+}
+
+.doc-signoff-block .pm-signoff-table td.signoff-col:last-child {
+  border-left: none !important;
+}
+
+.doc-signoff-block .pm-signoff-table td.signoff-col.is-blank .role-title,
+.doc-signoff-block .pm-signoff-table td.signoff-col.is-blank .person-name,
+.doc-signoff-block .pm-signoff-table td.signoff-col.is-blank .sig-placeholder {
+  visibility: hidden !important;
+}
+
+.doc-bottom-bar {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.pm-body:has(.aj-visit-print) {
+  padding-inline: 5mm;
+}
+
+.aj-visit-print {
+  font-size: 11pt;
+  line-height: 1.35;
+}
+
+.aj-visit-print .aj-visit-meta,
+.aj-visit-print .aj-visit-criteria {
+  width: 100%;
+  border-collapse: collapse !important;
+  table-layout: fixed;
+  margin: 0 0 1.5mm;
+}
+
+.aj-visit-print .aj-visit-meta-cell,
+.aj-visit-print .aj-visit-criteria th,
+.aj-visit-print .aj-visit-criteria td {
+  border: 1px solid #94a3b8 !important;
+  padding-block: 2px !important;
+  padding-inline: 5px !important;
+  font-size: 10pt !important;
+  line-height: 1.28 !important;
+  vertical-align: top;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.aj-visit-print .aj-visit-criteria th {
+  border-color: #0b5e56 !important;
+  background: #f3faf8 !important;
+  font-weight: 700;
+  color: #0b5e56 !important;
+}
+
+.aj-visit-print .aj-visit-crit-label { width: 17%; }
+.aj-visit-print .aj-visit-crit-level {
+  width: 26%;
+  min-width: 132px;
+  white-space: nowrap !important;
+  overflow: visible;
+}
+.aj-visit-print .aj-visit-crit-phrase { width: auto; }
+.aj-visit-print .aj-visit-crit-points { width: 8%; text-align: center; }
+
+.aj-visit-print .aj-visit-p {
+  margin: 0 0 1mm;
+  font-size: 10pt;
+  line-height: 1.28;
+}
+
+.aj-visit-print .aj-visit-plan {
+  white-space: pre-line;
+}
+
+.aj-jp-print {
+  font-size: 9pt;
+  line-height: 1.25;
+}
+
+.aj-jp-print-meta {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 0 0 1.4mm;
+}
+
+.aj-jp-print-meta-cell {
+  width: 50%;
+  padding: 0.7mm 1.1mm;
+  border: 1px solid #9db8b2;
+  vertical-align: top;
+  font-size: 8.4pt;
+}
+
+.aj-jp-print-section-title,
+.aj-jp-print-appendix-title {
+  margin: 1.2mm 0 1mm;
+  color: #0b5e56;
+  font-size: 10.5pt;
+  font-weight: 700;
+}
+
+.aj-jp-print-scores {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 0 0 1.4mm;
+  font-size: 8pt;
+}
+
+.aj-jp-print-scores th,
+.aj-jp-print-scores td {
+  border: 1px solid #9db8b2;
+  padding: 0.55mm 0.8mm;
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.aj-jp-print-scores th {
+  background: #e8f3f0;
+  color: #0b5e56;
+  font-weight: 700;
+}
+
+.aj-jp-print-serial,
+.aj-jp-print-num {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.aj-jp-print-serial { width: 6%; }
+.aj-jp-print-num { width: 9%; }
+
+.aj-jp-print-section-tag {
+  margin-top: 0.3mm;
+  color: #5c675f;
+  font-size: 7pt;
+}
+
+.aj-jp-print-result {
+  border: 1px solid #0b5e56;
+  padding: 1.2mm 1.8mm;
+  margin: 0;
+  background: #f7fbf9;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  break-after: avoid-page;
+  page-break-after: avoid;
+}
+
+.aj-jp-print-result p { margin: 0 0 0.5mm; }
+
+.aj-jp-print-ssot,
+.aj-jp-print-note {
+  color: #5c675f;
+  font-size: 7.5pt;
+}
+
+.aj-jp-print-break {
+  page-break-before: always;
+  break-before: page;
+}
+
+.aj-jp-print-appendix h3 {
+  margin: 2mm 0 1mm;
+  color: #0b5e56;
+  font-size: 10.5pt;
+}
+
+.aj-jp-print-gap-item,
+.aj-jp-print-idp-item {
+  border: 1px solid #d5e0da;
+  padding: 1.5mm 2mm;
+  margin: 0 0 2mm;
+}
+
+.aj-jp-print-gap-item p,
+.aj-jp-print-idp-item p {
+  margin: 0 0 1mm;
+}
+
+.pm-document.aj-jp-print-doc .pm-title {
+  margin: 0 0 1.2mm;
+  font-size: 12pt;
+  line-height: 1.2;
+}
+
+.aj-jp-print-signoff-keep {
+  margin-top: 1.2mm;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+  break-before: avoid-page;
+  page-break-before: avoid;
+}
+
+.aj-jp-print-signoff-keep .doc-signoff-block {
+  margin-top: 0 !important;
+}
+
+.pm-document.aj-jp-print-doc .pm-end,
+.pm-document.aj-jp-print-doc .pm-signoff,
+.pm-document.aj-jp-print-doc .aj-jp-print-signoff-keep {
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-document.aj-jp-print-doc .pm-stack > .pm-end,
+.pm-document.aj-jp-print-doc .pm-stack > .pm-body:not(:has(.aj-jp-print-appendix)) > .aj-jp-print-signoff-keep {
+  margin-top: auto !important;
+}
+
+.pm-document.aj-jp-print-doc .pm-signoff .doc-signoff-block .sig-placeholder {
+  min-height: 14mm !important;
+  height: 14mm !important;
+}
+
+.pm-document.aj-jp-print-doc .pm-foot,
+.pm-document.aj-jp-print-doc .pm-foot-slot,
+.pm-document.aj-jp-print-doc .pm-clearance {
+  height: 8mm !important;
+  min-height: 8mm !important;
+}
+
+.pm-document.aj-jp-print-dense .aj-jp-print-scores {
+  font-size: 7.2pt;
+}
+
+.pm-document.aj-jp-print-dense .aj-jp-print-scores th,
+.pm-document.aj-jp-print-dense .aj-jp-print-scores td {
+  padding: 0.35mm 0.55mm;
+}
+
+.pm-document.aj-jp-print-dense .aj-jp-print-meta-cell {
+  font-size: 7.6pt;
+  padding: 0.45mm 0.8mm;
+}
+
+.pm-document.aj-jp-print-dense .pm-title {
+  font-size: 11pt;
+}
+
+.pm-document.aj-visit-print-doc .pm-title {
+  margin: 0 0 1.2mm;
+  font-size: 13pt;
+  line-height: 1.2;
+}
+
+.pm-document.aj-visit-print-doc .pm-signoff {
+  margin-top: 4px !important;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-document.aj-visit-print-doc .pm-end {
+  margin-top: 0;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-document.aj-visit-print-doc .pm-foot,
+.pm-document.aj-visit-print-doc .pm-foot-slot,
+.pm-document.aj-visit-print-doc .pm-clearance {
+  height: 10mm !important;
+  min-height: 10mm !important;
+}
+
+.pm-document.aj-visit-print-doc .pm-foot-unified {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 4mm !important;
+  font-size: 8.5pt !important;
+  line-height: 1.2 !important;
+  padding: 0 1mm !important;
+  box-sizing: border-box !important;
+}
+
+.pm-document.aj-visit-print-doc .pm-foot-unified .pm-foot-school,
+.pm-document.aj-visit-print-doc .pm-foot-unified .pm-foot-date,
+.pm-document.aj-visit-print-doc .pm-foot-unified .pm-foot-page {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+
+.pm-document.aj-visit-print-doc .doc-signoff-block .signoff-col,
+.pm-document.aj-visit-print-doc .pm-signoff-table td.signoff-col {
+  min-height: 64px !important;
+  padding: 4px 3px !important;
+}
+
+.pm-document.aj-visit-print-doc .doc-signoff-block .sig-placeholder {
+  height: 36px !important;
+  margin: 1px 0 !important;
+}
+
+.pm-signoff {
+  break-inside: avoid;
+  break-after: avoid;
+  page-break-inside: avoid;
+  page-break-after: avoid;
+  margin-top: 6mm;
+}
+
+@counter-style pm-eastern-decimal {
+  system: numeric;
+  symbols: "٠" "١" "٢" "٣" "٤" "٥" "٦" "٧" "٨" "٩";
+}
+
+.pm-page-num::after {
+  content: "";
+}
+
+.pm-document[data-page-total] .pm-page-num::after {
+  content: "١";
+}
+
+.pm-pages-num[data-total]::after {
+  content: attr(data-total);
+}
+
+.pm-pages-num:not([data-total])::after {
+  content: "";
+}
+
+/* شعار الرؤية: منع قصّ النص داخل الخانة */
+.pm-head .header-logo-left,
+.pm-head .header-logo-right {
+  overflow: visible !important;
+  min-width: 0;
+  max-width: 140px;
+}
+
+.pm-head .header-logo-left img,
+.pm-head .header-logo-right img {
+  max-height: 52px !important;
+  max-width: 140px !important;
+  width: auto !important;
+  height: auto !important;
+  object-fit: contain !important;
+  object-position: center !important;
+}
+
+@media screen {
+  .aj-print-stage-page .pm-document {
+    box-sizing: border-box;
+    width: 210mm;
+    min-height: 297mm;
+    padding: 0;
+    box-shadow: 0 12px 28px rgba(8, 40, 36, 0.12);
+    outline: 2px solid #005a53;
+    outline-offset: -2px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .aj-print-stage-page .pm-document .pm-stack {
+    min-height: calc(297mm - var(--pm-footer-height, 20mm));
+  }
+
+  .aj-print-stage-page .pm-document.pm-landscape {
+    width: 297mm;
+    min-height: 210mm;
+  }
+
+  .aj-print-stage-page .pm-document.pm-landscape .pm-stack {
+    min-height: calc(210mm - var(--pm-footer-height, 20mm));
+  }
+}
+
+.pm-stress .pm-title {
+  margin: 0 0 8mm;
+  font-size: 22pt;
+  line-height: 1.4;
+}
+
+.pm-stress-copy {
+  margin: 0 0 8mm;
+  font-size: 12pt;
+  line-height: 1.8;
+  text-align: justify;
+}
+
+.pm-stress-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 8mm;
+}
+
+.pm-stress-table th,
+.pm-stress-table td {
+  border: 0.2mm solid #9eb0aa;
+  padding: 1.6mm 2mm;
+  text-align: right;
+  font-size: 11pt;
+}
+
+.pm-stress-figure {
+  width: 100%;
+  height: 42mm;
+  margin: 0;
+  border: 0.3mm solid #005a53;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.pm-stress-figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media print {
+  body.app-journey.print-master {
+    page: print-master-a4;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.app-journey.print-master.print-master-landscape {
+    page: print-master-a4-landscape;
+  }
+
+  body.app-journey.print-master .aj-shell,
+  body.app-journey.print-master .aj-topbar,
+  body.app-journey.print-master .aj-bottom-nav,
+  body.app-journey.print-master .aj-drawer,
+  body.app-journey.print-master .aj-backdrop,
+  body.app-journey.print-master .aj-toast,
+  body.app-journey.print-master .aj-modal,
+  body.app-journey.print-master #aj-auth-gate,
+  body.app-journey.print-master .aj-print-preview-bar,
+  body.app-journey.print-master .aj-preview-files,
+  body.app-journey.print-master .no-print,
+  body.app-journey.print-master button {
+    display: none !important;
+  }
+
+  body.app-journey.print-master .aj-print-stage,
+  body.app-journey.print-master .aj-print-stage-page,
+  body.app-journey.print-master .pm-document {
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  body.app-journey.print-master .pm-document {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.app-journey.print-master.print-official-core:not(.print-official-multi):not(.print-official-list) .pm-document {
+    box-sizing: border-box !important;
+    position: relative !important;
+    width: 210mm !important;
+    max-width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    max-height: 297mm !important;
+    margin: 0 !important;
+    padding: 15mm !important;
+    overflow: hidden !important;
+  }
+
+  body.app-journey.print-master.print-master-landscape.print-official-core:not(.print-official-multi):not(.print-official-list) .pm-document {
+    width: 297mm !important;
+    max-width: 297mm !important;
+    height: 210mm !important;
+    min-height: 210mm !important;
+    max-height: 210mm !important;
+  }
+
+  body.app-journey.print-master.print-official-core:not(.print-official-multi):not(.print-official-list) .pm-foot {
+    left: 15mm !important;
+    right: 15mm !important;
+  }
+
+  body.app-journey.print-master .pm-head,
+  body.app-journey.print-master .pm-foot,
+  body.app-journey.print-master .doc-official-header,
+  body.app-journey.print-master .header-divider-bar {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.app-journey.print-master .pm-sheet > thead {
+    display: table-header-group;
+  }
+
+  body.app-journey.print-master .pm-sheet > tfoot {
+    display: table-footer-group;
+  }
+
+  body.app-journey.print-master .pm-sheet > tbody {
+    display: table-row-group;
+  }
+
+  body.app-journey.print-master .pm-body table thead {
+    display: table-header-group;
+  }
+
+  body.app-journey.print-master .pm-body table tr,
+  body.app-journey.print-master .tpl-data-table tr,
+  body.app-journey.print-master .tpl-master-sheet tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* الاعتماد على عدّاد الصفحات الأصلي + data-total؛ تجنّب counter-reset الذي يصفّر العرض. */
+  body.app-journey.print-master .pm-page-num::after {
+    content: counter(page, pm-eastern-decimal);
+  }
+
+  body.app-journey.print-master .pm-pages-num[data-total]::after {
+    content: attr(data-total);
+  }
+
+  body.app-journey.print-master .pm-pages-num:not([data-total])::after {
+    content: counter(pages, pm-eastern-decimal);
+  }
+
+  body.app-journey.print-master .pm-head .header-logo-left,
+  body.app-journey.print-master .pm-head .header-logo-right {
+    overflow: visible !important;
+  }
+
+  body.app-journey.print-master .pm-head {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  body.app-journey.print-master .pm-head .doc-official-header {
+    width: 100% !important;
+    grid-template-columns: minmax(0, 140px) minmax(0, 1fr) minmax(0, 140px) !important;
+  }
+
+  body.app-journey.print-master .pm-head .header-logo-left,
+  body.app-journey.print-master .pm-head .header-logo-right {
+    min-width: 0 !important;
+    max-width: 140px !important;
+    overflow: visible !important;
+  }
+
+  body.app-journey.print-master .pm-head .doc-official-header img {
+    display: inline-block !important;
+    visibility: visible !important;
+    max-height: 52px !important;
+    max-width: 140px !important;
+    width: auto !important;
+    height: auto !important;
+    object-fit: contain !important;
+  }
+
+  body.app-journey.print-master .pm-sheet > tfoot > tr > td {
+    height: var(--pm-footer-height, 20mm);
+  }
+
+  body.app-journey.print-master .pm-foot-slot {
+    height: var(--pm-footer-height, 20mm) !important;
+    min-height: var(--pm-footer-height, 20mm) !important;
+  }
+
+  body.app-journey.print-master .pm-foot {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--pm-footer-height, 20mm) !important;
+    min-height: var(--pm-footer-height, 20mm) !important;
+    margin: 0;
+    background: #ffffff;
+  }
+
+  body.app-journey.print-master .pm-clearance {
+    display: block !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    break-before: avoid;
+    page-break-before: avoid;
+  }
+
+  body.app-journey.print-master .pm-end {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body.app-journey.print-master .pm-signoff {
+    break-inside: avoid !important;
+    break-after: avoid !important;
+    page-break-inside: avoid !important;
+    page-break-after: avoid !important;
+    margin-bottom: 0 !important;
+  }
+
+  body.app-journey.print-master .pm-signoff .doc-signoff-block {
+    margin-top: 6mm !important;
+    margin-bottom: 0 !important;
+  }
+
+  body.app-journey.print-master .pm-document.aj-visit-print-doc .pm-signoff {
+    margin-top: 6px !important;
+  }
+
+  body.app-journey.print-master .pm-document.aj-visit-print-doc .pm-signoff .doc-signoff-block {
+    margin-top: 6px !important;
+    margin-bottom: 0 !important;
+  }
+
+  body.app-journey.print-master .pm-document.aj-visit-print-doc .pm-foot,
+  body.app-journey.print-master .pm-document.aj-visit-print-doc .pm-foot-slot {
+    height: 10mm !important;
+    min-height: 10mm !important;
+  }
+
+  body.app-journey.print-master .pm-document.aj-visit-print-doc .pm-clearance {
+    height: 0 !important;
+    min-height: 0 !important;
+  }
+
+  body.app-journey.print-master .pm-document.aj-visit-print-doc .pm-foot-unified {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 4mm !important;
+    font-size: 8.5pt !important;
+    line-height: 1.2 !important;
+  }
+}

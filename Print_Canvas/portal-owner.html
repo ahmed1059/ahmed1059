@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>لوحة مالك المنظومة والدعم السريع</title>
+  <link rel="stylesheet" href="css/fonts.css?v=font1">
+  <link rel="stylesheet" href="css/portal-owner.css?v=o8">
+</head>
+<body class="portal-student">
+  <div class="portal-shell owner-layout">
+    <header class="portal-top">
+      <div class="portal-brand">
+        <h1 id="owner-hero">أ. أحمد علي هيازع الشهري</h1>
+        <p id="owner-title">معلم الرياضيات — مالك المنظومة ومطوّرها</p>
+        <p id="owner-nid-masked" style="color:#5c675f;font-size:13px;"></p>
+      </div>
+      <div class="portal-actions">
+        <a class="portal-btn secondary" href="login.html">خروج</a>
+        <a class="portal-btn secondary" href="app-journey.html">رحلة المدير</a>
+      </div>
+    </header>
+    <p class="portal-status" id="owner-status"></p>
+
+    <nav class="owner-nav" aria-label="أقسام اللوحة">
+      <button type="button" class="tab is-active" data-owner-panel="panel-owner">إعدادات المالك</button>
+      <button type="button" class="tab" data-owner-panel="panel-identity">هوية المدرسة</button>
+      <button type="button" class="tab" data-owner-panel="panel-radar">مرصد الموهوبين</button>
+      <button type="button" class="tab" data-owner-panel="panel-enrich">جسر الإثراء والموهبة</button>
+      <button type="button" class="tab" data-owner-panel="panel-counselor">صندوق الموجّه</button>
+      <button type="button" class="tab" data-owner-panel="panel-survey-stats">تقرير الاستبانة</button>
+      <button type="button" class="tab" data-owner-panel="panel-benef-sat">رضا المستفيد</button>
+      <button type="button" class="tab" data-owner-panel="panel-peek">معاينة التعثر</button>
+      <button type="button" class="tab" data-owner-panel="panel-clinics">عيادات علاجية</button>
+      <button type="button" class="tab" data-owner-panel="panel-rbac">هرم الصلاحيات</button>
+      <button type="button" class="tab" data-owner-panel="panel-support">الدعم السريع</button>
+      <button type="button" class="tab" data-owner-panel="panel-tools">ورقة علاجية / نبض صباحي</button>
+      <button type="button" class="tab" data-owner-panel="panel-audit">سجل التدقيق</button>
+    </nav>
+
+    <section class="portal-card owner-panel is-active" id="panel-owner">
+      <h2>تثبيت مالك المنظومة وتوقيعات A4</h2>
+      <div class="owner-form">
+        <label>اسم المالك</label>
+        <input id="f-owner-name">
+        <label>الصفة</label>
+        <input id="f-owner-title">
+        <label>مسار توقيع الوكيل (A4)</label>
+        <input id="f-sign-vice">
+        <label>مسار توقيع المدير (A4)</label>
+        <input id="f-sign-manager">
+        <label>مسار توقيع المالك (A4)</label>
+        <input id="f-sign-owner">
+        <button type="button" class="portal-btn" id="btn-save-settings">حفظ الإعدادات</button>
+      </div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-identity">
+      <h2>محتوى صفحة «من نحن» (SSOT قابل للتعديل)</h2>
+      <div class="owner-form">
+        <label>اسم المدرسة</label>
+        <input id="id-school-name">
+        <label>الرقم الإحصائي</label>
+        <input id="id-stat-no">
+        <label>الإدارة التعليمية</label>
+        <input id="id-admin">
+        <label>مدير المدرسة</label>
+        <input id="id-principal">
+        <label>عدد الطلاب (عرض)</label>
+        <input id="id-students" type="number" min="0">
+        <label>عدد المنسوبين (عرض)</label>
+        <input id="id-staff" type="number" min="0">
+        <label>من نحن</label>
+        <textarea id="id-about" rows="3"></textarea>
+        <label>الرؤية</label>
+        <textarea id="id-vision" rows="2"></textarea>
+        <label>الرسالة</label>
+        <textarea id="id-mission" rows="2"></textarea>
+        <label>القيم (سطر لكل قيمة)</label>
+        <textarea id="id-values" rows="3"></textarea>
+        <label>الأهداف (سطر لكل هدف)</label>
+        <textarea id="id-goals" rows="4"></textarea>
+        <label>الشركاء (سطر لكل شريك)</label>
+        <textarea id="id-partners" rows="3"></textarea>
+        <label>ملاحظة التواصل</label>
+        <textarea id="id-contact" rows="2"></textarea>
+        <button type="button" class="portal-btn" id="btn-save-identity">حفظ محتوى الهوية</button>
+        <p id="id-live" class="portal-empty"></p>
+      </div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-radar">
+      <h2>مرصد الموهوبين والتدخل المبكر</h2>
+      <div class="portal-actions" style="margin-bottom:10px;">
+        <button type="button" class="portal-btn" id="btn-radar-talent">تحديث المرشحين</button>
+        <button type="button" class="portal-btn secondary" id="btn-radar-alerts">تحديث التنبيهات</button>
+      </div>
+      <h3 style="color:#0b5e56;font-size:16px;">مرشحو رعاية الموهوبين (≥٩٥٪)</h3>
+      <div id="radar-talent-box"></div>
+      <h3 style="margin-top:14px;color:#0b5e56;font-size:16px;">تنبيهات الموجه الطلابي</h3>
+      <div id="radar-alerts-box"></div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-enrich">
+      <h2>جسر البرامج النوعية والإثراء</h2>
+      <p class="portal-empty" style="margin:0 0 10px;">ترشيح تلقائي من ميدان نافس (إتقان، قراءة متزامنة، حساب ذهني، تطهير، صدارة) إلى موهبة / إثراء / قارئ الحصيف / تحدي الأرقام — مدرسة ٤٠٣٤١.</p>
+      <div class="portal-actions" style="margin-bottom:10px;">
+        <button type="button" class="portal-btn" id="btn-enrich-refresh">تحديث الترشيحات</button>
+        <button type="button" class="portal-btn secondary" id="btn-enrich-load">عرض الجسر</button>
+        <button type="button" class="portal-btn secondary" id="btn-honor-report">تقرير التتويج للطباعة</button>
+      </div>
+      <div id="enrich-summary" class="peek-summary" hidden></div>
+      <div id="enrich-box"></div>
+      <div id="honor-report-box" class="counselor-rules" hidden></div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-counselor">
+      <h2>صندوق عمل الموجّه الطلابي</h2>
+      <p class="portal-empty" style="margin:0 0 10px;">استشارات سرية من بوابة الطالب + مؤشرات التراجع والتعثر الحراري للتدخل المبكر. الأرقام هندية ومؤشرات ETEC باتجاه LTR.</p>
+      <div class="portal-actions" style="margin-bottom:10px;">
+        <button type="button" class="portal-btn" id="btn-counselor-refresh">تحديث الصندوق</button>
+        <button type="button" class="portal-btn secondary" id="btn-boost-rules">قواعد التحفيز</button>
+      </div>
+      <div id="counselor-summary" class="peek-summary" hidden></div>
+      <div id="counselor-legend" class="counselor-legend" hidden></div>
+      <h3 style="color:#0b5e56;font-size:16px;">الاستشارات الواردة</h3>
+      <div id="counselor-inbox-box"></div>
+      <h3 style="margin-top:14px;color:#0b5e56;font-size:16px;">تنبيهات التراجع المبكر</h3>
+      <div id="counselor-alerts-box"></div>
+      <h3 style="margin-top:14px;color:#0b5e56;font-size:16px;">حرارة مخزن الإتقان (≥٢)</h3>
+      <div id="counselor-heat-box"></div>
+      <div id="boost-rules-box" class="counselor-rules" hidden></div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-survey-stats">
+      <h2>التقرير الإحصائي لاستبانة نافس</h2>
+      <p class="portal-empty" style="margin:0 0 10px;">لقطات معتمدة فقط (بلا مسودات وبلا تظليل تدريبي). مقارنة Δ بين جولتين على مستوى العنصر والفصل والصف. الأرقام هندية ومحور ETEC باتجاه LTR. بلا كشف هويات طلاب.</p>
+      <div class="owner-form peek-filters survey-stats-filters">
+        <label>الجولة أ</label>
+        <select id="survey-round-a"></select>
+        <label>الجولة ب</label>
+        <select id="survey-round-b"></select>
+        <label class="survey-sensitive-toggle"><input type="checkbox" id="survey-include-teacher" checked> تضمين بنود المعلمين الحساسة (مجمّعة)</label>
+        <div class="portal-actions">
+          <button type="button" class="portal-btn" id="btn-survey-stats-refresh">تحديث التقرير</button>
+        </div>
+      </div>
+      <div id="survey-stats-summary" class="peek-summary" hidden></div>
+      <div id="survey-stats-groups" class="survey-stats-groups"></div>
+      <div id="survey-stats-items" class="survey-stats-items"></div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-benef-sat">
+      <h2>قياس رضا المستفيد — تقرير Δ</h2>
+      <p class="portal-empty" style="margin:0 0 10px;">لقطات معتمدة فقط · منفصل عن استبانة نافس وعن مؤشر الإتقان · شاهد <span class="peek-etec" dir="ltr">١-٣-١-٣</span> · أرقام هندية وبلا هويات.</p>
+      <div class="owner-form peek-filters survey-stats-filters">
+        <label>الجولة أ</label>
+        <select id="benef-round-a"></select>
+        <label>الجولة ب</label>
+        <select id="benef-round-b"></select>
+        <div class="portal-actions">
+          <button type="button" class="portal-btn" id="btn-benef-sat-refresh">تحديث التقرير</button>
+        </div>
+      </div>
+      <div id="benef-sat-summary" class="peek-summary" hidden></div>
+      <div id="benef-sat-axes" class="survey-stats-groups"></div>
+      <div id="benef-sat-groups" class="survey-stats-groups"></div>
+      <div id="benef-sat-items" class="survey-stats-items"></div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-peek">
+      <h2>معاينة التعثر الحيّة (Teacher Peek)</h2>
+      <p class="portal-empty" style="margin:0 0 10px;">مؤشر سريع للطلاب المتعثرين والمهارة والجذر التراكمي وحالة التطهير — من مخزن الإتقان الموحد.</p>
+      <div class="owner-form peek-filters">
+        <label>الصف (اختياري)</label>
+        <input id="peek-grade" placeholder="مثال: ثالث متوسط">
+        <label>الفصل (اختياري)</label>
+        <input id="peek-section" placeholder="مثال: أ">
+        <div class="portal-actions">
+          <button type="button" class="portal-btn" id="btn-peek-refresh">تحديث المعاينة</button>
+        </div>
+      </div>
+      <div id="peek-summary" class="peek-summary" hidden></div>
+      <div id="peek-box"></div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-clinics">
+      <h2>جسر العيادات العلاجية (من مخزن الإتقان)</h2>
+      <p class="portal-empty" style="margin:0 0 10px;">مقترحات مجمّعة حسب الفصل والمادة والجذر — الاعتماد يدوي بضغطة واحدة دون إغراق تلقائي.</p>
+      <div class="owner-form peek-filters">
+        <label>الصف (اختياري)</label>
+        <input id="clinic-grade" placeholder="مثال: ثالث متوسط">
+        <label>الفصل (اختياري)</label>
+        <input id="clinic-section" placeholder="مثال: أ">
+        <div class="portal-actions">
+          <button type="button" class="portal-btn" id="btn-clinics-refresh">تحديث المقترحات</button>
+          <button type="button" class="portal-btn secondary" id="btn-clinics-open">العيادات المفتوحة</button>
+        </div>
+      </div>
+      <div id="clinics-teachers" class="peek-summary" hidden></div>
+      <div id="clinics-summary" class="peek-summary" hidden></div>
+      <div id="clinics-box"></div>
+      <div id="clinics-worksheet" class="clinic-worksheet" hidden></div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-rbac">
+      <h2>الهرم الرباعي للصلاحيات (قابل للتعميم على عدة مدارس)</h2>
+      <ul class="portal-list" id="rbac-pyramid"></ul>
+      <div class="owner-form">
+        <label>هوية المنسوب (مقنّعة)</label>
+        <input id="rbac-nid" autocomplete="off">
+        <label>المستوى</label>
+        <select id="rbac-level">
+          <option value="0">٠ — مالك المنظومة</option>
+          <option value="1">١ — قيادة المدرسة</option>
+          <option value="2" selected>٢ — المعلمون والموجهون</option>
+          <option value="3">٣ — الطالب / ولي الأمر</option>
+        </select>
+        <label>التسمية</label>
+        <input id="rbac-label" placeholder="مثال: وكيل الشؤون التعليمية">
+        <button type="button" class="portal-btn" id="btn-rbac">تعيين المستوى</button>
+      </div>
+      <div id="rbac-table" style="margin-top:12px;"></div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-support">
+      <h2>الدعم السريع لحسابات الطلاب وأولياء الأمور</h2>
+      <div class="owner-form">
+        <label>بحث (اسم / هوية / جوال)</label>
+        <div class="portal-actions">
+          <input id="support-q" style="flex:1;padding:9px;border:1px solid #c9d7d3;border-radius:8px;">
+          <button type="button" class="portal-btn" id="btn-support-search">بحث</button>
+        </div>
+      </div>
+      <div id="support-results" style="margin-top:10px;"></div>
+      <div class="owner-form" style="margin-top:14px;">
+        <label>تعديل جوال ولي الأمر (مستوى ٠ و١)</label>
+        <input id="sup-nid" placeholder="هوية الطالب" autocomplete="off">
+        <input id="sup-phone" placeholder="الجوال الجديد">
+        <button type="button" class="portal-btn" id="btn-phone">حفظ الجوال</button>
+        <label>إصدار OTP ليوم واحد لمعلم</label>
+        <input id="otp-nid" placeholder="هوية المعلم" autocomplete="off">
+        <button type="button" class="portal-btn secondary" id="btn-otp">إصدار الرمز</button>
+        <p id="otp-out" class="portal-empty"></p>
+        <label>طباعة بطاقة QR Pass A4</label>
+        <input id="qr-nid" placeholder="هوية الطالب" autocomplete="off">
+        <button type="button" class="portal-btn secondary" id="btn-qr">توليد البطاقة</button>
+        <div id="qr-preview"></div>
+      </div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-tools">
+      <h2>مولّد ورقة العمل العلاجية + نبض المدرسة الصباحي</h2>
+      <div class="owner-form">
+        <label>المجال</label>
+        <select id="ws-domain">
+          <option value="math">رياضيات</option>
+          <option value="reading">قراءة</option>
+          <option value="science">علوم</option>
+        </select>
+        <label>المهارة (اختياري)</label>
+        <input id="ws-skill" placeholder="مثال: الجبر">
+        <label>هويات الطلاب (مفصولة بفاصلة)</label>
+        <input id="ws-nids">
+        <button type="button" class="portal-btn" id="btn-ws">توليد ورقة ٥ أسئلة A4</button>
+        <div id="ws-preview"></div>
+        <button type="button" class="portal-btn secondary" id="btn-brief">تحديث نبض المدرسة الصباحي</button>
+        <div id="brief-box"></div>
+      </div>
+    </section>
+
+    <section class="portal-card owner-panel" id="panel-audit">
+      <h2>سجل التدقيق (Audit Log)</h2>
+      <button type="button" class="portal-btn" id="btn-audit">تحديث السجل</button>
+      <div id="audit-box" style="margin-top:10px;"></div>
+    </section>
+  </div>
+  <script src="js/national-id-mask.js?v=m1"></script>
+  <script src="js/print-engine.js?v=pe12"></script>
+  <script src="/cores/print-master-core.js?v=c308"></script>
+  <script src="js/portal-owner.js?v=o9"></script>
+</body>
+</html>

@@ -1,0 +1,1053 @@
+/* print-shell.css — مرحلة صفر: ورقة معزولة داخل Sandboxed Iframe فقط.
+ * مقاسات معتمدة: هامش محتوى 15mm، رأس 40، تذييل 20 (قرارات 281/287/296/301).
+ * لا تعتمد على CSS واجهة app-journey. */
+
+@font-face {
+  font-family: "Tajawal";
+  src: url("../fonts/Tajawal-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Tajawal";
+  src: url("../fonts/Tajawal-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Tajawal";
+  src: url("../fonts/Tajawal-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Tajawal";
+  src: url("../fonts/Tajawal-ExtraBold.ttf") format("truetype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@page print-master-a4 {
+  size: A4 portrait;
+  margin: 15mm;
+}
+
+@page print-master-a4-landscape {
+  size: A4 landscape;
+  margin: 15mm;
+}
+
+html,
+body.print-shell {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #ffffff !important;
+  color: #1a1a1a;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+body.print-shell {
+  page: print-master-a4;
+  font-family: "Tajawal", "Cairo", "Traditional Arabic", Tahoma, sans-serif !important;
+}
+
+body.print-shell.print-master-landscape,
+body.print-shell.print-official-landscape {
+  page: print-master-a4-landscape;
+}
+
+img[src*="ministry_logo"]:not(.tpl-evidence-tile img),
+img[src*="vision_2030"]:not(.tpl-evidence-tile img),
+.doc-official-header img,
+header img:not(.tpl-evidence-tile img):not(.sig-image) {
+  max-height: 52px !important;
+  max-width: 140px !important;
+  width: auto !important;
+  height: auto !important;
+  object-fit: contain !important;
+  display: inline-block !important;
+}
+
+.official-document-frame {
+  border: 2px solid #005a53 !important;
+  padding: 15mm !important;
+  background: #ffffff !important;
+  box-sizing: border-box !important;
+  margin: 0 auto !important;
+  width: 210mm !important;
+  max-width: none !important;
+  min-height: 297mm !important;
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+}
+
+.doc-official-header {
+  display: grid !important;
+  grid-template-columns: 140px 1fr 140px !important;
+  align-items: center !important;
+  text-align: center !important;
+  padding-bottom: 8px !important;
+  border-bottom: 2px solid #005a53 !important;
+  margin-bottom: 8px !important;
+}
+
+.doc-official-header .header-logo-right { text-align: right !important; }
+.doc-official-header .header-logo-left { text-align: left !important; }
+
+.doc-official-header .header-center-titles {
+  color: #005a53 !important;
+  font-weight: bold !important;
+  line-height: 1.4 !important;
+  font-size: 0.88rem !important;
+}
+
+.doc-official-header .header-center-titles .school-name-title {
+  font-size: 1.05rem !important;
+  font-weight: 800 !important;
+}
+
+.header-divider-bar {
+  height: 6px !important;
+  background: #e2e8f0 !important;
+  border: 1px solid #cbd5e1 !important;
+  margin-bottom: 12px !important;
+}
+
+.doc-official-title {
+  margin: 0 0 6mm;
+  text-align: center;
+  color: #0b5e56;
+  font-size: 16pt;
+  line-height: 1.4;
+}
+
+.doc-signoff-block {
+  margin-top: auto !important;
+  width: 100% !important;
+  border-top: 2px solid #005a53 !important;
+  padding-top: 0 !important;
+}
+
+.doc-signoff-block .signoff-title-bar {
+  background: #004d46 !important;
+  color: #ffffff !important;
+  font-weight: bold !important;
+  text-align: center !important;
+  font-size: 0.82rem !important;
+  padding: 3px 0 !important;
+}
+
+.doc-signoff-block .signoff-grid {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr 1fr !important;
+  border: 1px solid #005a53 !important;
+  border-top: none !important;
+  text-align: center !important;
+  background: #ffffff !important;
+}
+
+.doc-signoff-block[data-cols="2"] .signoff-grid {
+  grid-template-columns: 1fr 1fr !important;
+}
+
+.doc-signoff-block[data-cols="2"] .pm-signoff-table td.signoff-col {
+  width: 50% !important;
+}
+
+.doc-signoff-block .pm-signoff-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  table-layout: fixed !important;
+  border: 1px solid #005a53 !important;
+  border-top: none !important;
+  background: #ffffff !important;
+}
+
+.doc-signoff-block .pm-signoff-table td.signoff-col {
+  width: 33.33% !important;
+  padding: 8px 6px !important;
+  border-left: 1px solid #005a53 !important;
+  vertical-align: top !important;
+  text-align: center !important;
+  min-height: 85px !important;
+}
+
+.doc-signoff-block .pm-signoff-table td.signoff-col:last-child {
+  border-left: none !important;
+}
+
+.doc-signoff-block .pm-signoff-table td.signoff-col.is-blank .role-title,
+.doc-signoff-block .pm-signoff-table td.signoff-col.is-blank .person-name,
+.doc-signoff-block .pm-signoff-table td.signoff-col.is-blank .sig-placeholder {
+  visibility: hidden !important;
+}
+
+.doc-signoff-block .signoff-col {
+  padding: 8px 6px !important;
+  border-left: 1px solid #005a53 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  min-height: 85px !important;
+}
+
+.doc-signoff-block .pm-signoff-table td.signoff-col {
+  display: table-cell !important;
+}
+
+.doc-signoff-block .signoff-col:last-child {
+  border-left: none !important;
+}
+
+.doc-bottom-bar {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 8px !important;
+  border-top: 1px solid #005a53 !important;
+  margin-top: 4px !important;
+  padding: 4px 6px !important;
+  font-size: 0.72rem !important;
+  color: #005a53 !important;
+  font-weight: bold !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.doc-bottom-bar .doc-bottom-school,
+.doc-bottom-bar .doc-bottom-page {
+  flex: 0 1 auto !important;
+  white-space: nowrap !important;
+}
+
+.doc-signoff-block .role-title {
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  color: #004d46 !important;
+}
+
+.doc-signoff-block .sig-placeholder {
+  height: 48px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 3px 0 !important;
+  overflow: hidden !important;
+}
+
+.doc-signoff-block .sig-placeholder img {
+  max-height: 44px !important;
+  max-width: 120px !important;
+  object-fit: contain !important;
+}
+
+img.sig-image {
+  max-height: 12mm !important;
+  max-width: 32mm !important;
+  width: auto !important;
+  height: auto !important;
+  object-fit: contain !important;
+}
+
+.doc-signoff-block .person-name {
+  font-size: 0.76rem !important;
+  color: #1e293b !important;
+  font-weight: 600 !important;
+}
+
+.doc-signoff-block .sig-placeholder .sig-line {
+  display: block;
+  width: 72%;
+  height: 36px;
+  margin: 0 auto;
+  border-bottom: 1px solid #1c1917;
+}
+
+.pm-document {
+  width: 210mm;
+  max-width: 210mm;
+  margin: 0 auto;
+  background: #ffffff;
+  color: #1a1a1a;
+  box-sizing: border-box;
+  /* معاينة الشاشة: هامش داخلي 15mm + ارتفاع A4 لإرساء التذييل */
+  min-height: 297mm;
+  padding: 15mm;
+  padding-bottom: calc(15mm + var(--pm-footer-height, 20mm));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  font-family: "Tajawal", "Cairo", "Traditional Arabic", Tahoma, sans-serif !important;
+}
+
+/* عمود مرن يملأ ورقة A4 ويدفع التوقيعات للتذييل في القوالب القصيرة */
+.pm-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-height: calc(297mm - 30mm - var(--pm-footer-height, 20mm)) !important;
+}
+
+.pm-stack > .pm-body {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+}
+
+.pm-stack > .pm-end {
+  margin-top: auto !important;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-stack > .pm-body:not(:has(.aj-jp-print-appendix)) > .aj-jp-print-signoff-keep {
+  margin-top: auto !important;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-document.pm-landscape {
+  width: 297mm;
+  max-width: 297mm;
+  min-height: 210mm;
+}
+
+.pm-sheet {
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+.pm-sheet > thead > tr > td,
+.pm-sheet > tfoot > tr > td,
+.pm-sheet > tbody > tr > td {
+  padding: 0;
+  border: 0;
+  vertical-align: top;
+}
+
+.pm-head {
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+.pm-foot,
+.pm-foot-slot {
+  height: var(--pm-footer-height, 20mm);
+  min-height: var(--pm-footer-height, 20mm);
+  box-sizing: border-box;
+}
+
+.pm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8mm;
+  border-top: 0.4mm solid #005a53;
+  color: #0b5e56;
+  font-size: 9pt;
+  line-height: 1.3;
+  background: #ffffff;
+  /* إرساء التذييل أسفل ورقة المعاينة (قرار 288/296) */
+  position: absolute;
+  left: 15mm;
+  right: 15mm;
+  bottom: 15mm;
+}
+
+.pm-clearance {
+  display: block;
+  height: var(--pm-footer-height, 20mm);
+  min-height: var(--pm-footer-height, 20mm);
+  box-sizing: border-box;
+}
+
+.pm-body {
+  box-sizing: border-box;
+  padding-inline: 6mm;
+}
+
+/* تقرير الزيارة الصفية — ضغط لصفحة A4 طولية واحدة قدر الإمكان */
+.pm-body:has(.aj-visit-print) {
+  padding-inline: 5mm;
+}
+
+.aj-visit-print {
+  font-size: 11pt;
+  line-height: 1.35;
+}
+
+.aj-visit-print .aj-visit-meta,
+.aj-visit-print .aj-visit-criteria {
+  width: 100%;
+  border-collapse: collapse !important;
+  table-layout: fixed;
+  margin: 0 0 1.5mm;
+}
+
+.aj-visit-print .aj-visit-meta-cell,
+.aj-visit-print .aj-visit-criteria th,
+.aj-visit-print .aj-visit-criteria td {
+  border: 1px solid #94a3b8 !important;
+  padding-block: 2px !important;
+  padding-inline: 5px !important;
+  font-size: 10pt !important;
+  line-height: 1.28 !important;
+  vertical-align: top;
+  color: #1a1a1a !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.aj-visit-print .aj-visit-criteria th {
+  border-color: #0b5e56 !important;
+  background: #f3faf8 !important;
+  font-weight: 700;
+  color: #0b5e56 !important;
+}
+
+/* عمود المستوى يتسع لـ«متحقق بدرجة عالية» في سطر واحد */
+.aj-visit-print .aj-visit-crit-label { width: 17%; }
+.aj-visit-print .aj-visit-crit-level {
+  width: 26%;
+  min-width: 132px;
+  white-space: nowrap !important;
+  overflow: visible;
+}
+.aj-visit-print .aj-visit-crit-phrase { width: auto; }
+.aj-visit-print .aj-visit-crit-points { width: 8%; text-align: center; }
+
+.aj-visit-print .aj-visit-p {
+  margin: 0 0 1mm;
+  font-size: 10pt;
+  line-height: 1.28;
+}
+
+.aj-visit-print .aj-visit-plan {
+  white-space: pre-line;
+}
+
+/* تقويم الأداء الوظيفي — بطاقة مضغوطة + ملاحق */
+.aj-jp-print {
+  font-size: 9pt;
+  line-height: 1.25;
+}
+
+.aj-jp-print-meta {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 0 0 1.4mm;
+}
+
+.aj-jp-print-meta-cell {
+  width: 50%;
+  padding: 0.7mm 1.1mm;
+  border: 1px solid #9db8b2;
+  vertical-align: top;
+  font-size: 8.4pt;
+}
+
+.aj-jp-print-section-title,
+.aj-jp-print-appendix-title {
+  margin: 1.2mm 0 1mm;
+  color: #0b5e56;
+  font-size: 10.5pt;
+  font-weight: 700;
+}
+
+.aj-jp-print-scores {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 0 0 1.4mm;
+  font-size: 8pt;
+}
+
+.aj-jp-print-scores th,
+.aj-jp-print-scores td {
+  border: 1px solid #9db8b2;
+  padding: 0.55mm 0.8mm;
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.aj-jp-print-scores th {
+  background: #e8f3f0;
+  color: #0b5e56;
+  font-weight: 700;
+}
+
+.aj-jp-print-serial,
+.aj-jp-print-num {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.aj-jp-print-serial { width: 6%; }
+.aj-jp-print-num { width: 9%; }
+
+.aj-jp-print-section-tag {
+  margin-top: 0.3mm;
+  color: #5c675f;
+  font-size: 7pt;
+}
+
+.aj-jp-print-result {
+  border: 1px solid #0b5e56;
+  padding: 1.2mm 1.8mm;
+  margin: 0;
+  background: #f7fbf9;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  break-after: avoid-page;
+  page-break-after: avoid;
+}
+
+.aj-jp-print-result p {
+  margin: 0 0 0.5mm;
+}
+
+.aj-jp-print-ssot,
+.aj-jp-print-note {
+  color: #5c675f;
+  font-size: 7.5pt;
+}
+
+.aj-jp-print-break {
+  page-break-before: always;
+  break-before: page;
+}
+
+.aj-jp-print-appendix h3 {
+  margin: 2mm 0 1mm;
+  color: #0b5e56;
+  font-size: 10.5pt;
+}
+
+.aj-jp-print-gap-item,
+.aj-jp-print-idp-item {
+  border: 1px solid #d5e0da;
+  padding: 1.5mm 2mm;
+  margin: 0 0 2mm;
+}
+
+.aj-jp-print-gap-item p,
+.aj-jp-print-idp-item p {
+  margin: 0 0 1mm;
+}
+
+.pm-document.aj-jp-print-doc .pm-title {
+  margin: 0 0 1.2mm;
+  font-size: 12pt;
+  line-height: 1.2;
+}
+
+.pm-document.aj-jp-print-doc .pm-body {
+  font-size: 9pt;
+}
+
+.aj-jp-print-signoff-keep {
+  margin-top: 1.2mm;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+  break-before: avoid-page;
+  page-break-before: avoid;
+}
+
+.aj-jp-print-signoff-keep .doc-signoff-block {
+  margin-top: 0 !important;
+}
+
+.pm-document.aj-jp-print-doc .pm-end,
+.pm-document.aj-jp-print-doc .pm-signoff,
+.pm-document.aj-jp-print-doc .aj-jp-print-signoff-keep {
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-document.aj-jp-print-doc .pm-stack > .pm-end,
+.pm-document.aj-jp-print-doc .pm-stack > .pm-body:not(:has(.aj-jp-print-appendix)) > .aj-jp-print-signoff-keep {
+  margin-top: auto !important;
+}
+
+.pm-document.aj-jp-print-doc .pm-signoff .doc-signoff-block .sig-placeholder {
+  min-height: 14mm !important;
+  height: 14mm !important;
+}
+
+.pm-document.aj-jp-print-doc .pm-foot,
+.pm-document.aj-jp-print-doc .pm-foot-slot,
+.pm-document.aj-jp-print-doc .pm-clearance {
+  height: 8mm !important;
+  min-height: 8mm !important;
+}
+
+.pm-document.aj-jp-print-dense .aj-jp-print-scores {
+  font-size: 7.2pt;
+}
+
+.pm-document.aj-jp-print-dense .aj-jp-print-scores th,
+.pm-document.aj-jp-print-dense .aj-jp-print-scores td {
+  padding: 0.35mm 0.55mm;
+}
+
+.pm-document.aj-jp-print-dense .aj-jp-print-meta-cell {
+  font-size: 7.6pt;
+  padding: 0.45mm 0.8mm;
+}
+
+.pm-document.aj-jp-print-dense .pm-title {
+  font-size: 11pt;
+}
+
+.pm-document.aj-visit-print-doc .pm-title {
+  margin: 0 0 1.2mm;
+  font-size: 13pt;
+  line-height: 1.2;
+}
+
+.pm-document.aj-visit-print-doc .pm-signoff {
+  margin-top: 4px !important;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-document.aj-visit-print-doc .pm-end {
+  margin-top: 0;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-document.aj-visit-print-doc .pm-foot,
+.pm-document.aj-visit-print-doc .pm-foot-slot,
+.pm-document.aj-visit-print-doc .pm-clearance {
+  height: 10mm !important;
+  min-height: 10mm !important;
+}
+
+.pm-document.aj-visit-print-doc .pm-foot-unified {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 4mm !important;
+  font-size: 8.5pt !important;
+  line-height: 1.2 !important;
+  padding: 0 1mm !important;
+  box-sizing: border-box !important;
+}
+
+.pm-document.aj-visit-print-doc .pm-foot-unified .pm-foot-school,
+.pm-document.aj-visit-print-doc .pm-foot-unified .pm-foot-date,
+.pm-document.aj-visit-print-doc .pm-foot-unified .pm-foot-page {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+
+.pm-document.aj-visit-print-doc .doc-signoff-block .signoff-col,
+.pm-document.aj-visit-print-doc .pm-signoff-table td.signoff-col {
+  min-height: 64px !important;
+  padding: 4px 3px !important;
+}
+
+.pm-document.aj-visit-print-doc .doc-signoff-block .sig-placeholder {
+  height: 36px !important;
+  margin: 1px 0 !important;
+}
+
+.aj-committee-decree {
+  margin: 0 0 4mm;
+  font-size: 11.5pt;
+  line-height: 1.75;
+  text-align: justify;
+  color: #1a1a1a;
+}
+
+.aj-committee-decree p {
+  margin: 0 0 2.2mm;
+}
+
+.aj-committee-decree-meta {
+  margin: 0 0 3mm;
+  font-weight: 700;
+  color: #0b5e56;
+}
+
+.aj-committee-decree-tasks {
+  margin: 1.5mm 0 3mm;
+  padding-inline-start: 5mm;
+}
+
+.aj-committee-decree-tasks li {
+  margin: 0 0 1.2mm;
+}
+
+.pm-signoff {
+  break-inside: avoid;
+  break-after: avoid;
+  page-break-inside: avoid;
+  page-break-after: avoid;
+  margin-top: 6mm;
+}
+
+.pm-page-num::after {
+  content: "";
+}
+
+.pm-stress .pm-title {
+  margin: 0 0 8mm;
+  font-size: 22pt;
+  line-height: 1.4;
+}
+
+.pm-stress-copy {
+  margin: 0 0 8mm;
+  font-size: 12pt;
+  line-height: 1.8;
+  text-align: justify;
+}
+
+.pm-stress-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 8mm;
+}
+
+.pm-stress-table th,
+.pm-stress-table td {
+  border: 0.2mm solid #9eb0aa;
+  padding: 1.6mm 2mm;
+  text-align: right;
+  font-size: 11pt;
+}
+
+/* تشكيل اللجان — جداول رسمية داخل pm-body (قرار 285) */
+.aj-committee-print-block {
+  margin: 0 0 4mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.aj-committee-print-title {
+  margin: 0 0 1.5mm !important;
+  padding: 0 !important;
+  color: #0b5e56 !important;
+  font-size: 13pt !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.aj-committee-print-table {
+  width: 100% !important;
+  max-width: 100% !important;
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+  table-layout: fixed !important;
+  margin: 0 0 2mm !important;
+  background: #ffffff !important;
+  border: 1px solid #0b5e56 !important;
+}
+
+.aj-committee-print-table thead {
+  display: table-header-group !important;
+}
+
+.aj-committee-print-table th,
+.aj-committee-print-table td {
+  border: 1px solid #cbd5e1 !important;
+  padding: 1.6mm 2mm !important;
+  text-align: right !important;
+  vertical-align: middle !important;
+  font-size: 11pt !important;
+  color: #1a1a1a !important;
+  background: #ffffff !important;
+}
+
+.aj-committee-print-table thead th {
+  background: #e8f2ef !important;
+  color: #0b5e56 !important;
+  font-weight: 700 !important;
+  border: 1px solid #0b5e56 !important;
+}
+
+.aj-committee-print-table th:nth-child(1),
+.aj-committee-print-table td:nth-child(1) {
+  width: 22% !important;
+}
+
+.aj-committee-print-table th:nth-child(2),
+.aj-committee-print-table td:nth-child(2) {
+  width: 48% !important;
+}
+
+.aj-committee-print-table th:nth-child(3),
+.aj-committee-print-table td:nth-child(3) {
+  width: 30% !important;
+}
+
+.aj-committee-print-sign {
+  text-align: center !important;
+}
+
+.aj-committee-print-sig {
+  display: inline-block !important;
+  max-height: 14mm !important;
+  max-width: 36mm !important;
+  width: auto !important;
+  height: auto !important;
+  object-fit: contain !important;
+}
+
+.aj-committee-print-sig-line {
+  display: inline-block !important;
+  width: 28mm !important;
+  border-bottom: 0.35mm solid #64748b !important;
+  margin: 3mm 0 1mm !important;
+}
+
+.aj-committee-print-empty {
+  margin: 2mm 0 !important;
+  font-size: 11pt !important;
+  color: #334155 !important;
+}
+
+.pm-stress-figure {
+  width: 100%;
+  height: 42mm;
+  margin: 0;
+  border: 0.3mm solid #005a53;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.pm-stress-figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media print {
+  body.print-shell {
+    background: #ffffff !important;
+  }
+
+  /* متعدد الصفحات: الهامش من @page = 15mm؛ المحتوى بلا padding مضاعف */
+  body.print-shell.print-official-multi .pm-document,
+  body.print-shell.print-official-list .pm-document {
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    padding-bottom: var(--pm-footer-height, 20mm) !important;
+    box-shadow: none !important;
+    height: auto !important;
+    /* تبقى ورقة A4 كحد أدنى حتى في الكشوف القصيرة، دون سقف يولّد صفحة ثانية */
+    min-height: 297mm !important;
+    overflow: visible !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  body.print-shell.print-official-multi .pm-stack,
+  body.print-shell.print-official-list .pm-stack {
+    min-height: calc(297mm - var(--pm-footer-height, 20mm)) !important;
+  }
+
+  body.print-shell:not(.print-official-multi):not(.print-official-list) .pm-document {
+    box-sizing: border-box !important;
+    position: relative !important;
+    width: 210mm !important;
+    max-width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    max-height: 297mm !important;
+    padding: 15mm !important;
+    padding-bottom: calc(15mm + var(--pm-footer-height, 20mm)) !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  body.print-shell:not(.print-official-multi):not(.print-official-list) .pm-stack {
+    min-height: calc(297mm - 30mm - var(--pm-footer-height, 20mm)) !important;
+  }
+
+  body.print-shell.print-master-landscape:not(.print-official-multi):not(.print-official-list) .pm-document {
+    width: 297mm !important;
+    max-width: 297mm !important;
+    height: 210mm !important;
+    min-height: 210mm !important;
+    max-height: 210mm !important;
+  }
+
+  body.print-shell .pm-sheet > thead {
+    display: table-header-group;
+  }
+
+  body.print-shell .pm-sheet > tfoot {
+    display: table-footer-group;
+  }
+
+  body.print-shell .pm-sheet > tbody {
+    display: table-row-group;
+  }
+
+  body.print-shell .pm-body table thead {
+    display: table-header-group;
+  }
+
+  body.print-shell .pm-body table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* لا تُصفَّر عدّادات page/pages الخاصة بالوسائط الصفحية — كانت تسبب «الصفحة ٠ من ٠». */
+  body.print-shell .pm-page-num::after {
+    content: counter(page);
+  }
+
+  body.print-shell .pm-document[data-page-total] .pm-page-num::after {
+    content: counter(page);
+  }
+
+  body.print-shell .pm-pages-num[data-total]::after {
+    content: attr(data-total);
+  }
+
+  body.print-shell .pm-pages-num:not([data-total])::after {
+    content: counter(pages);
+  }
+
+  body.print-shell .aj-visit-print .aj-visit-meta,
+  body.print-shell .aj-visit-print .aj-visit-criteria {
+    border-collapse: collapse !important;
+  }
+
+  body.print-shell .aj-visit-print .aj-visit-meta-cell,
+  body.print-shell .aj-visit-print .aj-visit-criteria th,
+  body.print-shell .aj-visit-print .aj-visit-criteria td {
+    border: 1px solid #94a3b8 !important;
+    padding-block: 2px !important;
+    padding-inline: 5px !important;
+    font-size: 10pt !important;
+    line-height: 1.28 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.print-shell .aj-visit-print .aj-visit-crit-level {
+    width: 26% !important;
+    min-width: 132px !important;
+    white-space: nowrap !important;
+  }
+
+  body.print-shell .aj-visit-print .aj-visit-p {
+    font-size: 10pt !important;
+    line-height: 1.28 !important;
+    margin: 0 0 1mm !important;
+  }
+
+  body.print-shell .pm-document.aj-visit-print-doc .pm-foot,
+  body.print-shell .pm-document.aj-visit-print-doc .pm-foot-slot,
+  body.print-shell .pm-document.aj-visit-print-doc .pm-clearance {
+    height: 10mm !important;
+    min-height: 10mm !important;
+  }
+
+  body.print-shell .doc-bottom-bar {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    width: 100% !important;
+  }
+
+  body.print-shell .pm-signoff-table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+  }
+
+  body.print-shell .pm-signoff-table td.signoff-col {
+    width: 33.33% !important;
+    border: 1px solid #005a53 !important;
+  }
+
+  body.print-shell .pm-head .doc-official-header {
+    width: 100% !important;
+    grid-template-columns: minmax(0, 140px) minmax(0, 1fr) minmax(0, 140px) !important;
+  }
+
+  body.print-shell .pm-sheet > tfoot > tr > td {
+    height: var(--pm-footer-height, 20mm);
+  }
+
+  body.print-shell .pm-foot {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    height: var(--pm-footer-height, 20mm) !important;
+    min-height: var(--pm-footer-height, 20mm) !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.print-shell:not(.print-official-multi):not(.print-official-list) .pm-foot {
+    left: 15mm !important;
+    right: 15mm !important;
+  }
+
+  body.print-shell .pm-clearance {
+    height: var(--pm-footer-height, 20mm) !important;
+    min-height: var(--pm-footer-height, 20mm) !important;
+  }
+
+  body.print-shell .pm-end,
+  body.print-shell .pm-signoff {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  body.print-shell .pm-signoff .doc-signoff-block {
+    margin-top: 6mm !important;
+    margin-bottom: 0 !important;
+  }
+
+  body.print-shell .pm-document.aj-visit-print-doc .pm-signoff {
+    margin-top: 6px !important;
+  }
+
+  body.print-shell .pm-document.aj-visit-print-doc .pm-signoff .doc-signoff-block {
+    margin-top: 6px !important;
+    margin-bottom: 0 !important;
+  }
+
+  body.print-shell .pm-document.aj-visit-print-doc .pm-foot-unified {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 4mm !important;
+    font-size: 8.5pt !important;
+    line-height: 1.2 !important;
+  }
+}

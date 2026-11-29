@@ -1,13 +1,16 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+env/
+ENV/
+.Python
+
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
-.Python
-.venv/
-venv/
-env/
-ENV/
 *.egg-info/
 .pytest_cache/
 .mypy_cache/
@@ -22,7 +25,7 @@ ENV/
 secrets/
 credentials/
 
-# Local / runtime data (backup separately; do not push live DB by default)
+# Runtime / local DB journals
 *.db-journal
 *.sqlite3-journal
 *.log
@@ -30,6 +33,30 @@ logs/
 tmp/
 temp/
 .cache/
+
+# Smoke run outputs (keep protocol/scripts tracked)
+artifacts/smoke/*.png
+artifacts/smoke/*.json
+artifacts/smoke/*.webm
+
+# Large artifacts (keep repo/publish under size limits)
+*.zip
+*.zip.bak
+school_1059_dump.sql
+dump.zip
+School_Governance_Code_*.zip
+School_Data/evidence/
+School_Data/witness_files/
+School_Data/booklet-review.pdf
+School_Data/booklet-review-pages/
+audit_screenshots/
+Print_Canvas/previews/
+*.pdf.bak
+_backups/
+backups/
+School_Governance_System_1059_backup_*/
+dist/
+build/
 
 # OS / editors
 .DS_Store
@@ -39,13 +66,20 @@ Desktop.ini
 .vscode/
 *.swp
 *~
+School_Data/school_1059.db
+School_Data/assets/ico_*.jpg
+School_Data/assets/ico_*.png
+School_Data/assets/pen_*.png
+School_Data/assets/ص*.jpg
+School_Data/assets/صورة2.jpg
+School_Data/.initial_admin_password
 
-# Node (if any tooling appears later)
-node_modules/
-dist/
-build/
-
-# Backups created by the import script (keep local only)
-_backups/
-*.zip.bak
-School_Governance_System_1059_backup_*/
+# بيانات شخصية تشغيلية — لا تُشحن في حزمة النشر العام
+data/private/
+School_Data/private/
+Print_Canvas/banks/private/
+Core_Engine/database/private/
+School_Data/imports/_pending/
+School_Data/imports/*.xlsx
+School_Data/*.xlsx
+School_Data/signatures/

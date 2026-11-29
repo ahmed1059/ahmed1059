@@ -1,0 +1,9 @@
+[project]
+name = "saad-school"
+version = "0.1.0"
+description = "نظام إدارة متوسطة سعد بن الربيع الأنصاري"
+requires-python = ">=3.10"
+readme = "README.md"
+
+[tool.vercel]
+entrypoint = "Core_Engine.app:app"

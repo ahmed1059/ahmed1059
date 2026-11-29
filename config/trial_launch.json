@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "title": "إطلاق تجريبي — منسوبو متوسطة سعد بن الربيع الأنصاري",
+  "seed_accounts": false,
+  "overwrite_passwords": false,
+  "open_all_windows": false,
+  "note": "لا تُخزَّن كلمة مرور هنا. للإطلاق الآمن: عيّن TRIAL_PASSWORD في البيئة، ثم فعّل enabled بعد تسليم كلمات فردية عبر الإدارة.",
+  "updated": "2026-11-29"
+}

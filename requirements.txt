@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+python-multipart
+openpyxl
+xlrd
+Pillow
+hijri-converter
+segno
+python-docx
