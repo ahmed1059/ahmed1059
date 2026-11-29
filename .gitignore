@@ -83,3 +83,18 @@ School_Data/imports/_pending/
 School_Data/imports/*.xlsx
 School_Data/*.xlsx
 School_Data/signatures/
+
+# سطح نشر أصغر: أدوات قديمة ومخرجات محلية خارج الحزمة العامة
+apps_script_cloud/
+artifacts/
+
+# تقليل سطح النشر: أدوات وأرشيف ووسائط خارج الحزمة العامة
+School_Data/archive_analysis/
+backups/
+الصور/
+النماذج الالكترونية/
+بنك المعلومات/
+sample_assets/
+tools/
+docs/
+*.xlsx

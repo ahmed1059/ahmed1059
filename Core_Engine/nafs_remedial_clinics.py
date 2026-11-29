@@ -18,32 +18,32 @@ router = APIRouter(tags=["nafs-remedial-clinics"])
 EASTERN = "٠١٢٣٤٥٦٧٨٩"
 SOURCE_CLINIC = "vault-clinic-v1"
 
-# تعيين المادة → معلم المادة (هويات من noor_staff — SSOT)
+# تعيين المادة → معلم المادة يُستمد من noor_staff عند التشغيل — الحزمة بلا أسماء/هويات ثابتة
 SUBJECT_TEACHERS: dict[str, dict[str, str]] = {
     "math": {
         "domain": "math",
         "subject": "رياضيات",
-        "teacher_name": "أ. حسن نافع الحرساني",
-        "teacher_nid": "1011057906",
-        "match_name": "حسن بن نافع",
+        "teacher_name": "",
+        "teacher_nid": "",
+        "match_name": "",
         "etec_code": "3-1-1-2",
         "etec_code_ar": "٣-١-١-٢",
     },
     "reading": {
         "domain": "reading",
         "subject": "لغتي",
-        "teacher_name": "أ. خالد سعود الأحمدي",
-        "teacher_nid": "1022093361",
-        "match_name": "خالد بن سعود",
+        "teacher_name": "",
+        "teacher_nid": "",
+        "match_name": "",
         "etec_code": "3-1-1-1",
         "etec_code_ar": "٣-١-١-١",
     },
     "science": {
         "domain": "science",
         "subject": "علوم/فيزياء",
-        "teacher_name": "أ. أيمن سليم البلادي",
-        "teacher_nid": "1059972792",
-        "match_name": "ايمن سليم",
+        "teacher_name": "",
+        "teacher_nid": "",
+        "match_name": "",
         "etec_code": "3-1-1-3",
         "etec_code_ar": "٣-١-١-٣",
     },

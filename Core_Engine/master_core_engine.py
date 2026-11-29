@@ -62,15 +62,16 @@ class SchoolDataIngestionEngine1059:
         معالجة صلب بيانات الكادر القيادي والتعليمي المستخلص من ملفات نور المرفوعة دقيقة بدقة
         """
         # الهيكلة الفعلية المستخلصة من عينات الملفات الثمانية المرفوعة
+        # بلا أسماء/هويات ثابتة في الحزمة العامة — تُستمد من noor_staff عند التشغيل المحلي فقط
         nor_records = [
-            {"name": "نايف بن سمير حجيف المخلفي", "national_id": "1046940365", "role": "مدير مدرسة", "specialty": "أحياء"},
-            {"name": "خالد بن علي بن حجري العمري", "national_id": "1000741209", "role": "وكيل", "specialty": "عربي"},
-            {"name": "محمد بن فايز بن هلال الحربي", "national_id": "1060852900", "role": "وكيل", "specialty": "عربي"},
-            {"name": "فهد حنيف بن محمد العمري", "national_id": "1053394563", "role": "موجه طلابي", "specialty": "عربي"},
-            {"name": "منور بن محمد بن عليان اللهيبي", "national_id": "1048036600", "role": "موجه طلابي", "specialty": "عربي"},
-            {"name": "محمد حامد عماش السهلي", "national_id": "1083157642", "role": "رائد النشاط", "specialty": "دين"},
-            {"name": "عبدالمجيد محمد رميزان المرواني", "national_id": "1036307674", "role": "إداري", "specialty": "دعوة"},
-            {"name": "احمد بن صالح بن رجاء العوفي", "national_id": "1009058346", "role": "أمين مصادر تعلم", "specialty": "محضر معمل حاسب"}
+            {"name": "", "national_id": "", "role": "مدير مدرسة", "specialty": "أحياء"},
+            {"name": "", "national_id": "", "role": "وكيل", "specialty": "عربي"},
+            {"name": "", "national_id": "", "role": "وكيل", "specialty": "عربي"},
+            {"name": "", "national_id": "", "role": "موجه طلابي", "specialty": "عربي"},
+            {"name": "", "national_id": "", "role": "موجه طلابي", "specialty": "عربي"},
+            {"name": "", "national_id": "", "role": "رائد النشاط", "specialty": "دين"},
+            {"name": "", "national_id": "", "role": "إداري", "specialty": "دعوة"},
+            {"name": "", "national_id": "", "role": "أمين مصادر تعلم", "specialty": "محضر معمل حاسب"},
         ]
         
         start_date, total_weeks = self.get_regional_calendar_locked()
@@ -88,7 +89,7 @@ class SchoolDataIngestionEngine1059:
                 "weekly_schedule_landscape": [],
                 "signature_bloc": {
                     "prepared": f"إعداد صاحب العلاقة: {name} ({role})",
-                    "approved": "اعتماد مدير المدرسة: القيادة المدرسية نايف بن سمير حجيف المخلفي",
+                    "approved": "اعتماد مدير المدرسة: القيادة المدرسية",
                     "css_lock": "page-break-inside: avoid; margin-top: 40px;"
                 }
             }

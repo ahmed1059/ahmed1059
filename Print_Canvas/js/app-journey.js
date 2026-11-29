@@ -636,9 +636,7 @@
     });
     document.querySelectorAll(".aj-owner-only").forEach(function (node) {
       var roles = user && Array.isArray(user.roles) ? user.roles : [];
-      var id = user && user.id ? String(user.id) : "";
-      var owner = id === "1008379958"
-        || String(user && user.role || "") === "مدير نظام"
+      var owner = String(user && user.role || "") === "مدير نظام"
         || roles.indexOf("مدير نظام") !== -1;
       node.hidden = !owner;
     });

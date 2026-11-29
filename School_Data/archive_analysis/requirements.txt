@@ -1,3 +1,0 @@
-# طبقة تحليل الأرشيف — School_Data/archive_analysis (المرحلة أ / خطوة 2)
-# Python 3.10+
-openpyxl>=3.1.0
