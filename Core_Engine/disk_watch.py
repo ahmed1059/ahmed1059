@@ -12,8 +12,20 @@ LOW_RATIO = 0.10
 
 def snapshot(path: Path | None = None) -> dict:
     target = path or _DATA
-    target.mkdir(parents=True, exist_ok=True)
-    usage = shutil.disk_usage(target)
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        # مضيف النشر قد يكون للقراءة فقط — القياس على المسار الحالي يكفي
+        target = path or Path(".")
+    try:
+        usage = shutil.disk_usage(target)
+    except OSError:
+        return {
+            "free_bytes": 0,
+            "total_bytes": 0,
+            "free_percent": 100.0,
+            "low": False,
+        }
     ratio = (usage.free / usage.total) if usage.total else 1
     return {
         "free_bytes": int(usage.free),

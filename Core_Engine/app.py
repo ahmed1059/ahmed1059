@@ -126,7 +126,7 @@ def _evidence_workbook_path() -> Path:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """يهيئ قاعدة البيانات ويحصّن مرآة الأداء عند الإقلاع."""
+    """يفتح الاستماع فوراً؛ تهيئة القاعدة تتم في الخلفية حتى لا يتعطل GET / على المضيف."""
     import asyncio
 
     from .event_bus import bind_loop, hub
@@ -135,37 +135,44 @@ async def lifespan(_app: FastAPI):
     bind_loop(asyncio.get_running_loop())
     bus_task = asyncio.create_task(hub())
     disk_task = asyncio.create_task(watch())
-    try:
-        init_db()
-    except Exception as error:
-        # النشر على نظام ملفات للقراءة فقط يجب ألا يمنع خدمة الواجهة
-        print(f"init_db skipped: {error}")
-    try:
-        from .accreditation_bank import store_accreditation_cycles
 
-        stored = store_accreditation_cycles()
-        print(f"Accreditation bank: {stored}")
-    except Exception as error:
-        print(f"Accreditation bank skipped: {error}")
-    try:
-        from . import seed_pilot_data
+    async def _boot_background() -> None:
+        try:
+            await asyncio.to_thread(init_db)
+        except Exception as error:
+            print(f"init_db skipped: {error}")
+        try:
+            from .accreditation_bank import store_accreditation_cycles
 
-        if seed_pilot_data.allow_auto_import() and not seed_pilot_data.already_imported():
-            imported = seed_pilot_data.apply()
-            print(f"Pilot seed imported: {imported} rows")
-        elif not seed_pilot_data.allow_auto_import():
-            print("Pilot seed skipped (public/safe runtime or empty stub)")
-    except Exception as error:
-        print(f"Pilot seed import failed: {error}")
-    try:
-        from .binding_guard import sync_performance_mirror
+            stored = await asyncio.to_thread(store_accreditation_cycles)
+            print(f"Accreditation bank: {stored}")
+        except Exception as error:
+            print(f"Accreditation bank skipped: {error}")
+        try:
+            from . import seed_pilot_data
 
-        sync_performance_mirror(force=True)
-    except Exception:
-        pass
+            def _seed() -> None:
+                if seed_pilot_data.allow_auto_import() and not seed_pilot_data.already_imported():
+                    imported = seed_pilot_data.apply()
+                    print(f"Pilot seed imported: {imported} rows")
+                elif not seed_pilot_data.allow_auto_import():
+                    print("Pilot seed skipped (public/safe runtime or empty stub)")
+
+            await asyncio.to_thread(_seed)
+        except Exception as error:
+            print(f"Pilot seed import failed: {error}")
+        try:
+            from .binding_guard import sync_performance_mirror
+
+            await asyncio.to_thread(lambda: sync_performance_mirror(force=True))
+        except Exception:
+            pass
+
+    boot_task = asyncio.create_task(_boot_background())
     try:
         yield
     finally:
+        boot_task.cancel()
         disk_task.cancel()
         bus_task.cancel()
 
@@ -207,61 +214,80 @@ _PUBLIC_STATIC_PREFIXES = (
 
 @app.middleware("http")
 async def require_api_identity(request: Request, call_next):
-    """بوابة عامة لـ /api: جلسة منسوب أو بطاقة بوابة، عدا مسارات الدخول."""
-    path = request.url.path
-    if request.method == "OPTIONS" or not path.startswith("/api/"):
-        return await call_next(request)
-    if path in _API_ANON_OPEN:
-        return await call_next(request)
-    session_tok = str(request.headers.get("x-session-token") or "").strip()
-    portal_tok = str(request.headers.get("x-portal-token") or "").strip()
-    if session_tok:
-        from .access import session_user
-
-        if session_user(session_tok):
+    """بوابة عامة لـ /api: جلسة منسوب أو بطاقة بوابة، عدا مسارات الدخول — لا ترمي أبداً."""
+    try:
+        path = request.url.path or "/"
+        if request.method == "OPTIONS" or not path.startswith("/api/"):
             return await call_next(request)
-    if portal_tok and path.startswith("/api/portal/"):
+        if path in _API_ANON_OPEN:
+            return await call_next(request)
+        session_tok = str(request.headers.get("x-session-token") or "").strip()
+        portal_tok = str(request.headers.get("x-portal-token") or "").strip()
+        if session_tok:
+            from .access import session_user
+
+            try:
+                if session_user(session_tok):
+                    return await call_next(request)
+            except Exception:
+                pass
+        if portal_tok and path.startswith("/api/portal/"):
+            return await call_next(request)
+        return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
+    except Exception:
         return await call_next(request)
-    return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
 
 
 @app.middleware("http")
 async def protect_sensitive_static(request: Request, call_next):
-    """يمنع التواقيع المسماة بالهوية الوطنية وملفات /data بلا جلسة (البنوك منقّاة وتُجلب بلا ترويسة من الواجهة المحصّنة)."""
-    path = request.url.path
-    if request.method == "OPTIONS" or path.startswith("/api/") or path.startswith("/ws"):
-        return await call_next(request)
-    if path in _PUBLIC_STATIC_EXACT or any(path.startswith(prefix) for prefix in _PUBLIC_STATIC_PREFIXES):
-        return await call_next(request)
-    name = path.rsplit("/", 1)[-1]
-    # تواقيع بأسماء هوية وطنية — غير عامة
-    if path.startswith("/signatures/") and name.startswith("sig_1") and len(name) > 5 and name[4].isdigit():
-        return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
-    if path.startswith("/data/"):
-        token = str(request.headers.get("x-session-token") or "").strip()
-        from .access import session_user
-
-        if not token or not session_user(token):
+    """يمنع التواقيع المسماة بالهوية وملفات /data بلا جلسة — أي خطأ يمرّر الطلب دون 500."""
+    try:
+        path = request.url.path or "/"
+        if request.method == "OPTIONS" or path.startswith("/api/") or path.startswith("/ws"):
+            return await call_next(request)
+        if path in _PUBLIC_STATIC_EXACT or any(path.startswith(prefix) for prefix in _PUBLIC_STATIC_PREFIXES):
+            return await call_next(request)
+        name = path.rsplit("/", 1)[-1]
+        if path.startswith("/signatures/") and name.startswith("sig_1") and len(name) > 5 and name[4].isdigit():
             return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
-    return await call_next(request)
+        if path.startswith("/data/"):
+            token = str(request.headers.get("x-session-token") or "").strip()
+            from .access import session_user
+
+            try:
+                ok = bool(token) and bool(session_user(token))
+            except Exception:
+                ok = False
+            if not ok:
+                return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
+        return await call_next(request)
+    except Exception:
+        return await call_next(request)
 
 
 @app.middleware("http")
 async def hold_shared_password(request: Request, call_next):
-    """جلسة كلمة التجربة لا تفتح العمل قبل تعيين كلمة خاصة."""
-    path = request.url.path
-    if request.method != "OPTIONS" and path.startswith("/api/") and path not in _PASSWORD_OPEN:
-        token = str(request.headers.get("x-session-token") or "").strip()
-        if token:
-            from .access import session_is_limited
+    """جلسة كلمة التجربة لا تفتح العمل قبل تعيين كلمة خاصة — بلا رمي."""
+    try:
+        path = request.url.path or "/"
+        if request.method != "OPTIONS" and path.startswith("/api/") and path not in _PASSWORD_OPEN:
+            token = str(request.headers.get("x-session-token") or "").strip()
+            if token:
+                from .access import session_is_limited
 
-            if session_is_limited(token):
-                return JSONResponse(
-                    status_code=403,
-                    content={"detail": "عيّن كلمة مرور خاصة قبل متابعة العمل."},
-                    headers={"X-Password-Change": "1"},
-                )
-    return await call_next(request)
+                try:
+                    limited = session_is_limited(token)
+                except Exception:
+                    limited = False
+                if limited:
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "عيّن كلمة مرور خاصة قبل متابعة العمل."},
+                        headers={"X-Password-Change": "1"},
+                    )
+        return await call_next(request)
+    except Exception:
+        return await call_next(request)
 
 
 @app.get("/health")
@@ -272,17 +298,23 @@ def health():
 
 @app.get("/")
 def root_page():
-    """صفحة الجذر بلا جلسة — لا ترمي عند غياب الهوية أو نقص المجلدات على المضيف."""
-    for name in ("index.html", "login.html"):
-        path = CANVAS_DIR / name
-        if path.is_file():
-            return FileResponse(path)
-    return HTMLResponse(
+    """صفحة الجذر بلا جلسة — لا ترمي عند غياب الهوية أو نقص الملفات أو فشل القراءة."""
+    fallback = (
         "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head>"
         "<meta charset=\"utf-8\"><title>منظومة الخطط المدرسية</title></head>"
-        "<body><p>المنظومة جاهزة.</p></body></html>",
-        status_code=200,
+        "<body><p>المنظومة جاهزة.</p></body></html>"
     )
+    try:
+        for name in ("index.html", "login.html"):
+            path = CANVAS_DIR / name
+            if path.is_file():
+                try:
+                    return HTMLResponse(path.read_text(encoding="utf-8"), status_code=200)
+                except OSError:
+                    continue
+    except Exception:
+        pass
+    return HTMLResponse(fallback, status_code=200)
 
 
 @app.websocket("/ws/events")
@@ -3855,27 +3887,25 @@ def _static_dir(path: Path) -> str:
         return tempfile.mkdtemp(prefix="static-fallback-")
 
 
+def _mount_static(path: str, directory: Path, *, name: str, html: bool = False) -> None:
+    """يربط StaticFiles دون إسقاط الاستيراد إن فشل المسار على المضيف."""
+    try:
+        app.mount(path, StaticFiles(directory=_static_dir(directory), html=html), name=name)
+    except Exception as error:
+        print(f"static mount skipped {path}: {error}")
+
+
 # تقديم شعارات الكتيب من School_Data/assets قبل المسار الجذر حتى لا يبتلعها
-# School_Data/assets — لا يرمي RuntimeError إن غاب المجلد على حزمة النشر
-app.mount(
-    "/assets",
-    StaticFiles(directory=_static_dir(_ROOT / "School_Data" / "assets")),
-    name="assets",
-)
+_mount_static("/assets", _ROOT / "School_Data" / "assets", name="assets")
 
 # شواهد الصور تُقرأ عبر GET /api/session/evidence/{id}/file بجلسة (قرار 205).
-# على مضيف النشر قد يكون الجذر للقراءة فقط — لا تُسقط الدالة عند فشل الإنشاء.
 try:
     (_ROOT / "School_Data" / "evidence").mkdir(parents=True, exist_ok=True)
 except OSError:
     pass
 
 # أنوية الواجهة (قرار 268/270) — ملفات JS فقط، قبل المسار الجذر
-app.mount(
-    "/cores",
-    StaticFiles(directory=_static_dir(_ROOT / "Core_Engine" / "cores")),
-    name="cores",
-)
+_mount_static("/cores", _ROOT / "Core_Engine" / "cores", name="cores")
 
 # تقديم الواجهات بعد مسارات التطبيق حتى لا يبتلع المسار /health
-app.mount("/", StaticFiles(directory=_static_dir(CANVAS_DIR), html=True), name="canvas")
+_mount_static("/", CANVAS_DIR, name="canvas", html=True)
