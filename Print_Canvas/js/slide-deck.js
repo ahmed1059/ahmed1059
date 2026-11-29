@@ -1,6 +1,6 @@
 /* عرض الشرائح. التسكين للمدير يأتي من الخادم مرة واحدة ويبقى في الذاكرة. */
 var DECK_ROLES = [
-    { id: "principal", title: "مدير المدرسة", name: "نايف بن سمير بن حجيف الحربي", key: "principal" },
+    { id: "principal", title: "مدير المدرسة", name: "", key: "principal" },
     { id: "vice_teachers", title: "وكيل الشؤون التعليمية", name: "محمد بن فايز بن هلال الحربي", key: "viceTeachers", list: "viceTeachersList" },
     { id: "vice_students", title: "وكيل شؤون الطلاب", name: "خالد بن علي بن حجري العمري", key: "studentsVice", list: "studentsVices" },
     { id: "student_counselor", title: "الموجه الطلابي", name: "منور بن محمد بن عليان اللهيبي", key: "primaryCounselor" },

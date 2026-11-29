@@ -226,15 +226,19 @@ async def events_socket(websocket: WebSocket):
 
 @app.get("/api/trial-launch")
 def trial_launch_api():
-    """حالة الإطلاق التجريبي للمنسوبين (كلمة المرور تظهر فقط أثناء التفعيل)."""
-    from .access import load_trial_config
+    """حالة الإطلاق التجريبي — بلا كلمة مرور في الاستجابة، ومعطّل في النشر بلا TRIAL_PASSWORD."""
+    from .access import load_trial_config, trial_password_from_env
+    from .runtime_env import published_or_remote_runtime
 
     cfg = load_trial_config()
-    enabled = bool(cfg.get("enabled"))
+    secret = trial_password_from_env()
+    enabled = bool(cfg.get("enabled")) and bool(secret)
+    if published_or_remote_runtime() and not secret:
+        enabled = False
     payload = {
         "enabled": enabled,
-        "title": cfg.get("title") or "",
-        "note": cfg.get("note") or "",
+        "title": (cfg.get("title") or "") if enabled else "",
+        "note": (cfg.get("note") or "") if enabled else "",
         "open_all_windows": bool(cfg.get("open_all_windows")) if enabled else False,
     }
     if enabled:

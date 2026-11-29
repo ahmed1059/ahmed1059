@@ -1,5 +1,5 @@
 var GovernanceSuite = (function () {
-    var PRINCIPAL = "نايف بن سمير حجيف المخلفي";
+    var PRINCIPAL = "";
     var pack = null;
     var staffPeople = [];
     var SUITE_KEYS = {

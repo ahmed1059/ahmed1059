@@ -27,7 +27,7 @@
       "delay_degree": "عميق"
     },
     "evidence_portal": {
-      "url": "https://script.google.com/macros/s/AKfycbxv401T2f7sORF2jEwnlG1u1rhfj9nqfXAkfQf6TFC1PPWqObugF600p3HCMd_-lDdc/exec",
+      "url": "",
       "token": "autologin",
       "params": [
         "token",

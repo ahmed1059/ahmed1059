@@ -55,7 +55,7 @@ var CLASSROOM_VISIT_LEVELS = [
 ];
 
 var CLASSROOM_VISIT_VISITORS = [
-    { name: "نايف بن سمير حجيف المخلفي", role: "مدير المدرسة", signature: "signatures/sig_manager.png" },
+    { name: "", role: "مدير المدرسة", signature: "signatures/sig_manager.png" },
     { name: "محمد بن فايز الجابري", role: "وكيل شؤون المعلمين", signature: "signatures/sig_teachers.png" },
     { name: "خالد بن علي الجابري", role: "وكيل شؤون الطلاب", signature: "signatures/sig_students.png" }
 ];
@@ -191,15 +191,6 @@ function scoreBand(total) {
 function signatureFor(root, name) {
     if (!name) {
         return "";
-    }
-    if (name.indexOf("نايف بن سمير") !== -1) {
-        return "signatures/sig_manager.png";
-    }
-    if (name.indexOf("محمد بن فايز") !== -1) {
-        return "signatures/sig_teachers.png";
-    }
-    if (name.indexOf("خالد بن علي") !== -1) {
-        return "signatures/sig_students.png";
     }
     var people = root._staff || [];
     var found = people.filter(function (person) {

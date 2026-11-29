@@ -23,7 +23,7 @@ function sessionAuthHeaders(extra) {
     return headers;
 }
 // منطق التوليد محفوظ هنا، وزر النموذج ينقل إلى صفحة الإعداد
-var OFFICIAL_PRINCIPAL_NAME = "نايف بن سمير حجيف المخلفي";
+var OFFICIAL_PRINCIPAL_NAME = "";
 var PLAN_OWNERS = {
     principal: { title: "مدير المدرسة", name: OFFICIAL_PRINCIPAL_NAME, heading: "خطة مدير المدرسة" },
     vice_teachers: { title: "وكيل الشؤون التعليمية", name: "محمد بن فايز بن هلال الحربي", heading: "خطة وكيل الشؤون التعليمية" },
@@ -2947,7 +2947,7 @@ function signatureImage(path) {
 var APPROVAL_SIGNATURES = [
     { role: "وكيل شؤون المعلمين", name: "أ. محمد بن فايز الجابري", signature: "signatures/sig_teachers.png" },
     { role: "وكيل شؤون الطلاب", name: "أ. خالد بن علي الجابري", signature: "signatures/sig_students.png" },
-    { role: "مدير المدرسة", name: "أ. نايف بن سمير حجيف المخلفي", signature: "signatures/sig_manager.png" }
+    { role: "مدير المدرسة", name: "", signature: "signatures/sig_manager.png" }
 ];
 
 function approvalSignoffHtml() {

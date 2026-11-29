@@ -9,14 +9,14 @@
   "persons": [
     {
       "person_id": "PERS-001",
-      "name": "احمد بن سعيد بن سلمي العوفي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
     },
     {
       "person_id": "PERS-002",
-      "name": "احمد بن صالح بن رجاء العوفي",
+      "name": "",
       "role": "رئيساً — لجنة مصادر التعلم",
       "confidence": "high",
       "source": "committee_formations.json"
@@ -37,7 +37,7 @@
     },
     {
       "person_id": "PERS-005",
-      "name": "احمد علي هيازع الشهري",
+      "name": "",
       "role": "عضواً — لجنة مصادر التعلم",
       "confidence": "high",
       "source": "committee_formations.json"
@@ -58,14 +58,14 @@
     },
     {
       "person_id": "PERS-008",
-      "name": "بدر بن سليم بن حمود الترجمي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
     },
     {
       "person_id": "PERS-009",
-      "name": "بندر بن عائد بن محمد الاحمدي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
@@ -79,7 +79,7 @@
     },
     {
       "person_id": "PERS-011",
-      "name": "حسن بن نافع بن مساعد الهرساني",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
@@ -93,14 +93,14 @@
     },
     {
       "person_id": "PERS-013",
-      "name": "خالد بن سعود بن مسعود الأحمدي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
     },
     {
       "person_id": "PERS-014",
-      "name": "خالد بن علي بن حجري العمري",
+      "name": "",
       "role": "عضواً — لجنة التوجيه",
       "confidence": "high",
       "source": "committee_formations.json"
@@ -114,21 +114,21 @@
     },
     {
       "person_id": "PERS-016",
-      "name": "زهير بن عتيق بن عوده الحجيلي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
     },
     {
       "person_id": "PERS-017",
-      "name": "صالح بن فالح بن صالح الحربي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
     },
     {
       "person_id": "PERS-018",
-      "name": "عبدالرحمن بن حامد بن حمد العوفي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
@@ -142,14 +142,14 @@
     },
     {
       "person_id": "PERS-020",
-      "name": "عبدالمحسن بن حسين بن حسن الحربي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
     },
     {
       "person_id": "PERS-021",
-      "name": "عدنان صلاح بن عويد الحربي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
@@ -163,14 +163,14 @@
     },
     {
       "person_id": "PERS-023",
-      "name": "فهد حنيف بن محمد العمري",
+      "name": "",
       "role": "رئيساً — لجنة التوجيه",
       "confidence": "high",
       "source": "committee_formations.json"
     },
     {
       "person_id": "PERS-024",
-      "name": "فواز بن علي بن سليم الحربي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
@@ -198,21 +198,21 @@
     },
     {
       "person_id": "PERS-028",
-      "name": "محمد بن فايز بن هلال الحربي",
+      "name": "",
       "role": "عضواً ومقرراً — لجنة التميز",
       "confidence": "high",
       "source": "committee_formations.json"
     },
     {
       "person_id": "PERS-029",
-      "name": "محمد بن نافع بن نويفع الصاعدي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
     },
     {
       "person_id": "PERS-030",
-      "name": "محمد حامد عماش السهلي",
+      "name": "محمد حامد ",
       "role": "رائد نشاط",
       "confidence": "high",
       "source": "nour:teachers-3-GetEmployeeDataListرائد النشاط .xlsx"
@@ -226,35 +226,35 @@
     },
     {
       "person_id": "PERS-032",
-      "name": "مطيع بن طلال بن غازي الصاعدي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
     },
     {
       "person_id": "PERS-033",
-      "name": "منور بن محمد بن عليان اللهيبي",
+      "name": "",
       "role": "عضواً — لجنة التوجيه",
       "confidence": "high",
       "source": "committee_formations.json"
     },
     {
       "person_id": "PERS-034",
-      "name": "نائف ابن سمير ابن حجيف الحربي",
+      "name": "",
       "role": "مدير مدرسة",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمدير مدرسة .xlsx"
     },
     {
       "person_id": "PERS-035",
-      "name": "نايف بن سمير حجيف المخلفي",
+      "name": "",
       "role": "رئيساً — لجنة التميز",
       "confidence": "high",
       "source": "committee_formations.json"
     },
     {
       "person_id": "PERS-036",
-      "name": "هاشم بن راشد بن دهيكل البرقاني الجهني",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
@@ -268,7 +268,7 @@
     },
     {
       "person_id": "PERS-038",
-      "name": "ياسر دخيل الله بن حمود السهلي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
@@ -282,7 +282,7 @@
     },
     {
       "person_id": "PERS-040",
-      "name": "يوسف بن عواد بن عويد العوفي",
+      "name": "",
       "role": "معلم",
       "confidence": "high",
       "source": "nour:teachers-5-GetEmployeeDataListمعلم .xlsx"
