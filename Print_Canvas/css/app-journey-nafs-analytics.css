@@ -298,10 +298,24 @@
   border-bottom: 1px solid currentColor;
 }
 
+#view-nafes .math-atom,
+.aj-nafs-print-page .math-atom,
+.pm-body .math-atom {
+  display: inline-flex;
+  align-items: baseline;
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
 #view-nafes .aj-nafs-stem sup,
 #view-nafes .aj-nafs-choices sup,
 #view-nafes .aj-nafs-why sup,
+#view-nafes .math-atom sup,
+.aj-nafs-print-page .math-atom sup,
 .aj-nafs-print-page sup,
+.pm-body .aj-nafs-print-page .math-atom sup,
 .pm-body .aj-nafs-print-page sup {
   font-size: 0.72em;
   line-height: 0;

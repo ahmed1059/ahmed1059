@@ -2,12 +2,21 @@
 # التطبيق الكامل يُحمَّل كسولاً؛ فشل التحميل لا يمنع جاهزية الجذر والتنسيق.
 from __future__ import annotations
 
+import json
 import mimetypes
+import os
+import re
+import sys
 from pathlib import Path
 from typing import Any, Callable, Optional
 from urllib.parse import unquote
 
 _ROOT = Path(__file__).resolve().parent
+# ضمان استيراد الحزمة على المضيف حتى لو لم يكن جذر المستودع في PYTHONPATH/cwd
+_root_str = str(_ROOT)
+if _root_str not in sys.path:
+    sys.path.insert(0, _root_str)
+
 _CANVAS = _ROOT / "Print_Canvas"
 _ASSETS = _ROOT / "School_Data" / "assets"
 
@@ -17,8 +26,6 @@ _FALLBACK_HTML = (
     "<body><p>المنظومة جاهزة.</p></body></html>"
 ).encode("utf-8")
 
-_HEALTH_JSON = b'{"status":"ok"}'
-
 # مسارات عامة تُخدم من القرص حتى لو فشل تحميل Core_Engine (تنسيق صفحة الدخول).
 _PUBLIC_STATIC_ROOTS: tuple[tuple[str, Path], ...] = (
     ("/css/", _CANVAS / "css"),
@@ -26,6 +33,34 @@ _PUBLIC_STATIC_ROOTS: tuple[tuple[str, Path], ...] = (
     ("/fonts/", _CANVAS / "fonts"),
     ("/assets/", _ASSETS),
 )
+
+# أنماط تُزال من رسالة خطأ التحميل قبل أي عرض للمشغّل (مسارات مطلقة / منازل).
+_ABS_PATH_RE = re.compile(
+    r"(?:/(?:home|Users|var|tmp|opt|mnt|data|app|workspace|agent|cursor)[^\s\"']+)|"
+    r"(?:[A-Za-z]:\\[^\s\"']+)",
+    re.IGNORECASE,
+)
+_SENSITIVE_ENV_RE = re.compile(
+    r"(?i)(password|secret|token|api[_-]?key|hmac|authorization)\s*[=:]\s*\S+"
+)
+
+
+def _sanitize_load_error(exc: BaseException) -> str:
+    """سبب فشل التحميل بلا مسارات مطلقة ولا قيم أسرار — للمشغّل فقط."""
+    name = type(exc).__name__
+    raw = f"{name}: {exc}"
+    cleaned = _ABS_PATH_RE.sub("<path>", raw)
+    cleaned = _SENSITIVE_ENV_RE.sub(r"\1=<redacted>", cleaned)
+    # اقتصر الطول حتى لا يتسرّب أثر طويل
+    if len(cleaned) > 240:
+        cleaned = cleaned[:237] + "..."
+    return cleaned
+
+
+def _operator_diag_enabled() -> bool:
+    """تشخيص التحميل في /health فقط عند وجود سر بيئة صريح للمشغّل."""
+    flag = (os.environ.get("ASGI_LOAD_DIAG") or "").strip().lower()
+    return flag in {"1", "true", "yes", "on"}
 
 
 async def _send_http(
@@ -47,6 +82,17 @@ async def _send_http(
         }
     )
     await send({"type": "http.response.body", "body": body})
+
+
+def _health_payload(host: "_HostASGI") -> bytes:
+    """صحة عامة دائماً؛ تفاصيل فشل التحميل للمشغّل فقط عبر ASGI_LOAD_DIAG."""
+    payload: dict[str, Any] = {
+        "status": "ok",
+        "core_loaded": host._app is not None,
+    }
+    if _operator_diag_enabled():
+        payload["load_error"] = host._load_error  # قد يكون None عند النجاح
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
 def _root_payload() -> tuple[bytes, bytes]:
@@ -115,25 +161,35 @@ def _public_static_response(path: str) -> tuple[int, bytes, bytes] | None:
 class _HostASGI:
     """غلاف ASGI: صحة الجذر + أصول عامة أولاً، ثم التفويض للتطبيق الكامل عند الحاجة."""
 
-    __slots__ = ("_app", "_lifespan_cm", "block_full_load")
+    __slots__ = ("_app", "_lifespan_cm", "block_full_load", "_load_error", "_load_attempted")
 
     def __init__(self) -> None:
         self._app: Any = None
         self._lifespan_cm: Any = None
         self.block_full_load = False
+        self._load_error: str | None = None
+        self._load_attempted = False
 
     def _try_load(self) -> Any:
         if self.block_full_load:
             return None
         if self._app is not None:
             return self._app
+        # أعد المحاولة في الطلبات اللاحقة إن فشل الإقلاع الأول (مثلاً سباق مسار الحزمة)
         try:
+            # تأكيد مسار الجذر قبل كل محاولة
+            if _root_str not in sys.path:
+                sys.path.insert(0, _root_str)
             from Core_Engine.app import app as full_app
 
             self._app = full_app
+            self._load_error = None
+            self._load_attempted = True
             return self._app
         except Exception as error:  # noqa: BLE001 — المضيف يجب ألا يسقط عند فشل الاستيراد
-            print(f"asgi host: Core_Engine.app load skipped: {error}")
+            self._load_attempted = True
+            self._load_error = _sanitize_load_error(error)
+            print(f"asgi host: Core_Engine.app load skipped: {self._load_error}")
             return None
 
     async def _run_inner_lifespan_enter(self) -> None:
@@ -185,10 +241,11 @@ class _HostASGI:
             path = scope.get("path") or "/"
             method = (scope.get("method") or "GET").upper()
             if method == "GET" and path == "/health":
+                # لا نفرض تحميل Core_Engine من /health — التشخيص يعكس الحالة الحالية فقط
                 await _send_http(
                     send,
                     status=200,
-                    body=_HEALTH_JSON,
+                    body=_health_payload(self),
                     content_type=b"application/json; charset=utf-8",
                 )
                 return
