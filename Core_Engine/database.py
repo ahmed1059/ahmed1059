@@ -4,6 +4,7 @@
 import json
 import os
 import sqlite3
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,10 +18,24 @@ DB_PATH = _configured_path if _configured_path.is_absolute() else (_PROJECT_ROOT
 OFFICIAL_PRINCIPAL_NAME = ""
 
 
+def _fallback_db_path() -> Path:
+    """مسار قابل للكتابة عندما تكون حزمة النشر للقراءة فقط."""
+    return Path(tempfile.gettempdir()) / "school_1059_publish.db"
+
+
+def _open_sqlite(path: Path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return sqlite3.connect(path)
+
+
 def connect():
-    """يفتح الاتصال ويضبط المفاتيح الأجنبية."""
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DB_PATH)
+    """يفتح الاتصال ويضبط المفاتيح الأجنبية. عند تعذّر الكتابة ينتقل لمسار مؤقت."""
+    global DB_PATH
+    try:
+        connection = _open_sqlite(DB_PATH)
+    except (OSError, sqlite3.OperationalError):
+        DB_PATH = _fallback_db_path()
+        connection = _open_sqlite(DB_PATH)
     connection.execute("PRAGMA foreign_keys = ON")
     try:
         from .event_bus import trace_sql
