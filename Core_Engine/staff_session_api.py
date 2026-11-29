@@ -34,19 +34,22 @@ def _stamp() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
-def _require_user(x_session_token: str) -> dict:
-    from .access import require_user
+def _require_principal(x_session_token: str) -> dict:
+    """كتابة سجل المنسوبين للمدير فقط."""
+    from .access import require_principal
 
     try:
-        return require_user(_token(x_session_token))
+        return require_principal(_token(x_session_token))
     except PermissionError as error:
-        raise HTTPException(status_code=401, detail=str(error)) from error
+        message = str(error)
+        status = 401 if message == "لا جلسة" else 403
+        raise HTTPException(status_code=status, detail=message) from error
 
 
 @router.post("/api/session/staff")
 def save_session_staff(body: StaffWriteBody, x_session_token: str = Header(default="")):
-    """يحفظ الاسم والصفة والتخصص بعد جلسة صالحة. التعديل لا ينشئ صفًا إن غاب الرقم."""
-    _require_user(x_session_token)
+    """يحفظ الاسم والصفة والتخصص — للمدير فقط."""
+    _require_principal(x_session_token)
     national_id = body.national_id.strip()
     name = body.name.strip()
     if not national_id or not name:
@@ -136,8 +139,8 @@ def save_session_staff(body: StaffWriteBody, x_session_token: str = Header(defau
 
 @router.delete("/api/session/staff/{national_id}")
 def delete_session_staff(national_id: str, x_session_token: str = Header(default="")):
-    """يحذف منسوبًا بعد جلسة صالحة."""
-    user = _require_user(x_session_token)
+    """يحذف منسوبًا — للمدير فقط."""
+    user = _require_principal(x_session_token)
     identity = national_id.strip()
     connection = connect()
     try:
