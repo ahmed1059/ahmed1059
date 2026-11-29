@@ -483,6 +483,7 @@ class PasswordBody(BaseModel):
 class OwnPasswordBody(BaseModel):
     password: str = ""
     confirm: str = ""
+    current_password: str = ""
 
 
 class SessionRoleBody(BaseModel):
@@ -581,18 +582,28 @@ def choose_session_role(body: SessionRoleBody, x_session_token: str = Header(def
 
 
 @app.post("/api/session/password")
-def change_own_password_api(body: OwnPasswordBody, x_session_token: str = Header(default="")):
-    """يبدّل كلمة الجلسة الحالية ولا يمس الدور."""
+def change_own_password_api(
+    body: OwnPasswordBody,
+    request: Request,
+    x_session_token: str = Header(default=""),
+):
+    """يبدّل كلمة الجلسة الحالية بعد التحقق من الكلمة الحالية — ولا يمس الدور."""
     from .access import change_own_password, require_user
 
+    token = _token(x_session_token) or _session_token_from_request(request)
     try:
-        user = require_user(_token(x_session_token))
+        user = require_user(token)
     except PermissionError as error:
         raise HTTPException(status_code=401, detail=str(error)) from error
     if str(body.password or "") != str(body.confirm or ""):
         raise HTTPException(status_code=400, detail="كلمتا المرور غير متطابقتين")
     try:
-        change_own_password(user["id"], body.password)
+        change_own_password(
+            user["id"],
+            body.password,
+            current_password=str(body.current_password or ""),
+            session_token=token,
+        )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     return {"ok": True}

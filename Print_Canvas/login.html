@@ -102,12 +102,14 @@
                 <section id="password-change" class="login-card" hidden>
                     <h2>كلمة مرور خاصة</h2>
                     <p id="password-change-name"></p>
-                    <p>إن دخلت بكلمة مؤقتة من الإدارة، عيّن كلمة خاصة بك قبل المتابعة ولا تشاركها.</p>
+                    <p>إن دخلت بكلمة مؤقتة من الإدارة، أكّدها ثم عيّن كلمة خاصة بك (٨ أحرف على الأقل) قبل المتابعة ولا تشاركها.</p>
                     <p id="password-change-message" class="login-message"></p>
+                    <label for="current-key">كلمة المرور الحالية</label>
+                    <input id="current-key" class="password-masked" type="text" autocomplete="current-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
                     <label for="new-key">كلمة المرور الجديدة</label>
-                    <input id="new-key" class="password-masked" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
+                    <input id="new-key" class="password-masked" type="text" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
                     <label for="new-key-again">تأكيد كلمة المرور</label>
-                    <input id="new-key-again" class="password-masked" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
+                    <input id="new-key-again" class="password-masked" type="text" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
                     <div class="login-actions">
                         <button id="password-change-save" class="btn-unified-primary" type="button">حفظ كلمة المرور والدخول</button>
                     </div>

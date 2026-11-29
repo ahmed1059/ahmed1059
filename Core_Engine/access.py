@@ -691,30 +691,49 @@ def require_principal(token):
     return user
 
 
-def change_own_password(national_id, password):
-    """يبدّل كلمة الحساب وحده، ولا يمس الدور ولا سجل المنسوبين."""
+def change_own_password(
+    national_id,
+    password,
+    *,
+    current_password: str = "",
+    session_token: str = "",
+):
+    """يبدّل كلمة الحساب بعد التحقق من الكلمة الحالية — ولا يمس الدور ولا سجل المنسوبين."""
     identity = normalize_national_id(national_id)
     secret = str(password or "")
+    current_secret = str(current_password or "")
     if len(secret) < 8:
         raise ValueError("كلمة المرور لا تقل عن 8 أحرف")
     if is_trial_bootstrap_password(secret):
         raise ValueError("اختر كلمة غير كلمة التجربة")
+    if not current_secret:
+        raise ValueError("أدخل كلمة المرور الحالية للتأكيد")
     connection = _connect()
     try:
-        current = connection.execute(
-            "SELECT id FROM users WHERE national_id = ?",
+        row = connection.execute(
+            "SELECT id, password_hash FROM users WHERE national_id = ?",
             (identity,),
         ).fetchone()
-        if not current:
+        if not row:
             raise ValueError("الحساب غير موجود")
+        if not verify_password(current_secret, row[1]):
+            raise ValueError("كلمة المرور الحالية غير صحيحة")
         connection.execute(
             "UPDATE users SET password_hash = ? WHERE national_id = ?",
             (hash_password(secret), identity),
         )
-        connection.execute(
-            "UPDATE auth_sessions SET limited = 0 WHERE national_id = ?",
-            (identity,),
-        )
+        # ارفع القيد عن جلسة الطلب فقط — لا تُفتح كل جلسات الهوية دفعة واحدة
+        tok = str(session_token or "").strip()
+        if tok:
+            connection.execute(
+                "UPDATE auth_sessions SET limited = 0 WHERE token = ?",
+                (tok,),
+            )
+        else:
+            connection.execute(
+                "UPDATE auth_sessions SET limited = 0 WHERE national_id = ?",
+                (identity,),
+            )
         connection.commit()
     finally:
         connection.close()

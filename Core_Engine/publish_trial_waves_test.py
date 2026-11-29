@@ -195,11 +195,52 @@ def main() -> int:
             errors.append(f"T1: limited session must get 403 on work API, got {status}")
 
         try:
-            change_own_password("1088002002", TRIAL_SECRET)
-            errors.append("T1: change_own_password must reject trial secret")
+            change_own_password(
+                "1088002002",
+                TRIAL_SECRET,
+                current_password=TRIAL_SECRET,
+                session_token=token,
+            )
+            errors.append("T1: change_own_password must reject trial secret as new password")
         except ValueError:
             pass
-        change_own_password("1088002002", "TeacherPass99")
+        try:
+            change_own_password(
+                "1088002002",
+                "TeacherPass99",
+                current_password="wrong-current",
+                session_token=token,
+            )
+            errors.append("T1: must reject wrong current_password")
+        except ValueError:
+            pass
+        try:
+            change_own_password("1088002002", "TeacherPass99", session_token=token)
+            errors.append("T1: must require current_password")
+        except ValueError:
+            pass
+        # رمز جلسة مسروق بلا كلمة حالية صحيحة لا يكفي
+        status, body = await _http(
+            app,
+            "POST",
+            "/api/session/password",
+            body=json.dumps(
+                {"password": "HackerPass99", "confirm": "HackerPass99"},
+                ensure_ascii=False,
+            ).encode("utf-8"),
+            headers=[
+                (b"content-type", b"application/json"),
+                (b"x-session-token", token.encode("ascii")),
+            ],
+        )
+        if status != 400:
+            errors.append(f"T1: password change without current must be 400, got {status}")
+        change_own_password(
+            "1088002002",
+            "TeacherPass99",
+            current_password=TRIAL_SECRET,
+            session_token=token,
+        )
 
         payload = json.dumps(
             {"national_id": "1088002002", "password": "TeacherPass99"},
