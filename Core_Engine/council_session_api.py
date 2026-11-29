@@ -14,9 +14,18 @@ from pydantic import BaseModel, Field
 router = APIRouter(tags=["session-councils"])
 
 _ROOT = Path(__file__).resolve().parents[1]
-_MINUTES = _ROOT / "School_Data" / "council_minutes.json"
+_MINUTES_PRIVATE = _ROOT / "School_Data" / "private" / "council_minutes.json"
+_MINUTES_PUBLIC = _ROOT / "School_Data" / "council_minutes.json"
 _BACKUPS = _ROOT / "School_Data" / "backups"
 _LOG = _ROOT / "docs" / "سجل_1059.md"
+
+
+def _minutes_path() -> Path:
+    from .runtime_env import published_or_remote_runtime
+
+    if _MINUTES_PRIVATE.is_file() and not published_or_remote_runtime():
+        return _MINUTES_PRIVATE
+    return _MINUTES_PUBLIC
 
 _TYPE_LABELS = {
     "admin": "اللجنة الإدارية",
@@ -62,9 +71,10 @@ def _now_label() -> str:
 
 
 def load_minutes() -> list:
-    if not _MINUTES.is_file():
+    path = _minutes_path()
+    if not path.is_file():
         return []
-    payload = json.loads(_MINUTES.read_text(encoding="utf-8"))
+    payload = json.loads(path.read_text(encoding="utf-8"))
     minutes = payload.get("minutes") if isinstance(payload, dict) else []
     if not isinstance(minutes, list):
         return []
@@ -81,15 +91,16 @@ def _index_of(minutes: list, council_id: str) -> int:
 
 def backup_council_minutes() -> Path:
     """ينسخ الملف قبل الكتابة. أي فشل يرفع خطأ ولا يُكمل الحفظ."""
-    if not _MINUTES.is_file():
+    path = _minutes_path()
+    if not path.is_file():
         raise HTTPException(status_code=500, detail="تعذر إنشاء النسخة الاحتياطية")
     _BACKUPS.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     target = _BACKUPS / ("council_minutes-" + stamp + ".json")
     if target.exists():
         target = _BACKUPS / ("council_minutes-" + stamp + "-2.json")
-    shutil.copy2(_MINUTES, target)
-    if not target.is_file() or target.stat().st_size != _MINUTES.stat().st_size:
+    shutil.copy2(path, target)
+    if not target.is_file() or target.stat().st_size != path.stat().st_size:
         raise HTTPException(status_code=500, detail="تعذر إنشاء النسخة الاحتياطية")
     return target
 
@@ -104,15 +115,16 @@ def _append_log(action: str, record: dict) -> None:
 
 
 def commit_minutes(minutes: list, action: str, record: dict) -> None:
+    path = _minutes_path()
     backup = backup_council_minutes()
-    _MINUTES.write_text(
+    path.write_text(
         json.dumps({"minutes": minutes}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     try:
         _append_log(action, record)
     except OSError as error:
-        shutil.copy2(backup, _MINUTES)
+        shutil.copy2(backup, path)
         raise HTTPException(status_code=500, detail="تعذر توثيق العملية") from error
 
 

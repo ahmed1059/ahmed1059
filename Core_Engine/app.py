@@ -96,9 +96,11 @@ async def lifespan(_app: FastAPI):
     try:
         from . import seed_pilot_data
 
-        if seed_pilot_data.seed_exists() and not seed_pilot_data.already_imported():
+        if seed_pilot_data.allow_auto_import() and not seed_pilot_data.already_imported():
             imported = seed_pilot_data.apply()
             print(f"Pilot seed imported: {imported} rows")
+        elif not seed_pilot_data.allow_auto_import():
+            print("Pilot seed skipped (public/safe runtime or empty stub)")
     except Exception as error:
         print(f"Pilot seed import failed: {error}")
     try:
@@ -1649,6 +1651,11 @@ class CouncilsBody(BaseModel):
 
 
 def _councils_path():
+    from .runtime_env import published_or_remote_runtime
+
+    private = SCHOOL_DATA / "private" / "council_minutes.json"
+    if private.is_file() and not published_or_remote_runtime():
+        return private
     return SCHOOL_DATA / "council_minutes.json"
 
 

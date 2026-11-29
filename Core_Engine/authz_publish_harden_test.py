@@ -59,19 +59,20 @@ def main() -> int:
 
     if "student_national_id" not in portal_src or "ParentLoginBody" not in portal_src:
         errors.append("parent login must require student_national_id")
+    if "student_nid_tail" not in portal_src:
+        errors.append("parent login must require student_nid_tail")
     if "parent-child-nid" not in login_html or "student_national_id" not in portal_login_js:
         errors.append("parent login UI must collect child national id")
-    if "len(last4) != 4" not in portal_src and "last4.length !== 4" not in portal_src:
-        # server-side last4 always required
-        if "بيانات الدخول غير صحيحة" not in portal_src.split("def portal_login_student")[1].split("def portal_login_parent")[0]:
-            errors.append("student login must reject missing last4")
+    if "parent-child-nid-tail" not in login_html or "student_nid_tail" not in portal_login_js:
+        errors.append("parent login UI must collect nid tail")
+    if "student-guardian-phone" not in login_html or "guardian_phone" not in portal_login_js:
+        errors.append("student login UI must collect full guardian phone")
     student_fn = portal_src.split("def portal_login_student")[1].split("def portal_login_parent")[0]
-    if "last4" not in student_fn or "phone_last4" not in student_fn:
-        errors.append("student login must verify phone_last4")
+    if "guardian_phone" not in student_fn or "normalize_phone" not in student_fn:
+        errors.append("student login must verify full guardian_phone")
     if "QR" in student_fn and "if qr:" in student_fn:
-        # QR alone must not skip last4 — last4 check after resolve
-        if "last4 != western_digits" not in student_fn and "last4 !=" not in student_fn:
-            errors.append("student login must verify last4 even with QR")
+        if "phone_ok" not in student_fn:
+            errors.append("student login must verify phone even with QR")
     if "PORTAL_LOGIN_MAX_FAILURES" not in portal_src or "portal_login_throttle" not in portal_src:
         errors.append("portal login throttle missing")
     if "def western_digits" not in ssot_src:
@@ -149,17 +150,17 @@ def main() -> int:
     finally:
         connection.close()
 
-    # رفض دخول الطالب بلا last4 / بـ QR وحده
+    # رفض دخول الطالب بلا جوال / بـ QR وحده
     try:
-        portal_login_student(StudentLoginBody(national_id="1099001001", phone_last4="", qr_code=""))
-        errors.append("student login without last4 must fail")
+        portal_login_student(StudentLoginBody(national_id="1099001001", guardian_phone="", qr_code=""))
+        errors.append("student login without guardian phone must fail")
     except Exception as exc:  # noqa: BLE001 — FastAPI HTTPException
         if getattr(exc, "status_code", None) not in (401, 429):
-            errors.append(f"student empty last4 unexpected: {exc}")
+            errors.append(f"student empty phone unexpected: {exc}")
 
     try:
         portal_login_student(
-            StudentLoginBody(national_id="", phone_last4="", qr_code="NAFS-1001-DEADBEEF00")
+            StudentLoginBody(national_id="", guardian_phone="", qr_code="NAFS-1001-DEADBEEF00")
         )
         errors.append("student QR alone must fail")
     except Exception as exc:  # noqa: BLE001
@@ -167,10 +168,14 @@ def main() -> int:
             errors.append(f"student QR alone unexpected: {exc}")
 
     ok_student = portal_login_student(
-        StudentLoginBody(national_id="1099001001", phone_last4="٢٦١٩", qr_code="")
+        StudentLoginBody(
+            national_id="1099001001",
+            guardian_phone="٠٥٠١٢٣٢٦١٩",
+            qr_code="",
+        )
     )
     if not ok_student.get("token"):
-        errors.append("student login with eastern last4 should succeed")
+        errors.append("student login with eastern full guardian phone should succeed")
 
     try:
         portal_login_parent(ParentLoginBody(phone="0501232619", student_national_id=""))
@@ -179,11 +184,28 @@ def main() -> int:
         if getattr(exc, "status_code", None) not in (401, 429):
             errors.append(f"parent phone-only unexpected: {exc}")
 
+    try:
+        portal_login_parent(
+            ParentLoginBody(
+                phone="0501232619",
+                student_national_id="1099001001",
+                student_nid_tail="",
+            )
+        )
+        errors.append("parent without nid tail must fail")
+    except Exception as exc:  # noqa: BLE001
+        if getattr(exc, "status_code", None) not in (401, 429):
+            errors.append(f"parent missing tail unexpected: {exc}")
+
     ok_parent = portal_login_parent(
-        ParentLoginBody(phone="0501232619", student_national_id="1099001001")
+        ParentLoginBody(
+            phone="0501232619",
+            student_national_id="1099001001",
+            student_nid_tail="١٠٠١",
+        )
     )
     if not ok_parent.get("token") or not ok_parent.get("children"):
-        errors.append("parent login with phone+child nid should succeed")
+        errors.append("parent login with phone+child nid+tail should succeed")
 
     # صلاحية الإعدادات: معلم مرفوض، مدير مقبول هيكلياً
     from Core_Engine.access import login
@@ -212,13 +234,8 @@ def main() -> int:
     for path in FORTIFIED:
         if not path.exists():
             errors.append(f"fortified missing {path.name}")
-        # لا نعدّل الملفات المحصّنة في هذا الفرع
     fortified_names = {p.name for p in FORTIFIED}
-    # تحقق سطحي أن أسماء الملفات المحصّنة لم تُذكر كتغيير مطلوب في هذا الاختبار
     _ = fortified_names
-
-    if ".doc-official-header" in app_src and "تعديل" in app_src:
-        pass  # لا علاقة — الإطار الرسمي خارج النطاق
 
     if errors:
         print("FAIL")

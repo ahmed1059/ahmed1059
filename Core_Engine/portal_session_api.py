@@ -169,24 +169,9 @@ _local_ephemeral_secret: str | None = None
 
 
 def _published_or_remote_runtime() -> bool:
-    """True في بيئات الاستضافة/النشر — يفرض مفتاحاً من البيئة بلا بديل ثابت."""
-    import os
+    from .runtime_env import published_or_remote_runtime
 
-    if str(os.environ.get("PORTAL_REQUIRE_SECRET") or "").strip().lower() in {"1", "true", "yes"}:
-        return True
-    if str(os.environ.get("PORTAL_ALLOW_LOCAL_SECRET") or "").strip().lower() in {"1", "true", "yes"}:
-        return False
-    for key in (
-        "RAILWAY_ENVIRONMENT",
-        "RAILWAY_STATIC_URL",
-        "RENDER_SERVICE_ID",
-        "FLY_APP_NAME",
-        "CURSOR_APP_URL",
-        "K_SERVICE",
-    ):
-        if str(os.environ.get(key) or "").strip():
-            return True
-    return False
+    return published_or_remote_runtime()
 
 
 def _secret() -> str:
@@ -288,6 +273,7 @@ def ensure_on_boot(connection) -> dict:
 
 class StudentLoginBody(BaseModel):
     national_id: str = ""
+    guardian_phone: str = ""
     phone_last4: str = ""
     qr_code: str = ""
 
@@ -295,6 +281,7 @@ class StudentLoginBody(BaseModel):
 class ParentLoginBody(BaseModel):
     phone: str = ""
     student_national_id: str = ""
+    student_nid_tail: str = ""
 
 
 class StartChallengeBody(BaseModel):
@@ -717,20 +704,17 @@ def portal_ssot_report(x_session_token: str = Header(default="")):
 
 @router.post("/api/portal/login/student")
 def portal_login_student(body: StudentLoginBody):
-    """دخول الطالب: هوية (أو QR لتحديد الهوية) + آخر ٤ من جوال ولي الأمر دائماً."""
+    """دخول الطالب: هوية وطنية + جوال ولي الأمر الكامل (مطابقة نور). QR لا يغني عن الجوال."""
     connection = connect()
     try:
         _ensure(connection)
         nid = western_digits(body.national_id)
         qr = str(body.qr_code or "").strip().upper()
+        phone_norm = normalize_phone(body.guardian_phone or "")
+        # توافق خلفي: إن وُجدت آخر ٤ فقط بلا جوال كامل تُرفض في النشر وتُقبل محلياً مع الهوية
         last4 = western_digits(body.phone_last4)[-4:]
-        throttle_key = f"student:{nid or qr or last4 or 'anon'}"
+        throttle_key = f"student:{nid or qr or phone_norm or 'anon'}"
         _portal_throttle_guard(connection, throttle_key)
-
-        if len(last4) != 4:
-            _portal_throttle_fail(connection, throttle_key)
-            connection.commit()
-            raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة.")
 
         student = None
         if qr:
@@ -752,7 +736,21 @@ def portal_login_student(body: StudentLoginBody):
         elif nid:
             student = find_student(connection, nid)
 
-        if not student or last4 != western_digits(student.get("phone_last4") or ""):
+        stored_phone = normalize_phone((student or {}).get("guardian_phone") or "")
+        phone_ok = bool(phone_norm) and bool(stored_phone) and phone_norm == stored_phone
+        if not phone_ok and not _published_or_remote_runtime():
+            # محلي فقط: السماح بآخر ٤ مع الهوية إن طابقت
+            phone_ok = bool(student) and len(last4) == 4 and last4 == western_digits(
+                (student or {}).get("phone_last4") or ""
+            )
+
+        published = _published_or_remote_runtime()
+        identity_ok = bool(western_digits(body.national_id)) if published else bool(nid or qr)
+        if not student or not phone_ok or not identity_ok:
+            _portal_throttle_fail(connection, throttle_key)
+            connection.commit()
+            raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة.")
+        if published and nid and western_digits(student["national_id"]) != nid:
             _portal_throttle_fail(connection, throttle_key)
             connection.commit()
             raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة.")
@@ -781,17 +779,22 @@ def portal_login_student(body: StudentLoginBody):
             },
         )
         connection.commit()
+        from .portal_owner_api import mask_nid
+
+        student_payload = {
+            "national_id_masked": mask_nid(student["national_id"]),
+            "name": student["name"],
+            "grade": student.get("grade") or "",
+            "section": student.get("section") or "",
+            "qr_code": code,
+        }
+        if not published:
+            student_payload["national_id"] = student["national_id"]
         return {
             "ok": True,
             "token": session["token"],
             "actor_type": "student",
-            "student": {
-                "national_id": student["national_id"],
-                "name": student["name"],
-                "grade": student.get("grade") or "",
-                "section": student.get("section") or "",
-                "qr_code": code,
-            },
+            "student": student_payload,
             "expires_at": session["expires_at"],
             "redirect": "portal-student.html",
         }
@@ -801,37 +804,53 @@ def portal_login_student(body: StudentLoginBody):
 
 @router.post("/api/portal/login/parent")
 def portal_login_parent(body: ParentLoginBody):
-    """دخول ولي الأمر: جوال + هوية أحد الأبناء المرتبطين بذلك الجوال."""
+    """دخول ولي الأمر: جوال + هوية ابن + تأكيد آخر ٤ من هوية الابن."""
     connection = connect()
     try:
         _ensure(connection)
         phone_norm = normalize_phone(body.phone)
         child_nid = western_digits(body.student_national_id)
+        nid_tail = western_digits(body.student_nid_tail)[-4:]
         throttle_key = f"parent:{phone_norm or child_nid or 'anon'}"
         _portal_throttle_guard(connection, throttle_key)
 
         kids = children_by_phone(connection, body.phone)
         matched = [kid for kid in kids if western_digits(kid.get("national_id") or "") == child_nid]
-        if not phone_norm or not child_nid or not matched:
+        tail_ok = len(nid_tail) == 4 and child_nid.endswith(nid_tail)
+        if not phone_norm or not child_nid or not matched or not tail_ok:
             _portal_throttle_fail(connection, throttle_key)
             connection.commit()
             raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة.")
 
         _portal_throttle_clear(connection, throttle_key)
+        from .portal_owner_api import mask_nid
+
+        safe_kids = []
+        for kid in kids:
+            item = dict(kid)
+            item["national_id_masked"] = mask_nid(item.get("national_id") or "")
+            # لا تُرجع الهوية الكاملة لولي الأمر في الاستجابة العامة
+            if _published_or_remote_runtime():
+                item.pop("national_id", None)
+            safe_kids.append(item)
         session = _create_session(
             connection,
             "parent",
             phone_norm,
             matched[0]["national_id"],
             "ولي أمر",
-            {"children": kids, "phone_norm": phone_norm, "verified_child": matched[0]["national_id"]},
+            {
+                "children": kids,
+                "phone_norm": phone_norm,
+                "verified_child": matched[0]["national_id"],
+            },
         )
         connection.commit()
         return {
             "ok": True,
             "token": session["token"],
             "actor_type": "parent",
-            "children": kids,
+            "children": safe_kids,
             "expires_at": session["expires_at"],
             "redirect": "portal-parent.html",
         }
@@ -1674,10 +1693,12 @@ def portal_leaderboards(x_portal_token: str = Header(default="")):
                     if player_display_name
                     else (formal.split()[0] if formal else "")
                 )
+                from .portal_owner_api import mask_nid
+
                 out.append(
                     {
                         "rank": i + 1,
-                        "national_id": row[0],
+                        "national_id_masked": mask_nid(row[0]),
                         "name": shown,
                         "formal_name": formal,
                         "grade": row[2] or "",
@@ -1685,6 +1706,7 @@ def portal_leaderboards(x_portal_token: str = Header(default="")):
                         "xp": int(row[4] or 0),
                         "avg_score": round(float(row[5] or 0), 1),
                         "runs": int(row[6] or 0),
+                        "_nid": row[0],
                     }
                 )
             return out
@@ -1731,10 +1753,13 @@ def portal_leaderboards(x_portal_token: str = Header(default="")):
             program_map = {}
 
         def attach(rows: list[dict]) -> list[dict]:
+            cleaned = []
             for row in rows:
-                nid = row.get("national_id") or ""
+                nid = row.pop("_nid", "") or ""
                 row["programs"] = program_map.get(nid, [])
-            return rows
+                row.pop("national_id", None)
+                cleaned.append(row)
+            return cleaned
 
         return {
             "day": attach(board("day")),
