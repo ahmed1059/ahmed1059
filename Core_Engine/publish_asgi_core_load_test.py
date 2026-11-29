@@ -135,16 +135,11 @@ def main() -> int:
             errors.append("fail-path /health status field")
         if health.get("core_loaded") is not False:
             errors.append("fail-path /health core_loaded must be false")
-        if "load_error" in health:
-            errors.append("visitor /health must not expose load_error without ASGI_LOAD_DIAG")
-
-        # مشغّل فقط
-        os.environ["ASGI_LOAD_DIAG"] = "1"
-        status, body = await _http(app, "GET", "/health")
-        health = json.loads(body.decode("utf-8"))
-        if "load_error" not in health or not health.get("load_error"):
-            errors.append("operator /health must expose sanitized load_error")
-        os.environ.pop("ASGI_LOAD_DIAG", None)
+        # عند الفشل يُعرض سبب مُعقَّم للمضيف (بلا مسارات/أسرار)
+        if health.get("load_error") != "ModuleNotFoundError: No module named 'X'":
+            errors.append(f"fail-path /health must expose sanitized load_error, got {health.get('load_error')!r}")
+        if "/home/" in str(health.get("load_error") or ""):
+            errors.append("load_error must not leak absolute paths")
 
         status, body = await _http(app, "POST", "/api/login", body=b"{}")
         if status != 503:
@@ -179,8 +174,11 @@ def main() -> int:
         health = json.loads(body.decode("utf-8"))
         if health.get("core_loaded") is not True:
             errors.append("success /health core_loaded must be true")
-        if "load_error" in health:
-            errors.append("success visitor /health must omit load_error")
+        if health.get("load_error"):
+            errors.append("success /health must not keep a load_error string")
+        # بدون ASGI_LOAD_DIAG لا يُعرض مفتاح load_error بعد النجاح
+        if "load_error" in health and not os.environ.get("ASGI_LOAD_DIAG"):
+            errors.append("success visitor /health must omit load_error key when loaded")
 
         status, body = await _http(app2, "GET", "/")
         if status != 200:
