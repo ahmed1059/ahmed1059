@@ -64,10 +64,12 @@ def main() -> int:
         errors.append(f"scaled size {dw:.1f}x{dh:.1f} exceeds cap {CAP_W}x{CAP_H}")
 
     app = APP.read_text(encoding="utf-8")
-    if 'StaticFiles(directory=str(_ROOT / "School_Data" / "assets"))' not in app:
+    if 'School_Data" / "assets"' not in app and "School_Data/assets" not in app:
         errors.append("app.py must mount School_Data/assets at /assets")
     if '"/assets"' not in app and "'/assets'" not in app:
         errors.append("app.py must expose /assets")
+    if "def _static_dir" not in app:
+        errors.append("app.py must soft-resolve static dirs for publish boot")
 
     # لا مساس بالمحصّنات في هذه الموجة (الملف الثنائي فقط)
     for path in FORTIFIED:
