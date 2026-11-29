@@ -385,7 +385,14 @@ async def events_socket(websocket: WebSocket):
     from .access import session_user
     from .event_bus import register, unregister
 
-    token = str(websocket.query_params.get("token") or "").strip()
+    # رفض رمز الجلسة في شريط العنوان — يظهر في السجلات والمراجع ويُسرَّب.
+    if str(websocket.query_params.get("token") or "").strip():
+        await websocket.close(code=4401)
+        return
+    try:
+        token = str(websocket.cookies.get(_SESSION_COOKIE) or "").strip()
+    except Exception:
+        token = ""
     if not token or not session_user(token):
         await websocket.close(code=4401)
         return
@@ -3116,8 +3123,13 @@ class DailyAutofillBody(BaseModel):
 
 
 @app.get("/api/daily-tasks")
-def get_daily_tasks(date: str = "", owner_role: str = ""):
+def get_daily_tasks(
+    date: str = "",
+    owner_role: str = "",
+    x_session_token: str = Header(default=""),
+):
     """لوحة المهام اليومية بعد تعبئة تلقائية من المصادر المحفوظة."""
+    _auth_user(x_session_token)
     payload = autofill_daily_tasks(date or None)
     if owner_role:
         return dashboard_payload(payload.get("date"), owner_role)
@@ -3125,8 +3137,12 @@ def get_daily_tasks(date: str = "", owner_role: str = ""):
 
 
 @app.post("/api/daily-tasks/autofill")
-def post_daily_autofill(body: DailyAutofillBody):
+def post_daily_autofill(
+    body: DailyAutofillBody,
+    x_session_token: str = Header(default=""),
+):
     """يشغّل محرك التعبئة ويُدمج متابعات السجلات المحلية إن وُجدت."""
+    _auth_user(x_session_token)
     follows = body.follows if isinstance(body.follows, list) else []
     payload = autofill_daily_tasks(body.date or None, local_follows=follows)
     if body.owner_role:
@@ -3144,22 +3160,25 @@ class SignalActionBody(BaseModel):
 
 
 @app.get("/api/command-room/today")
-def get_command_room_today(refresh: int = 1):
+def get_command_room_today(refresh: int = 1, x_session_token: str = Header(default="")):
     """لوحة «اليوم يحتاج انتباهًا» — يُعاد توليد الإشارات افتراضيًا."""
+    _auth_user(x_session_token)
     if refresh:
         return refresh_signals()
     return list_today_signals()
 
 
 @app.get("/api/command-room/rules")
-def get_command_room_rules():
+def get_command_room_rules(x_session_token: str = Header(default="")):
     """القواعد التشغيلية المصغّرة لغرفة القيادة."""
+    _auth_user(x_session_token)
     return {"rules": list_rules()}
 
 
 @app.post("/api/command-room/action")
-def post_command_room_action(body: SignalActionBody):
+def post_command_room_action(body: SignalActionBody, x_session_token: str = Header(default="")):
     """يحفظ قرار المستخدم على الإشارة (قبول/تأجيل/تجاهل)."""
+    _auth_user(x_session_token)
     try:
         return record_signal_action(body.signal_id, body.action, body.note, body.defer_days)
     except ValueError as error:
@@ -3167,8 +3186,9 @@ def post_command_room_action(body: SignalActionBody):
 
 
 @app.post("/api/daily-tasks")
-def post_daily_task(body: DailyTaskBody):
+def post_daily_task(body: DailyTaskBody, x_session_token: str = Header(default="")):
     """يحفظ تعديلاً أو مهمة جديدة (Override بعد التعبئة)."""
+    _auth_user(x_session_token)
     try:
         return save_task(body)
     except ValueError as error:
@@ -3209,20 +3229,23 @@ class SoftFollowBulkBody(BaseModel):
 
 
 @app.get("/api/soft-periods")
-def get_soft_periods(week_start: str = ""):
+def get_soft_periods(week_start: str = "", x_session_token: str = Header(default="")):
     """الخطة الزمنية اليومية 60د + متابعة الأسبوع."""
+    _auth_user(x_session_token)
     return dashboard_bundle(week_start)
 
 
 @app.post("/api/soft-periods/autofill")
-def post_soft_periods_autofill(week_start: str = ""):
+def post_soft_periods_autofill(week_start: str = "", x_session_token: str = Header(default="")):
     """يعيد تعبئة القالب والمتابعة دون مسح Override."""
+    _auth_user(x_session_token)
     return dashboard_bundle(week_start)
 
 
 @app.post("/api/soft-periods/slot")
-def post_soft_period_slot(body: SoftSlotBody):
+def post_soft_period_slot(body: SoftSlotBody, x_session_token: str = Header(default="")):
     """يحفظ تعديلاً على فترة في الخطة اليومية."""
+    _auth_user(x_session_token)
     try:
         return save_slot(body)
     except ValueError as error:
@@ -3230,8 +3253,9 @@ def post_soft_period_slot(body: SoftSlotBody):
 
 
 @app.post("/api/soft-periods/follow")
-def post_soft_period_follow(body: SoftFollowBody):
+def post_soft_period_follow(body: SoftFollowBody, x_session_token: str = Header(default="")):
     """يحفظ حالة تنفيذ فترة في يوم محدد."""
+    _auth_user(x_session_token)
     try:
         return save_follow(body)
     except ValueError as error:
@@ -3239,8 +3263,9 @@ def post_soft_period_follow(body: SoftFollowBody):
 
 
 @app.post("/api/soft-periods/follow-bulk")
-def post_soft_period_follow_bulk(body: SoftFollowBulkBody):
+def post_soft_period_follow_bulk(body: SoftFollowBulkBody, x_session_token: str = Header(default="")):
     """يملأ متابعة الأسبوع أو يوماً كاملاً دفعة واحدة."""
+    _auth_user(x_session_token)
     try:
         return save_follow_bulk(body)
     except ValueError as error:
@@ -3253,8 +3278,10 @@ async def post_soft_evidence_images(
     slot_code: str = Form(...),
     files: list[UploadFile] | None = File(None),
     file: UploadFile | None = File(None),
+    x_session_token: str = Header(default=""),
 ):
     """يرفع صوراً متعددة لشاهد فترة لاصفية (ملف أو كاميرا) داخل evidence/soft."""
+    _auth_user(x_session_token)
     uploads = [item for item in (files or []) if item is not None and item.filename]
     if file is not None and file.filename:
         uploads.append(file)
@@ -3283,8 +3310,12 @@ class SoftEvidenceDeleteBody(BaseModel):
 
 
 @app.post("/api/soft-periods/evidence-images/delete")
-def post_soft_evidence_image_delete(body: SoftEvidenceDeleteBody):
+def post_soft_evidence_image_delete(
+    body: SoftEvidenceDeleteBody,
+    x_session_token: str = Header(default=""),
+):
     """يحذف صورة شاهد واحدة مع Override دون مسح بقية الصور."""
+    _auth_user(x_session_token)
     try:
         return remove_soft_evidence_image(body.day_iso, body.slot_code, body.image_path)
     except ValueError as error:
@@ -3441,8 +3472,14 @@ class PhraseSuggestBody(BaseModel):
 
 
 @app.get("/api/phrase-bank")
-def get_phrase_bank(category: str = "", sub_category: str = "", field_name: str = ""):
+def get_phrase_bank(
+    category: str = "",
+    sub_category: str = "",
+    field_name: str = "",
+    x_session_token: str = Header(default=""),
+):
     """بنك الصياغات التربوية الأساسي للتعبئة التلقائية."""
+    _auth_user(x_session_token)
     from .phrase_bank import list_phrases
 
     seed_phrase_bank()
@@ -3458,8 +3495,9 @@ def get_phrase_bank(category: str = "", sub_category: str = "", field_name: str 
 
 
 @app.post("/api/phrase-bank/render")
-def post_phrase_render(body: PhraseRenderBody):
+def post_phrase_render(body: PhraseRenderBody, x_session_token: str = Header(default="")):
     """يعيد النص بعد دمج المتغيرات دون اختراع قيم فارغة."""
+    _auth_user(x_session_token)
     if body.field_name:
         return {
             "phrases": phrases_for_context(
@@ -3473,28 +3511,32 @@ def post_phrase_render(body: PhraseRenderBody):
 
 
 @app.post("/api/phrase-bank/suggest-task")
-def post_phrase_suggest_task(body: PhraseSuggestBody):
+def post_phrase_suggest_task(body: PhraseSuggestBody, x_session_token: str = Header(default="")):
     """صياغات الوصف والشاهد المناسبة لمهمة من اللوحة اليومية."""
+    _auth_user(x_session_token)
     return suggest_for_task(body.task)
 
 
 @app.get("/api/operational-plan")
-def operational_plan():
+def operational_plan(x_session_token: str = Header(default="")):
     """الخطة الأم. بلا صف محفوظ تُقرأ الرؤية والأهداف من ملف المدير."""
+    _auth_user(x_session_token)
     plan = read_plan()
     plan["summary"] = operational_summary()
     return plan
 
 
 @app.get("/api/operational-plan/tasks")
-def operational_tasks(role: str = "principal"):
+def operational_tasks(role: str = "principal", x_session_token: str = Header(default="")):
     """بنود دور واحد لربطها بهدف. الربط لا يُكتب إلا بطلب."""
+    _auth_user(x_session_token)
     return {"tasks": task_choices(role)}
 
 
 @app.post("/api/operational-plan")
-def save_operational_plan(body: OperationalPlanBody):
+def save_operational_plan(body: OperationalPlanBody, x_session_token: str = Header(default="")):
     """يحفظ الخطة الأم في جدولها."""
+    _auth_user(x_session_token)
     try:
         plan = save_plan(body)
     except ValueError as error:
@@ -3504,8 +3546,9 @@ def save_operational_plan(body: OperationalPlanBody):
 
 
 @app.post("/api/operational-plan/tasks")
-def link_operational_task(body: TaskGoalBody):
+def link_operational_task(body: TaskGoalBody, x_session_token: str = Header(default="")):
     """يربط بند خطة منسوب بهدف استراتيجي واحد."""
+    _auth_user(x_session_token)
     try:
         plan = save_task_link(body.role, body.task_code, body.goal_id)
     except ValueError as error:
@@ -3515,14 +3558,16 @@ def link_operational_task(body: TaskGoalBody):
 
 
 @app.get("/api/improvement")
-def improvement_plan():
+def improvement_plan(x_session_token: str = Header(default="")):
     """إجراءات خطة التحسين."""
+    _auth_user(x_session_token)
     return {"actions": _improvement_actions()}
 
 
 @app.post("/api/improvement")
-def save_improvement_plan(body: ImprovementPlanBody):
+def save_improvement_plan(body: ImprovementPlanBody, x_session_token: str = Header(default="")):
     """يحدّث الإجراءات الموجودة. الصف غير المحفوظ لا يُنشأ من الطلب."""
+    _auth_user(x_session_token)
     moment = stamp()
     connection = connect()
     try:
@@ -3582,14 +3627,16 @@ def save_improvement_plan(body: ImprovementPlanBody):
 
 
 @app.get("/api/nafs")
-def nafs_card():
+def nafs_card(x_session_token: str = Header(default="")):
     """بطاقة نافس المحفوظة."""
+    _auth_user(x_session_token)
     return _nafs_card()
 
 
 @app.post("/api/nafs")
-def save_nafs_card(body: NafsCardBody):
+def save_nafs_card(body: NafsCardBody, x_session_token: str = Header(default="")):
     """يحفظ بطاقة نافس واحدة. التعديل يستبدل الصف المحفوظ ولا ينشئ نسخة ثانية."""
+    _auth_user(x_session_token)
     moment = stamp()
     values = (
         body.grade.strip(),

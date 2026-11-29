@@ -81,6 +81,24 @@ def main() -> int:
         if leak in trial_admin_src:
             errors.append(f"security: trial roster must not return {leak}")
 
+    app_src = (ROOT / "Core_Engine" / "app.py").read_text(encoding="utf-8")
+    bus_js = (ROOT / "Core_Engine" / "cores" / "event-bus.js").read_text(encoding="utf-8")
+    if "ws/events?token=" in bus_js or "ws/events?token=" in app_src:
+        errors.append("security: websocket must not expose session token in query string")
+    for name in (
+        "get_daily_tasks",
+        "post_daily_task",
+        "post_command_room_action",
+        "save_operational_plan",
+        "save_improvement_plan",
+        "save_nafs_card",
+        "save_school_program",
+        "save_program_phrase",
+    ):
+        chunk = app_src[app_src.index(f"def {name}") : app_src.index(f"def {name}") + 280]
+        if "_auth_user" not in chunk and "_require_principal" not in chunk:
+            errors.append(f"security: {name} must require session auth in-handler")
+
     login_js = (ROOT / "Print_Canvas" / "js" / "login.js").read_text(encoding="utf-8")
     if "١٤٤٨" in login_js or "1448" in login_js:
         errors.append("security: login.js must not embed trial password")
