@@ -258,14 +258,10 @@ def performance_metrics_api(x_session_token: str = Header(default="")):
 
 @app.get("/api/binding-audit")
 def binding_audit_api(x_session_token: str = Header(default="")):
-    """فحص طبقات الترابط — للمدير/الجلسة فقط أثناء التحصين."""
-    from .access import require_user
+    """فحص طبقات الترابط — للمدير فقط أثناء التحصين."""
     from .binding_guard import audit_binding_layers, write_fortification_report
 
-    try:
-        require_user(_token(x_session_token))
-    except PermissionError as error:
-        raise HTTPException(status_code=401, detail=str(error)) from error
+    _require_principal(x_session_token)
     audit = audit_binding_layers()
     write_fortification_report(audit)
     return audit
@@ -2931,8 +2927,9 @@ def edition_tables_api(x_session_token: str = Header(default="")):
 
 
 @app.get("/api/programs")
-def school_programs():
-    """البرامج المحفوظة وقوالب البروتوكول وقوائم السجلات والأدوار."""
+def school_programs(x_session_token: str = Header(default="")):
+    """البرامج المحفوظة وقوالب البروتوكول وقوائم السجلات والأدوار — للجلسة فقط."""
+    _auth_user(x_session_token)
     return {
         "programs": list_programs(),
         "templates": template_payload(),
@@ -2950,8 +2947,9 @@ def school_programs():
 
 
 @app.post("/api/programs/phrases")
-def save_program_phrase(body: ProgramPhraseBody):
-    """يضيف عبارة إلى البنك ويعيد البنك كاملًا."""
+def save_program_phrase(body: ProgramPhraseBody, x_session_token: str = Header(default="")):
+    """يضيف عبارة إلى البنك ويعيد البنك كاملًا — للجلسة فقط."""
+    _auth_user(x_session_token)
     try:
         phrases = add_phrase(body.template_key, body.field, body.phrase)
     except ValueError as error:
@@ -2961,17 +2959,16 @@ def save_program_phrase(body: ProgramPhraseBody):
 
 @app.post("/api/programs")
 def save_school_program(body: SchoolProgramBody, x_session_token: str = Header(default="")):
-    """يحفظ البرنامج مسودة أو يحدّثه. لا يمنح الاعتماد."""
+    """يحفظ البرنامج مسودة أو يحدّثه. لا يمنح الاعتماد — للجلسة فقط."""
+    actor = _auth_user(x_session_token)
     try:
         programs = save_program(body)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
-    from .access import session_user
     from .audit_log import log_action
 
-    actor = session_user(_token(x_session_token)) or {}
     log_action(
-        actor.get("id") or "",
+        actor.get("id") or actor.get("national_id") or "",
         "تعديل برنامج",
         "school_programs",
         body.id or "",
@@ -3552,8 +3549,9 @@ def evaluation_compare(x_session_token: str = Header(default="")):
 
 
 @app.get("/api/evaluation")
-def evaluation_registry():
-    """دورة التقويم ومؤشراتها. نسب المجالات تُرسم على شريحة المجالات."""
+def evaluation_registry(x_session_token: str = Header(default="")):
+    """دورة التقويم ومؤشراتها — للجلسة فقط. نسب المجالات تُرسم على شريحة المجالات."""
+    _auth_user(x_session_token)
     connection = connect()
     try:
         cycle = connection.execute(
@@ -3582,8 +3580,9 @@ def evaluation_registry():
 
 
 @app.post("/api/evaluation/cycle")
-def save_evaluation_cycle(body: EvaluationCycleBody):
-    """يحفظ رأس الدورة، وينسخ نسبة كل مجال إلى مؤشراته."""
+def save_evaluation_cycle(body: EvaluationCycleBody, x_session_token: str = Header(default="")):
+    """يحفظ رأس الدورة، وينسخ نسبة كل مجال إلى مؤشراته — للجلسة فقط."""
+    _auth_user(x_session_token)
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="عنوان الدورة مطلوب")
@@ -3642,8 +3641,12 @@ def save_evaluation_cycle(body: EvaluationCycleBody):
 
 
 @app.post("/api/evaluation/indicators")
-def save_evaluation_indicator(body: EvaluationIndicatorBody):
-    """يضيف مؤشرًا أو يعدّل صفّه. نسبة المجال تُنسخ لبقية مؤشرات المجال نفسه."""
+def save_evaluation_indicator(
+    body: EvaluationIndicatorBody,
+    x_session_token: str = Header(default=""),
+):
+    """يضيف مؤشرًا أو يعدّل صفّه — للجلسة فقط. نسبة المجال تُنسخ لبقية مؤشرات المجال نفسه."""
+    _auth_user(x_session_token)
     code = body.code.strip()
     domain = body.domain.strip()
     standard_name = body.standard_name.strip()
@@ -3732,8 +3735,9 @@ def save_evaluation_indicator(body: EvaluationIndicatorBody):
 
 
 @app.delete("/api/evaluation/indicators/{indicator_id}")
-def delete_evaluation_indicator(indicator_id: int):
-    """يحذف مؤشرًا واحدًا من السجل."""
+def delete_evaluation_indicator(indicator_id: int, x_session_token: str = Header(default="")):
+    """يحذف مؤشرًا واحدًا من السجل — للجلسة فقط."""
+    _auth_user(x_session_token)
     connection = connect()
     try:
         connection.execute("DELETE FROM evaluation_indicators WHERE id = ?", (indicator_id,))
