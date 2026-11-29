@@ -76,14 +76,20 @@ function showPasswordChange(person) {
 
 function saveOwnPassword() {
     var message = document.getElementById("password-change-message");
+    var currentEl = document.getElementById("current-key");
+    var current = currentEl ? currentEl.value : "";
     var next = document.getElementById("new-key").value;
     var again = document.getElementById("new-key-again").value;
     if (!pendingPerson || !pendingPerson.token) {
         message.textContent = "أعد الدخول ثم عيّن كلمة المرور.";
         return;
     }
-    if (next.length < 6) {
-        message.textContent = "كلمة المرور لا تقل عن 6 أحرف.";
+    if (!current) {
+        message.textContent = "أدخل كلمة المرور الحالية للتأكيد.";
+        return;
+    }
+    if (next.length < 8) {
+        message.textContent = "كلمة المرور لا تقل عن ٨ أحرف.";
         return;
     }
     if (next !== again) {
@@ -97,7 +103,11 @@ function saveOwnPassword() {
             "Content-Type": "application/json",
             "X-Session-Token": pendingPerson.token
         },
-        body: JSON.stringify({ password: next, confirm: again })
+        body: JSON.stringify({
+            current_password: current,
+            password: next,
+            confirm: again
+        })
     }).then(function (response) {
         return response.json().then(function (payload) {
             if (!response.ok) {
