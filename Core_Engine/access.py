@@ -6,8 +6,12 @@ import os
 import re
 import secrets
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+LOGIN_MAX_FAILURES = 5
+LOGIN_LOCK_MINUTES = 15
+STAFF_PICK_TTL_MINUTES = 20
 
 BACKUP_NAME = re.compile(r"^school_1059_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(?:-\d{2})?\.db$")
 
@@ -179,6 +183,20 @@ def prepare_access(connection):
         )
         """
     )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS login_staff_picks (
+            pick_token TEXT PRIMARY KEY,
+            national_id TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        )
+        """
+    )
+    user_cols = {row[1] for row in connection.execute("PRAGMA table_info(users)")}
+    if "failed_attempts" not in user_cols:
+        connection.execute("ALTER TABLE users ADD COLUMN failed_attempts INTEGER DEFAULT 0")
+    if "locked_until" not in user_cols:
+        connection.execute("ALTER TABLE users ADD COLUMN locked_until TEXT")
     columns = {row[1] for row in connection.execute("PRAGMA table_info(auth_sessions)")}
     if "limited" not in columns:
         connection.execute(
@@ -282,12 +300,120 @@ def entry_roles(account_role, staff_role):
     return [primary] if primary else []
 
 
-def login(national_id, password):
-    identity = str(national_id or "").strip()
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def _parse_lock(value: str | None) -> datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        dt = datetime.fromisoformat(text)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except ValueError:
+        return None
+
+
+def resolve_login_identity(national_id: str = "", pick_token: str = "") -> str:
+    """يحّل الهوية من رقم صريح أو رمز منتقي الدخول القصير العمر."""
+    identity = "".join(ch for ch in str(national_id or "") if ch.isdigit())
+    if identity:
+        return identity
+    token = str(pick_token or "").strip()
+    if not token:
+        return ""
     connection = _connect()
     try:
+        prepare_access(connection)
+        connection.execute(
+            "DELETE FROM login_staff_picks WHERE expires_at < ?",
+            (_utc_now().isoformat(),),
+        )
+        row = connection.execute(
+            "SELECT national_id FROM login_staff_picks WHERE pick_token = ?",
+            (token,),
+        ).fetchone()
+        connection.commit()
+        return str(row[0] or "") if row else ""
+    finally:
+        connection.close()
+
+
+def issue_staff_picker(people: list[dict]) -> list[dict]:
+    """قائمة دخول عامة: اسم + هوية مقنّعة + رمز مؤقت — بلا أرقام هوية كاملة."""
+    connection = _connect()
+    try:
+        prepare_access(connection)
+        connection.execute(
+            "DELETE FROM login_staff_picks WHERE expires_at < ?",
+            (_utc_now().isoformat(),),
+        )
+        expires = (_utc_now() + timedelta(minutes=STAFF_PICK_TTL_MINUTES)).isoformat()
+        out = []
+        for person in people:
+            nid = "".join(ch for ch in str(person.get("id") or "") if ch.isdigit())
+            name = str(person.get("name") or "").strip()
+            if not nid or not name:
+                continue
+            pick = secrets.token_urlsafe(18)
+            connection.execute(
+                "INSERT INTO login_staff_picks(pick_token, national_id, expires_at) VALUES (?, ?, ?)",
+                (pick, nid, expires),
+            )
+            out.append(
+                {
+                    "name": name,
+                    "pick_token": pick,
+                    "id_masked": ("*" * max(0, len(nid) - 3)) + nid[-3:],
+                }
+            )
+        connection.commit()
+        return out
+    finally:
+        connection.close()
+
+
+def _record_login_failure(connection, identity: str) -> None:
+    row = connection.execute(
+        "SELECT COALESCE(failed_attempts, 0) FROM users WHERE national_id = ?",
+        (identity,),
+    ).fetchone()
+    if not row:
+        return
+    fails = int(row[0] or 0) + 1
+    locked = ""
+    if fails >= LOGIN_MAX_FAILURES:
+        locked = (_utc_now() + timedelta(minutes=LOGIN_LOCK_MINUTES)).isoformat()
+        fails = 0
+    connection.execute(
+        "UPDATE users SET failed_attempts = ?, locked_until = ? WHERE national_id = ?",
+        (fails, locked, identity),
+    )
+
+
+def login(national_id, password, pick_token: str = ""):
+    identity = resolve_login_identity(national_id, pick_token)
+    connection = _connect()
+    try:
+        prepare_access(connection)
+        if not identity:
+            return None
+        lock_row = connection.execute(
+            "SELECT locked_until FROM users WHERE national_id = ?",
+            (identity,),
+        ).fetchone()
+        locked_until = _parse_lock(lock_row[0] if lock_row else None)
+        if locked_until and locked_until > _utc_now():
+            return {"error": "locked", "detail": "الحساب مقفل مؤقتاً بسبب محاولات متكررة. أعد المحاولة لاحقاً."}
         row = _user_row(connection, identity)
         if not row or not verify_password(password, row[3]):
+            _record_login_failure(connection, identity)
+            connection.commit()
             return None
         try:
             flag = connection.execute(
@@ -298,6 +424,10 @@ def login(national_id, password):
             flag = (1,)
         if flag and int(flag[0] or 0) != 1:
             return None
+        connection.execute(
+            "UPDATE users SET failed_attempts = 0, locked_until = '' WHERE national_id = ?",
+            (identity,),
+        )
         token = secrets.token_urlsafe(32)
         moment = datetime.now().replace(microsecond=0).isoformat(sep=" ")
         cfg = load_trial_config()

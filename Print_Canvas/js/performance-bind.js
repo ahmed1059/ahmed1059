@@ -12,7 +12,16 @@
   var inflight = null;
 
   function softFetch(url) {
-    return fetch(url, { cache: "no-store" }).then(
+    var headers = {};
+    try {
+      var u = JSON.parse(sessionStorage.getItem("sessionUser") || "null");
+      if (u && u.token) {
+        headers["X-Session-Token"] = u.token;
+      }
+    } catch (e) {
+      /* صامت */
+    }
+    return fetch(url, { cache: "no-store", headers: headers }).then(
       function (r) {
         return r.ok ? r.json() : null;
       },

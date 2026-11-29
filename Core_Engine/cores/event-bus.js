@@ -118,8 +118,15 @@
       return;
     }
     var protocol = root.location.protocol === "https:" ? "wss://" : "ws://";
+    var token = sessionToken();
+    if (!token) {
+      abandonWebSocket();
+      return;
+    }
     try {
-      socket = new root.WebSocket(protocol + root.location.host + "/ws/events");
+      socket = new root.WebSocket(
+        protocol + root.location.host + "/ws/events?token=" + encodeURIComponent(token)
+      );
     } catch (error) {
       abandonWebSocket();
       return;

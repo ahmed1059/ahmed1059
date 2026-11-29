@@ -106,11 +106,10 @@ class IdentityBody(BaseModel):
 
 @router.get("/api/public/school-identity")
 def public_school_identity():
-    """واجهة عامة لصفحة من نحن — بلا جلسة."""
+    """واجهة عامة لصفحة من نحن — بلا جلسة وبلا إحصاءات حية من القاعدة."""
     connection = connect()
     try:
         content = ensure_identity_content(connection)
-        counts = live_counts(connection)
         connection.commit()
         return {
             "ok": True,
@@ -118,8 +117,6 @@ def public_school_identity():
             "stats": {
                 "students": int(content.get("display_students") or 338),
                 "staff": int(content.get("display_staff") or 39),
-                "students_live": counts["students_live"],
-                "staff_live": counts["staff_live"],
             },
         }
     finally:

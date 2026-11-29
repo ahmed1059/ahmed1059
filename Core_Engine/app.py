@@ -118,10 +118,13 @@ app = FastAPI(title="منظومة الخطط المدرسية الذكية", lif
 
 _PASSWORD_OPEN = {
     "/api/login",
+    "/api/login/staff-picker",
     "/api/trial-launch",
-    "/api/staff-directory",
     "/api/session",
     "/api/session/password",
+    # بنوك مرجعية بلا بيانات شخصية — تُستدعى من واجهات محصّنة بلا تعديل
+    "/api/registers-lookup",
+    "/api/regions",
 }
 
 
@@ -151,9 +154,14 @@ def health():
 
 @app.websocket("/ws/events")
 async def events_socket(websocket: WebSocket):
-    """يبث تغييرات القاعدة للشاشات المفتوحة. قرار 282."""
+    """يبث تغييرات القاعدة للشاشات المفتوحة بعد التحقق من الجلسة. قرار 282."""
+    from .access import session_user
     from .event_bus import register, unregister
 
+    token = str(websocket.query_params.get("token") or "").strip()
+    if not token or not session_user(token):
+        await websocket.close(code=4401)
+        return
     await websocket.accept()
     register(websocket)
     try:
@@ -184,8 +192,9 @@ def trial_launch_api():
 
 
 @app.get("/api/performance-metrics")
-def performance_metrics_api():
-    """يقرأ مركز الأداء الكنسي فقط ويزامن المرآة قبل الإرجاع."""
+def performance_metrics_api(x_session_token: str = Header(default="")):
+    """يقرأ مركز الأداء الكنسي فقط ويزامن المرآة قبل الإرجاع — بجلسة."""
+    _auth_user(x_session_token)
     from .binding_guard import load_canonical, sync_performance_mirror
 
     try:
@@ -236,6 +245,7 @@ def portal_owner_page():
 class LoginBody(BaseModel):
     national_id: str = ""
     password: str = ""
+    pick_token: str = ""
 
 
 class PasswordBody(BaseModel):
@@ -272,10 +282,12 @@ def _auth_user(x_session_token: str):
 
 @app.post("/api/login")
 def login_api(body: LoginBody):
-    """يدخل برقم الهوية وكلمة المرور المخزّنة كبصمة."""
+    """يدخل برقم الهوية أو رمز المنتقي القصير العمر + كلمة المرور."""
     from .access import login
 
-    user = login(body.national_id, body.password)
+    user = login(body.national_id, body.password, pick_token=body.pick_token)
+    if isinstance(user, dict) and user.get("error") == "locked":
+        raise HTTPException(status_code=429, detail=user.get("detail") or "الحساب مقفل مؤقتاً")
     if not user:
         raise HTTPException(status_code=401, detail="رقم الهوية أو كلمة المرور غير صحيحة")
     return user
@@ -891,9 +903,7 @@ def _excel_file(filename: str) -> Path:
     return path
 
 
-@app.get("/api/staff-directory")
-def staff_directory():
-    """يعيد كشف الكادر مع صفات الدخول المعتمدة لكل سجل."""
+def _staff_directory_people() -> list[dict]:
     principal, teachers, _deputies, _participants = _evidence_directory()
     people = []
     seen = set()
@@ -907,7 +917,22 @@ def staff_directory():
         sheet_role = (person.get("role") or "").strip() or "منسوب"
         roles = list(_DUAL_ROLES.get(person_id) or [sheet_role])
         people.append({"id": person_id, "name": name, "roles": roles})
-    return {"people": people}
+    return people
+
+
+@app.get("/api/staff-directory")
+def staff_directory(x_session_token: str = Header(default="")):
+    """كشف الكادر الكامل — للجلسة فقط (لا يُكشف قبل الدخول)."""
+    _auth_user(x_session_token)
+    return {"people": _staff_directory_people()}
+
+
+@app.get("/api/login/staff-picker")
+def login_staff_picker():
+    """عقد دخول عام محدود: أسماء + هوية مقنّعة + رمز مؤقت بلا أرقام كاملة."""
+    from .access import issue_staff_picker
+
+    return {"people": issue_staff_picker(_staff_directory_people()), "ids_exposed": False}
 
 
 def _merge_staff(records: list[dict]) -> dict:
@@ -1532,8 +1557,9 @@ async def import_noor(
 
 
 @app.get("/api/registers")
-def registers_bank():
+def registers_bank(x_session_token: str = Header(default="")):
     """يعيد قوالب السجلات الرسمية للعرض حسب صفة الجلسة."""
+    _auth_user(x_session_token)
     registers = []
     if REGISTERS_DIR.is_dir():
         for path in sorted(REGISTERS_DIR.glob("*.json")):
@@ -1560,14 +1586,16 @@ def _read_json(path, fallback):
 
 
 @app.get("/api/registers-content")
-def registers_content():
+def registers_content(x_session_token: str = Header(default="")):
     """يعيد سيناريوهات خطوات التنفيذ والأثر الرقمي."""
+    _auth_user(x_session_token)
     return _read_json(REGISTERS_DIR / "registers_content_bank.json", {"scenarios": []})
 
 
 @app.get("/api/assignment-templates")
-def assignment_templates():
+def assignment_templates(x_session_token: str = Header(default="")):
     """يعيد قوالب خطاب التكليف والمحضر ومصفوفة التواقيع."""
+    _auth_user(x_session_token)
     return _read_json(REGISTERS_DIR / "individual_assignments_templates.json", {})
 
 
