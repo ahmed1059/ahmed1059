@@ -19,8 +19,8 @@
 - `POST /api/session/staff` يحفظ منسوباً أو يعدّله.
 - `DELETE /api/session/staff/{national_id}` يحذف منسوباً.
 - الحقلان الإلزاميان: `national_id` و`name`. بقية الحقول: `original_id` و`role` و`specialty` و`mobile` و`active`.
-- الحماية: `require_user` عبر `X-Session-Token`. أي مستخدم داخل الجلسة، لا المدير وحده.
-- `POST /api/noor/staff` و`DELETE /api/noor/staff/{national_id}` بقيا بلا جلسة حتى تعمل الشاشة القديمة.
+- الحماية: `require_principal` عبر `X-Session-Token` — إضافة/حذف المنسوبين للمدير فقط؛ المنسوب غير المخوّل يُرفض بـ 403.
+- `POST /api/noor/staff` و`DELETE /api/noor/staff/{national_id}` بنفس قيد `require_principal`.
 
 ## توقيعات حضور المحضر — `Core_Engine/council_signature_api.py`
 
