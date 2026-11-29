@@ -150,6 +150,10 @@ def main() -> int:
         errors.append("database must provide writable fallback path")
     if "init_db skipped" not in app_src:
         errors.append("lifespan must soft-fail init_db")
+    if "_boot_background" not in app_src:
+        errors.append("lifespan must defer boot so GET / is not blocked")
+    if (ROOT / "Core_Engine" / "1.py").exists():
+        errors.append("invalid Core_Engine/1.py must be removed from publish pack")
 
     errors.extend(
         _probe_pack(
