@@ -62,6 +62,26 @@ def _to_eastern_digits(value: str) -> str:
     return "".join(eastern[int(ch)] if ch.isdigit() else ch for ch in str(value or ""))
 
 
+def _mask_tail(value: str, tail: int = 3) -> str:
+    """إخفاء الهوية/الجوال مع الإبقاء على آخر أرقام للتعرّف دون تفريغ كامل."""
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    if not digits:
+        return ""
+    if len(digits) <= tail:
+        return digits
+    return ("*" * (len(digits) - tail)) + digits[-tail:]
+
+
+def _mask_tail_eastern(value: str, tail: int = 3) -> str:
+    return _to_eastern_digits(_mask_tail(value, tail))
+
+
+def _public_host() -> bool:
+    from .runtime_env import published_or_remote_runtime
+
+    return published_or_remote_runtime()
+
+
 class TrialResetBody(BaseModel):
     """تأكيد صريح لتصفير حالة التجربة."""
 
@@ -77,6 +97,7 @@ def trial_roster(x_session_token: str = Header(default="")):
         message = str(error)
         raise HTTPException(status_code=401 if message == "لا جلسة" else 403, detail=message) from error
 
+    redact = _public_host()
     connection = connect()
     try:
         staff_rows = connection.execute(
@@ -119,55 +140,73 @@ def trial_roster(x_session_token: str = Header(default="")):
 
         # لا تُرجع كلمة التجربة أبدًا — فقط إشارة إن السر مُعدّ على المضيف.
         trial_configured = bool(trial_password_for_runtime())
-        staff = [
-            {
-                "national_id": normalize_national_id(row[0]),
-                "national_id_display": _to_eastern_digits(normalize_national_id(row[0])),
+        staff = []
+        for row in staff_rows:
+            nid = normalize_national_id(row[0])
+            if not nid:
+                continue
+            item = {
                 "name": row[1] or "",
                 "role": row[2] or "",
                 "specialty": row[3] or "",
                 "login_hint": "منسوب",
+                "national_id_masked": _mask_tail(nid),
+                "national_id_display": _mask_tail_eastern(nid) if redact else _to_eastern_digits(nid),
             }
-            for row in staff_rows
-            if normalize_national_id(row[0])
-        ]
+            if not redact:
+                item["national_id"] = nid
+            staff.append(item)
         students = []
         for row in student_rows:
             nid = normalize_national_id(row[0])
             if not nid:
                 continue
             phone = str(row[4] or "").strip()
-            students.append(
-                {
-                    "national_id": nid,
-                    "national_id_display": _to_eastern_digits(nid),
-                    "name": row[1] or "",
-                    "grade": row[2] or "",
-                    "section": row[3] or "",
-                    "guardian_phone": phone,
-                    "guardian_phone_display": _to_eastern_digits(phone) if phone else "",
-                    "login_hint": "طالب: هوية + جوال ولي · ولي: جوال + هوية الابن",
-                }
-            )
+            item = {
+                "name": row[1] or "",
+                "grade": row[2] or "",
+                "section": row[3] or "",
+                "login_hint": "طالب: هوية + جوال ولي · ولي: جوال + هوية الابن",
+                "national_id_masked": _mask_tail(nid),
+                "national_id_display": _mask_tail_eastern(nid) if redact else _to_eastern_digits(nid),
+            }
+            if redact:
+                # على المضيف العام: بلا جوال وبلا هوية كاملة.
+                item["guardian_phone_masked"] = _mask_tail(phone, 3) if phone else ""
+                item["guardian_phone_display"] = (
+                    _mask_tail_eastern(phone, 3) if phone else ""
+                )
+            else:
+                item["national_id"] = nid
+                item["guardian_phone"] = phone
+                item["guardian_phone_display"] = _to_eastern_digits(phone) if phone else ""
+            students.append(item)
         _audit(
             connection,
             str(user.get("id") or ""),
             "trial_roster_view",
-            {"staff": len(staff), "students": len(students)},
+            {"staff": len(staff), "students": len(students), "pii_redacted": redact},
         )
         connection.commit()
+        notes = [
+            "كلمة المنسوبين الابتدائية من سر TRIAL_PASSWORD على المضيف فقط — لا تُعرض هنا.",
+            "دخول الطالب وولي الأمر يبقى هوية + جوال بلا رمز إضافي.",
+            "القائمة من سجل المنظومة فقط — بلا اختلاق.",
+        ]
+        if redact:
+            notes.insert(
+                0,
+                "على المضيف العام تُعرض آخر ٣ أرقام فقط من الهوية، والجوالات مُقنَّعة أو محذوفة.",
+            )
         return {
             "ok": True,
             "trial_password_configured": trial_configured,
+            "pii_redacted": redact,
             "staff_count": len(staff),
             "student_count": len(students),
             "staff": staff,
             "students": students,
-            "notes": [
-                "كلمة المنسوبين الابتدائية من سر TRIAL_PASSWORD على المضيف فقط — لا تُعرض هنا.",
-                "دخول الطالب وولي الأمر يبقى هوية + جوال بلا رمز إضافي.",
-                "القائمة من سجل المنظومة فقط — بلا اختلاق.",
-            ],
+            "notes": notes,
         }
     finally:
         connection.close()

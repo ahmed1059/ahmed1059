@@ -462,24 +462,31 @@ def support_search(q: str = "", x_session_token: str = Header(default="")):
             """,
             (like, f"%{digits}%" if digits else like, f"%{digits}%" if digits else like),
         ).fetchall()
-        items = [
-            {
-                "national_id": r[0],
+        from .runtime_env import published_or_remote_runtime
+
+        redact = published_or_remote_runtime()
+        items = []
+        for r in rows:
+            phone = r[4] or ""
+            phone_digits = normalize_phone(phone)
+            masked_phone = (
+                (("*" * max(0, len(phone_digits) - 4)) + phone_last4(phone)) if phone else ""
+            )
+            item = {
                 "national_id_masked": mask_nid(r[0]),
                 "name": r[1],
                 "grade": r[2],
                 "section": r[3],
-                "guardian_phone": r[4] or "",
-                "guardian_phone_masked": (("*" * max(0, len(normalize_phone(r[4] or "")) - 4)) + phone_last4(r[4] or ""))
-                if r[4]
-                else "",
-                "phone_last4": phone_last4(r[4] or ""),
+                "guardian_phone_masked": masked_phone,
+                "phone_last4": phone_last4(phone),
             }
-            for r in rows
-        ]
-        _audit(connection, user, "support.search", query[:40], {"count": len(items)})
+            if not redact:
+                item["national_id"] = r[0]
+                item["guardian_phone"] = phone
+            items.append(item)
+        _audit(connection, user, "support.search", query[:40], {"count": len(items), "pii_redacted": redact})
         connection.commit()
-        return {"items": items, "viewer_level": level}
+        return {"items": items, "viewer_level": level, "pii_redacted": redact}
     finally:
         connection.close()
 
@@ -535,13 +542,21 @@ def support_issue_otp(body: OtpBody, x_session_token: str = Header(default="")):
         )
         _audit(connection, user, "support.otp.issue", mask_nid(staff_nid), {"expires_at": _iso(expires)})
         connection.commit()
-        return {
+        from .runtime_env import published_or_remote_runtime
+
+        payload = {
             "ok": True,
             "staff_nid_masked": mask_nid(staff_nid),
-            "code": code,
             "expires_at": _iso(expires),
+            "code_issued": True,
             "note": "رمز ليوم واحد — يُبلَّغ للمعلم شفهياً أو عبر قناة آمنة.",
         }
+        # على المضيف العام لا يُعاد الرمز في جسم الاستجابة (تسريب عبر XSS/جلسة مسروقة).
+        if not published_or_remote_runtime():
+            payload["code"] = code
+        else:
+            payload["note"] = "صدر الرمز وخُزّن على المضيف — بلّغه عبر قناة آمنة؛ لا يُعرض هنا."
+        return payload
     finally:
         connection.close()
 
