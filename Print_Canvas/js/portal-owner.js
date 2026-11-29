@@ -507,10 +507,12 @@
                 escapeHtml(row.guardian_phone_masked || "—") +
                 "</td><td>" +
                 "<button type=\"button\" class=\"portal-btn secondary\" data-pick-nid=\"" +
-                escapeHtml(row.national_id) +
+                escapeHtml(row.national_id || "") +
                 "\" data-pick-phone=\"" +
                 escapeHtml(row.guardian_phone || "") +
-                "\">اختيار</button>" +
+                "\"" +
+                (row.national_id ? "" : " disabled title=\"أدخل الهوية يدوياً على المضيف العام\"") +
+                ">اختيار</button>" +
                 "</td></tr>"
               );
             })
@@ -546,8 +548,15 @@
       body: JSON.stringify({ staff_nid: readNid("otp-nid") })
     })
       .then(function (pack) {
-        document.getElementById("otp-out").textContent =
-          "رمز ليوم واحد: " + toEastern(pack.code) + " · ينتهي " + (pack.expires_at || "");
+        var out = document.getElementById("otp-out");
+        if (pack.code) {
+          out.textContent =
+            "رمز ليوم واحد: " + toEastern(pack.code) + " · ينتهي " + (pack.expires_at || "");
+        } else {
+          out.textContent =
+            (pack.note || "صدر الرمز دون عرضه هنا.") +
+            (pack.expires_at ? " · ينتهي " + pack.expires_at : "");
+        }
         status(pack.note || "صدر الرمز.");
       })
       .catch(function (e) {
@@ -1877,7 +1886,7 @@
           "</td><td>" +
           escapeHtml(row.role) +
           "</td><td dir=\"ltr\">" +
-          escapeHtml(row.national_id_display || row.national_id) +
+          escapeHtml(row.national_id_display || row.national_id_masked || row.national_id || "—") +
           "</td><td>" +
           escapeHtml(row.login_hint || "منسوب") +
           "</td></tr>";
@@ -1895,9 +1904,14 @@
           "</td><td>" +
           escapeHtml(row.section) +
           "</td><td dir=\"ltr\">" +
-          escapeHtml(row.national_id_display || row.national_id) +
+          escapeHtml(row.national_id_display || row.national_id_masked || row.national_id || "—") +
           "</td><td dir=\"ltr\">" +
-          escapeHtml(row.guardian_phone_display || row.guardian_phone || "—") +
+          escapeHtml(
+            row.guardian_phone_display ||
+              row.guardian_phone_masked ||
+              row.guardian_phone ||
+              "—"
+          ) +
           "</td></tr>";
       });
       html += "</tbody></table>";

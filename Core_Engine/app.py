@@ -193,6 +193,7 @@ _API_ANON_OPEN = {
     "/api/trial-launch",
     "/api/portal/login/student",
     "/api/portal/login/parent",
+    "/api/public/school-identity",
 }
 
 _PUBLIC_STATIC_EXACT = {

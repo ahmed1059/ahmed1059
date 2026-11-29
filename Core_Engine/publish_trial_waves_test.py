@@ -327,9 +327,30 @@ def main() -> int:
                 errors.append("T3: trial_password_configured should be true when secret set")
             if roster.get("student_count", 0) < 1:
                 errors.append("T3: roster must include real student fixture")
-            nids = [normalize_national_id(s.get("national_id")) for s in roster.get("students") or []]
-            if "1077001001" not in nids:
-                errors.append("T3: student missing from roster")
+            # المضيف العام (CURSOR_APP_URL): بلا هويات/جوالات كاملة
+            if not roster.get("pii_redacted"):
+                errors.append("security: published roster must set pii_redacted")
+            raw = body.decode("utf-8")
+            if "1077001001" in raw:
+                errors.append("security: published roster must not include full student national_id")
+            if "0555123401" in raw:
+                errors.append("security: published roster must not include full guardian phone")
+            for row in roster.get("students") or []:
+                if row.get("national_id") or row.get("guardian_phone"):
+                    errors.append("security: published student row must omit full national_id/phone")
+                    break
+                masked = str(row.get("national_id_masked") or "")
+                if not masked.endswith("001"):
+                    errors.append("T3: masked student nid should keep last-3 of fixture")
+                    break
+            for row in roster.get("staff") or []:
+                if row.get("national_id"):
+                    errors.append("security: published staff row must omit full national_id")
+                    break
+            # school-identity يبقى مفتوحاً لصفحة من نحن
+            status, body = await _http(app, "GET", "/api/public/school-identity")
+            if status != 200:
+                errors.append(f"school-identity anon allowlist expected 200 got {status}")
 
         # منسوب غير مخوّل: منع إضافة/حذف سجلات المنسوبين
         teacher_tok = str(token or "")
