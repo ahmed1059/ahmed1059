@@ -42,6 +42,7 @@ def main() -> int:
         "save_noor_staff",
         "create_backup_api",
         "restore_backup_api",
+        "backups_api",
         "approve_school_program",
         "user_password_api",
         "import_noor",

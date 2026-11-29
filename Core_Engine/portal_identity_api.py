@@ -15,7 +15,7 @@ DEFAULT_CONTENT = {
     "school_name": "متوسطة سعد بن الربيع الأنصاري",
     "statistical_number": "40341",
     "education_administration": "الإدارة العامة للتعليم بمنطقة المدينة المنورة",
-    "principal_name": "أ. نايف بن سمير حجيف المخلفي",
+    "principal_name": "",
     "display_students": 338,
     "display_staff": 39,
     "about": (

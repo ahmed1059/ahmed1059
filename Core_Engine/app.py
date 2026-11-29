@@ -172,9 +172,6 @@ _PASSWORD_OPEN = {
     "/api/trial-launch",
     "/api/session",
     "/api/session/password",
-    # بنوك مرجعية بلا بيانات شخصية — تُستدعى من واجهات محصّنة بلا تعديل
-    "/api/registers-lookup",
-    "/api/regions",
 }
 
 
@@ -604,12 +601,9 @@ def user_password_api(body: PasswordBody, x_session_token: str = Header(default=
 
 @app.get("/api/backups")
 def backups_api(x_session_token: str = Header(default="")):
-    from .access import list_backups, require_user
+    from .access import list_backups
 
-    try:
-        require_user(_token(x_session_token))
-    except PermissionError as error:
-        raise HTTPException(status_code=401, detail=str(error)) from error
+    _require_principal(x_session_token)
     return {"backups": list_backups()}
 
 
@@ -1613,8 +1607,9 @@ def registers_bank(x_session_token: str = Header(default="")):
 
 
 @app.get("/api/registers-lookup")
-def registers_lookup():
-    """يعيد بنك الدروس والقوائم المرجعية لتعبئة السجلات."""
+def registers_lookup(x_session_token: str = Header(default="")):
+    """يعيد بنك الدروس والقوائم المرجعية لتعبئة السجلات — للجلسة فقط."""
+    _auth_user(x_session_token)
     path = REGISTERS_DIR / "registers_lookup_data.json"
     if not path.is_file():
         return {}
@@ -1748,14 +1743,16 @@ def save_councils(body: CouncilsBody, x_session_token: str = Header(default=""))
 
 
 @app.get("/api/regions")
-def regions():
-    """يعيد المناطق المدعومة في تقويم 1448."""
+def regions(x_session_token: str = Header(default="")):
+    """يعيد المناطق المدعومة في تقويم 1448 — للجلسة فقط."""
+    _auth_user(x_session_token)
     return list(_calendar_year().keys())
 
 
 @app.get("/api/roles")
-def roles():
-    """يعيد الأدوار التي يملك المحرك ملف مهام لها."""
+def roles(x_session_token: str = Header(default="")):
+    """يعيد الأدوار التي يملك المحرك ملف مهام لها — للجلسة فقط."""
+    _auth_user(x_session_token)
     return list(_ROLE_BANK.keys())
 
 

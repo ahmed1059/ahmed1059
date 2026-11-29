@@ -69,7 +69,7 @@ class RemedialClinicsSmokeTests(unittest.TestCase):
                 student_nids=prop["student_nids"],
                 generate_worksheet=False,
             ),
-            {"national_id": "1008379958", "name": "مالك"},
+            {"national_id": "1099000001", "name": "مالك"},
         )
         self.assertTrue(result["ok"])
         self.assertEqual(result["inserted"], 2)
