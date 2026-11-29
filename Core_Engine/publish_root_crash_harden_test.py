@@ -45,8 +45,24 @@ def main() -> int:
         errors.append("root_page must not read_text HTML into memory")
     if "FileResponse" not in root_fn:
         errors.append("root_page must use FileResponse")
+    if 'login.html' not in root_fn:
+        errors.append("root_page must prefer login.html")
+    if "index.html" in root_fn:
+        errors.append("root_page must not prefer index.html")
     if "_ROOT_FALLBACK_HTML" not in app_src:
         errors.append("root fallback constant missing")
+    asgi_src = (ROOT / "asgi.py").read_text(encoding="utf-8")
+    payload_fn = asgi_src[asgi_src.index("def _root_payload") : asgi_src.index("def _root_payload") + 500]
+    if '"login.html"' not in payload_fn and "'login.html'" not in payload_fn:
+        errors.append("asgi _root_payload must prefer login.html")
+    if '_CANVAS / "index.html"' in payload_fn or "_CANVAS / 'index.html'" in payload_fn:
+        errors.append("asgi _root_payload must not load index.html")
+    if '("index.html"' in payload_fn or "('index.html'" in payload_fn:
+        errors.append("asgi _root_payload must not list index.html in preference")
+    if (ROOT / "Print_Canvas" / "index.html").exists():
+        errors.append("Print_Canvas/index.html must be renamed away from root index name")
+    if not (ROOT / "Print_Canvas" / "header-logo-settings.html").is_file():
+        errors.append("header-logo-settings.html missing after rename")
     # وسطاء: / يُمرَّر قبل أي قراءة كعكة/جلسة
     for name in ("require_api_identity", "protect_sensitive_static", "hold_shared_password"):
         block = app_src[app_src.index(f"async def {name}") : app_src.index(f"async def {name}") + 900]

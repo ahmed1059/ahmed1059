@@ -199,7 +199,6 @@ _PUBLIC_STATIC_EXACT = {
     "/",
     "/health",
     "/login",
-    "/index.html",
     "/login.html",
     "/portal-student.html",
     "/portal-parent.html",
@@ -368,15 +367,13 @@ def health():
 
 @app.get("/")
 def root_page():
-    """صفحة الجذر بلا جلسة — FileResponse فقط أو احتياطي ثابت؛ بلا قراءة كاملة في الذاكرة."""
+    """صفحة الجذر بلا جلسة — login.html فقط أو احتياطي ثابت؛ بلا قراءة كاملة في الذاكرة."""
     try:
-        for name in ("index.html", "login.html"):
-            path = CANVAS_DIR / name
-            try:
-                if path.is_file():
-                    return FileResponse(path, media_type="text/html; charset=utf-8")
-            except OSError:
-                continue
+        path = CANVAS_DIR / "login.html"
+        if path.is_file():
+            return FileResponse(path, media_type="text/html; charset=utf-8")
+    except OSError:
+        pass
     except Exception:
         pass
     return HTMLResponse(_ROOT_FALLBACK_HTML, status_code=200)
