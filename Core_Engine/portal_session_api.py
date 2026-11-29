@@ -164,10 +164,48 @@ def _ensure(connection) -> None:
     sync_student_ssot(connection, force=False)
 
 
-def _secret() -> str:
+_WEAK_PORTAL_DEFAULTS = frozenset({"", "portal-1059"})
+_local_ephemeral_secret: str | None = None
+
+
+def _published_or_remote_runtime() -> bool:
+    """True في بيئات الاستضافة/النشر — يفرض مفتاحاً من البيئة بلا بديل ثابت."""
     import os
 
-    return str(os.environ.get("PORTAL_HMAC_SECRET") or os.environ.get("INITIAL_ADMIN_PASSWORD") or "portal-1059").strip()
+    if str(os.environ.get("PORTAL_REQUIRE_SECRET") or "").strip().lower() in {"1", "true", "yes"}:
+        return True
+    if str(os.environ.get("PORTAL_ALLOW_LOCAL_SECRET") or "").strip().lower() in {"1", "true", "yes"}:
+        return False
+    for key in (
+        "RAILWAY_ENVIRONMENT",
+        "RAILWAY_STATIC_URL",
+        "RENDER_SERVICE_ID",
+        "FLY_APP_NAME",
+        "CURSOR_APP_URL",
+        "K_SERVICE",
+    ):
+        if str(os.environ.get(key) or "").strip():
+            return True
+    return False
+
+
+def _secret() -> str:
+    """مفتاح توقيع بطاقة QR — من الأسرار فقط؛ يفشل في النشر إن غاب، بلا قيمة افتراضية ثابتة."""
+    import os
+
+    global _local_ephemeral_secret
+    configured = str(
+        os.environ.get("PORTAL_HMAC_SECRET") or os.environ.get("INITIAL_ADMIN_PASSWORD") or ""
+    ).strip()
+    if configured and configured not in _WEAK_PORTAL_DEFAULTS:
+        return configured
+    if configured in _WEAK_PORTAL_DEFAULTS - {""}:
+        raise RuntimeError("مفتاح بوابة الطالب الافتراضي مرفوض. عيّن PORTAL_HMAC_SECRET.")
+    if _published_or_remote_runtime():
+        raise RuntimeError("PORTAL_HMAC_SECRET مطلوب في بيئة النشر.")
+    if _local_ephemeral_secret is None:
+        _local_ephemeral_secret = secrets.token_urlsafe(32)
+    return _local_ephemeral_secret
 
 
 def _qr_code_for(student_nid: str) -> str:

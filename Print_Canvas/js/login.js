@@ -230,7 +230,7 @@ fetch("/api/trial-launch", { cache: "no-store" })
             return;
         }
         banner.hidden = false;
-        banner.textContent = "وضع التجربة مفعّل. الدخول بكلمة التجربة مرة واحدة، ثم تُعيَّن كلمة خاصة بك.";
+        banner.textContent = "وضع التجربة مفعّل. استخدم بياناتك الفردية من الإدارة، ثم عيّن كلمة خاصة بك عند الطلب.";
     })
     .catch(function () {});
 

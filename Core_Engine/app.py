@@ -1205,8 +1205,8 @@ def save_noor_staff(body: NoorStaffEdit, x_session_token: str = Header(default="
 
 @app.delete("/api/noor/staff/{national_id}")
 def delete_noor_staff(national_id: str, x_session_token: str = Header(default="")):
-    """يحذف منسوبًا من سجل الملف المستورد."""
-    _auth_user(x_session_token)
+    """يحذف منسوبًا من سجل الملف المستورد — للمدير فقط."""
+    _require_principal(x_session_token)
     connection = connect()
     try:
         from .retention import hide

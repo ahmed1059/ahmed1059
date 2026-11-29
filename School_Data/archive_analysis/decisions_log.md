@@ -445,7 +445,7 @@ egisters_lookup_data.json، أهداف G في principal.json، نموذج خطة
 - اختبار دومينو نافس (18.8↔20↔استعادة) ناجح عبر API.
 
 ### [قرار 171] إطلاق تجريبي لكل المنسوبين
-- `config/trial_launch.json` مفعّل · كلمة المرور الموحدة `1448`.
+- `config/trial_launch.json` مفعّل · كلمات المرور فردية من البيئة/`TRIAL_PASSWORD` لدى الإدارة فقط (لا تُوثَّق كلمة في المستودع).
 - زرع 39 حسابًا من `noor_staff` عبر `seed_trial_accounts` (overwrite للتجربة).
 - الخادم على `0.0.0.0:8060` · رابط الشبكة `http://192.168.100.9:8060/login.html`.
 - `open_all_windows` أثناء التجربة · ورقة: `School_Data/trial_launch_handout.md` · سكربت: `start_trial_lan.ps1`.
