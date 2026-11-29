@@ -11,11 +11,10 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from .access import (
-    TRIAL_BOOTSTRAP_PASSWORD,
     normalize_national_id,
     require_principal,
     seed_trial_accounts,
-    trial_password_from_env,
+    trial_password_for_runtime,
 )
 from .database import connect
 
@@ -118,7 +117,8 @@ def trial_roster(x_session_token: str = Header(default="")):
         except sqlite3.OperationalError:
             student_rows = []
 
-        bootstrap = trial_password_from_env() or TRIAL_BOOTSTRAP_PASSWORD
+        bootstrap = trial_password_for_runtime()
+        bootstrap_display = _to_eastern_digits(bootstrap) if bootstrap else ""
         staff = [
             {
                 "national_id": normalize_national_id(row[0]),
@@ -127,7 +127,7 @@ def trial_roster(x_session_token: str = Header(default="")):
                 "role": row[2] or "",
                 "specialty": row[3] or "",
                 "login_hint": "منسوب",
-                "initial_password_display": _to_eastern_digits(bootstrap),
+                "initial_password_display": bootstrap_display,
             }
             for row in staff_rows
             if normalize_national_id(row[0])
@@ -159,13 +159,14 @@ def trial_roster(x_session_token: str = Header(default="")):
         connection.commit()
         return {
             "ok": True,
-            "bootstrap_password_display": _to_eastern_digits(bootstrap),
+            "bootstrap_password_display": bootstrap_display,
+            "trial_password_configured": bool(bootstrap),
             "staff_count": len(staff),
             "student_count": len(students),
             "staff": staff,
             "students": students,
             "notes": [
-                "رمز المنسوبين الابتدائي ١٤٤٨ مع إلزام التغيير إلى ٨ أحرف فوراً.",
+                "كلمة المنسوبين الابتدائية من سر TRIAL_PASSWORD فقط، مع إلزام التغيير إلى ٨ أحرف فوراً.",
                 "دخول الطالب وولي الأمر يبقى هوية + جوال بلا رمز إضافي.",
                 "القائمة من سجل المنظومة فقط — بلا اختلاق.",
             ],
@@ -176,7 +177,7 @@ def trial_roster(x_session_token: str = Header(default="")):
 
 @router.post("/api/admin/trial/reset")
 def trial_reset(body: TrialResetBody, x_session_token: str = Header(default="")):
-    """تصفير حالة التجربة: إعادة رمز ١٤٤٨ للمنسوبين (عدا المالك)، مسح الجلسات وتواقيع التجربة."""
+    """تصفير حالة التجربة: إعادة كلمات المنسوبين من TRIAL_PASSWORD، مسح الجلسات وتواقيع التجربة."""
     try:
         user = require_principal(_token(x_session_token))
     except PermissionError as error:
@@ -191,6 +192,13 @@ def trial_reset(body: TrialResetBody, x_session_token: str = Header(default=""))
             detail="للتأكيد اكتب: تصفير",
         )
 
+    secret = trial_password_for_runtime()
+    if not secret:
+        raise HTTPException(
+            status_code=400,
+            detail="عيّن TRIAL_PASSWORD قوية (٨+ أحرف) في أسرار النشر قبل التصفير",
+        )
+
     owner_nid = normalize_national_id(os.environ.get("PORTAL_OWNER_NID") or "")
     actor = normalize_national_id(str(user.get("id") or ""))
     connection = connect()
@@ -203,7 +211,7 @@ def trial_reset(body: TrialResetBody, x_session_token: str = Header(default=""))
             pass
         seeded = seed_trial_accounts(
             connection,
-            password=trial_password_from_env() or TRIAL_BOOTSTRAP_PASSWORD,
+            password=secret,
             overwrite=True,
         )
         connection.execute("DELETE FROM auth_sessions")

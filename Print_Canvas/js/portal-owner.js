@@ -1862,8 +1862,8 @@
           toEastern(data.staff_count || 0) +
           " · طلاب (عينة): " +
           toEastern(data.student_count || 0) +
-          " · الرمز الابتدائي: " +
-          (data.bootstrap_password_display || "١٤٤٨");
+          " · كلمة التجربة: " +
+          (data.bootstrap_password_display || (data.trial_password_configured ? "" : "غير معيّنة في الأسرار"));
       }
       if (!box) return data;
       var html = "";
@@ -1879,7 +1879,7 @@
           "</td><td dir=\"ltr\">" +
           escapeHtml(row.national_id_display || row.national_id) +
           "</td><td dir=\"ltr\">" +
-          escapeHtml(row.initial_password_display || "١٤٤٨") +
+          escapeHtml(row.initial_password_display || "—") +
           "</td></tr>";
       });
       html += "</tbody></table>";
@@ -1926,7 +1926,7 @@
           " · تواقيع أُزيلت: " +
           toEastern((data.reset && data.reset.signatures_cleared) || 0);
       }
-      status("أُعيدت حالة التجربة — ادخل بالرمز الابتدائي ١٤٤٨ للمنسوبين.");
+      status("أُعيدت حالة التجربة — ادخل بكلمة TRIAL_PASSWORD للمنسوبين ثم غيّرها فوراً.");
       if (input) input.value = "";
       return loadTrialRoster();
     });

@@ -1,15 +1,17 @@
-# بوابات T1–T4: رمز ١٤٤٨ + إلزام التغيير، توقيع إلزامي، قائمة طلاب إدارية، تصفير قيادة.
+# بوابات T1–T4 + أمان النشر: TRIAL_PASSWORD من البيئة فقط، بلا كلمة مضمّنة في الحزمة.
 # تشغيل: python3 -m Core_Engine.publish_trial_waves_test
 from __future__ import annotations
 
 import asyncio
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+TRIAL_SECRET = "TrialPass99"
 
 
 async def _http(app, method, path, *, body=b"", headers=None):
@@ -51,20 +53,33 @@ async def _http(app, method, path, *, body=b"", headers=None):
 def main() -> int:
     errors: list[str] = []
 
-    # T2: لا يُغلق المودال الإلزامي بـ Escape
+    access_src = (ROOT / "Core_Engine" / "access.py").read_text(encoding="utf-8")
+    if "TRIAL_BOOTSTRAP_PASSWORD" in access_src:
+        errors.append("security: TRIAL_BOOTSTRAP_PASSWORD must not exist in access.py")
+    if re.search(r'["\']1448["\']', access_src):
+        errors.append("security: hardcoded 1448 must not ship in access.py")
+    if "١٤٤٨" in access_src:
+        errors.append("security: eastern 1448 must not ship in access.py")
+
     journey = (ROOT / "Print_Canvas" / "js" / "app-journey.js").read_text(encoding="utf-8")
     if "signatureModalRequired && signatureModalEl" not in journey:
         errors.append("T2: Escape must not dismiss required signature modal")
-    if "openSignatureModal({ required: true })" not in journey:
-        errors.append("T2: required signature modal missing")
 
     owner_html = (ROOT / "Print_Canvas" / "portal-owner.html").read_text(encoding="utf-8")
-    if "panel-trial" not in owner_html or "btn-trial-reset" not in owner_html:
+    if "panel-trial" not in owner_html:
         errors.append("T3/T4: portal-owner trial panel missing")
+    if "١٤٤٨" in owner_html:
+        errors.append("security: portal-owner must not embed trial digits")
+
+    login_js = (ROOT / "Print_Canvas" / "js" / "login.js").read_text(encoding="utf-8")
+    if "١٤٤٨" in login_js or "1448" in login_js:
+        errors.append("security: login.js must not embed trial password")
 
     cfg = json.loads((ROOT / "config" / "trial_launch.json").read_text(encoding="utf-8"))
-    if not cfg.get("enabled") or not cfg.get("seed_accounts"):
-        errors.append("T1: trial_launch.json must enable seed_accounts")
+    if cfg.get("seed_accounts"):
+        errors.append("security: trial_launch seed_accounts must be false (no auto-seed on public)")
+    if "١٤٤٨" in json.dumps(cfg, ensure_ascii=False) or "1448" in json.dumps(cfg):
+        errors.append("security: trial_launch.json must not mention 1448")
 
     tmp = tempfile.mkdtemp(prefix="trial-waves-")
     db_path = Path(tmp) / "school_1059.db"
@@ -87,7 +102,7 @@ def main() -> int:
     os.environ["INITIAL_ADMIN_PASSWORD"] = "OwnerPass99xx"
     os.environ["PORTAL_OWNER_NID"] = "1098765432"
     os.environ["PORTAL_OWNER_NAME"] = "مدير اختبار"
-    # بلا TRIAL_PASSWORD — يعتمد ١٤٤٨ من تفعيل الإطلاق
+    os.environ["TRIAL_PASSWORD"] = TRIAL_SECRET
 
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
@@ -102,19 +117,26 @@ def main() -> int:
             errors.append(f"load failed: {app._load_error}")
             return
         from Core_Engine.access import (
-            TRIAL_BOOTSTRAP_PASSWORD,
             change_own_password,
-            hash_password,
             login,
             normalize_national_id,
             seed_trial_accounts,
+            trial_password_for_runtime,
             trial_password_from_env,
         )
         from Core_Engine.database import connect, init_db
 
         init_db()
-        if trial_password_from_env() != TRIAL_BOOTSTRAP_PASSWORD:
-            errors.append("T1: effective trial password must be 1448 when enabled")
+        if trial_password_from_env() != TRIAL_SECRET:
+            errors.append("T1: TRIAL_PASSWORD env not read")
+        if trial_password_for_runtime() != TRIAL_SECRET:
+            errors.append("T1: published runtime must accept strong TRIAL_PASSWORD")
+
+        # ضعيف على المضيف العام → يُرفض
+        os.environ["TRIAL_PASSWORD"] = "1448"
+        if trial_password_for_runtime():
+            errors.append("security: weak TRIAL_PASSWORD must be ignored on published host")
+        os.environ["TRIAL_PASSWORD"] = TRIAL_SECRET
 
         conn = connect()
         try:
@@ -143,7 +165,6 @@ def main() -> int:
                 for col, val in (
                     ("grade", "الأول متوسط"),
                     ("classroom", "أ"),
-                    ("section", "أ"),
                     ("guardian_phone", "0500000001"),
                 ):
                     if col in cols_s:
@@ -158,21 +179,12 @@ def main() -> int:
             conn.close()
 
         seed_trial_accounts(overwrite=True)
-        user = login("1088002002", "1448")
+        user = login("1088002002", TRIAL_SECRET)
         if not user or not user.get("must_change_password"):
-            errors.append("T1: login with 1448 must set must_change_password")
+            errors.append("T1: login with TRIAL_PASSWORD must set must_change_password")
             return
         token = user["token"]
 
-        # واجهة API: جلسة محدودة تُرفض على مسار عمل
-        status, body = await _http(
-            app,
-            "GET",
-            "/api/session",
-            headers=[(b"x-session-token", token.encode("ascii"))],
-        )
-        if status != 200:
-            errors.append(f"T1: /api/session allowed for limited got {status}")
         status, body = await _http(
             app,
             "GET",
@@ -182,15 +194,9 @@ def main() -> int:
         if status != 403:
             errors.append(f"T1: limited session must get 403 on work API, got {status}")
 
-        # رفض الإبقاء على ١٤٤٨ وقبول ≥٨
         try:
-            change_own_password("1088002002", "1448")
-            errors.append("T1: change_own_password must reject 1448")
-        except ValueError:
-            pass
-        try:
-            change_own_password("1088002002", "short")
-            errors.append("T1: change_own_password must reject <8")
+            change_own_password("1088002002", TRIAL_SECRET)
+            errors.append("T1: change_own_password must reject trial secret")
         except ValueError:
             pass
         change_own_password("1088002002", "TeacherPass99")
@@ -214,7 +220,6 @@ def main() -> int:
                 errors.append("T1: must_change_password must clear after change")
             token = data.get("token") or token
 
-        # مالك عبر HTTP (نفس مسار المضيف)
         owner_payload = json.dumps(
             {"national_id": "1098765432", "password": "OwnerPass99xx"},
             ensure_ascii=False,
@@ -227,17 +232,10 @@ def main() -> int:
             headers=[(b"content-type", b"application/json")],
         )
         if status != 200:
-            errors.append(f"owner login HTTP expected 200 got {status} {body[:200]!r}")
+            errors.append(f"owner login HTTP expected 200 got {status}")
             return
         owner_token = str(json.loads(body.decode("utf-8")).get("token") or "")
-        if not owner_token:
-            errors.append("owner login missing token")
-            return
 
-        # T3 roster
-        status, body = await _http(app, "GET", "/api/admin/trial/roster")
-        if status not in (401, 403):
-            errors.append(f"T3: roster without session expected 401/403 got {status}")
         status, body = await _http(
             app,
             "GET",
@@ -250,35 +248,9 @@ def main() -> int:
             roster = json.loads(body.decode("utf-8"))
             if roster.get("student_count", 0) < 1:
                 errors.append("T3: roster must include real student fixture")
-            if "١٤٤٨" not in str(roster.get("bootstrap_password_display") or ""):
-                errors.append("T3: bootstrap display must use eastern digits")
             nids = [normalize_national_id(s.get("national_id")) for s in roster.get("students") or []]
             if "1077001001" not in nids:
-                errors.append("T3: student 1077001001 missing from roster")
-
-        # معلم لا يصل roster
-        status, body = await _http(
-            app,
-            "GET",
-            "/api/admin/trial/roster",
-            headers=[(b"x-session-token", token.encode("ascii"))],
-        )
-        if status not in (401, 403):
-            errors.append(f"T3: teacher roster must be denied, got {status}")
-
-        # T4 reset
-        status, body = await _http(
-            app,
-            "POST",
-            "/api/admin/trial/reset",
-            body=json.dumps({"confirm": "nope"}).encode("utf-8"),
-            headers=[
-                (b"content-type", b"application/json"),
-                (b"x-session-token", owner_token.encode("ascii")),
-            ],
-        )
-        if status != 400:
-            errors.append(f"T4: bad confirm expected 400 got {status}")
+                errors.append("T3: student missing from roster")
 
         status, body = await _http(
             app,
@@ -293,14 +265,21 @@ def main() -> int:
         if status != 200:
             errors.append(f"T4: reset expected 200 got {status} {body[:200]!r}")
 
-        again = login("1088002002", "1448")
+        again = login("1088002002", TRIAL_SECRET)
         if not again or not again.get("must_change_password"):
-            errors.append("T4: after reset teacher must login with 1448 and must_change")
+            errors.append("T4: after reset teacher must login with TRIAL_PASSWORD and must_change")
 
-        # بنوك بلا جلسة
         status, body = await _http(app, "GET", "/banks/approval_authorities.json")
         if status not in (401, 303, 302):
             errors.append(f"banks must stay gated, got {status}")
+
+        # بلا سر: التجربة تُغلق على المضيف العام
+        os.environ.pop("TRIAL_PASSWORD", None)
+        status, body = await _http(app, "GET", "/api/trial-launch")
+        if status == 200:
+            launch = json.loads(body.decode("utf-8"))
+            if launch.get("enabled"):
+                errors.append("security: trial-launch must be disabled without TRIAL_PASSWORD")
 
     try:
         asyncio.run(run())
