@@ -4,6 +4,17 @@ version = "0.1.0"
 description = "نظام إدارة متوسطة سعد بن الربيع الأنصاري"
 requires-python = ">=3.10"
 readme = "README.md"
+dependencies = [
+  "fastapi",
+  "uvicorn",
+  "python-multipart",
+  "openpyxl",
+  "xlrd",
+  "Pillow",
+  "hijri-converter",
+  "segno",
+  "python-docx",
+]
 
 [tool.vercel]
 # مدخل معترف به على الجذر (asgi.py) — غلاف صحة ثم Core_Engine.app كسولًا

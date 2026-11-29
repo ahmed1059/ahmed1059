@@ -85,13 +85,19 @@ async def _send_http(
 
 
 def _health_payload(host: "_HostASGI") -> bytes:
-    """صحة عامة دائماً؛ تفاصيل فشل التحميل للمشغّل فقط عبر ASGI_LOAD_DIAG."""
+    """صحة عامة دائماً.
+
+    عند فشل التحميل يُعرض سبب مُعقَّم (بلا مسارات/أسرار) حتى يُشخَّص المضيف.
+    ASGI_LOAD_DIAG=1 يُظهر الحقل أيضاً بعد نجاح التحميل (قيمة null).
+    """
     payload: dict[str, Any] = {
         "status": "ok",
         "core_loaded": host._app is not None,
     }
-    if _operator_diag_enabled():
-        payload["load_error"] = host._load_error  # قد يكون None عند النجاح
+    if host._app is None and host._load_error:
+        payload["load_error"] = host._load_error
+    elif _operator_diag_enabled():
+        payload["load_error"] = host._load_error
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
@@ -241,7 +247,9 @@ class _HostASGI:
             path = scope.get("path") or "/"
             method = (scope.get("method") or "GET").upper()
             if method == "GET" and path == "/health":
-                # لا نفرض تحميل Core_Engine من /health — التشخيص يعكس الحالة الحالية فقط
+                # محاولة تحميل واحدة للتشخيص إن لم يُحمَّل بعد (لا تمنع 200)
+                if self._app is None and not self.block_full_load:
+                    self._try_load()
                 await _send_http(
                     send,
                     status=200,
