@@ -1862,14 +1862,14 @@
           toEastern(data.staff_count || 0) +
           " · طلاب (عينة): " +
           toEastern(data.student_count || 0) +
-          " · كلمة التجربة: " +
-          (data.bootstrap_password_display || (data.trial_password_configured ? "" : "غير معيّنة في الأسرار"));
+          " · سر التجربة: " +
+          (data.trial_password_configured ? "مُعدّ على المضيف (غير معروض)" : "غير معيّن في الأسرار");
       }
       if (!box) return data;
       var html = "";
       html += "<h3 style=\"color:#0b5e56;font-size:16px;\">المعلمون والمنسوبون</h3>";
       html += "<table style=\"width:100%;border-collapse:collapse;font-size:13px;\"><thead><tr>";
-      html += "<th>الاسم</th><th>الدور</th><th>الهوية</th><th>الرمز</th></tr></thead><tbody>";
+      html += "<th>الاسم</th><th>الدور</th><th>الهوية</th><th>تلميح الدخول</th></tr></thead><tbody>";
       (data.staff || []).forEach(function (row) {
         html +=
           "<tr><td>" +
@@ -1878,8 +1878,8 @@
           escapeHtml(row.role) +
           "</td><td dir=\"ltr\">" +
           escapeHtml(row.national_id_display || row.national_id) +
-          "</td><td dir=\"ltr\">" +
-          escapeHtml(row.initial_password_display || "—") +
+          "</td><td>" +
+          escapeHtml(row.login_hint || "منسوب") +
           "</td></tr>";
       });
       html += "</tbody></table>";

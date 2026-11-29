@@ -35,7 +35,7 @@ def _stamp() -> str:
 
 
 def _require_principal(x_session_token: str) -> dict:
-    """كتابة سجل المنسوبين للمدير فقط."""
+    """إضافة/حذف/تعديل سجل المنسوبين للقيادة الإدارية فقط (مدير*)."""
     from .access import require_principal
 
     try:
@@ -48,7 +48,7 @@ def _require_principal(x_session_token: str) -> dict:
 
 @router.post("/api/session/staff")
 def save_session_staff(body: StaffWriteBody, x_session_token: str = Header(default="")):
-    """يحفظ الاسم والصفة والتخصص — للمدير فقط."""
+    """يحفظ الاسم والصفة والتخصص — للمدير/القيادة فقط؛ أي منسوب آخر يُرفض بـ ٤٠٣."""
     _require_principal(x_session_token)
     national_id = body.national_id.strip()
     name = body.name.strip()

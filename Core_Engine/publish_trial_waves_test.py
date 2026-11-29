@@ -71,6 +71,16 @@ def main() -> int:
     if "١٤٤٨" in owner_html:
         errors.append("security: portal-owner must not embed trial digits")
 
+    owner_js = (ROOT / "Print_Canvas" / "js" / "portal-owner.js").read_text(encoding="utf-8")
+    for leak in ("bootstrap_password_display", "initial_password_display"):
+        if leak in owner_js:
+            errors.append(f"security: portal-owner.js must not render {leak}")
+
+    trial_admin_src = (ROOT / "Core_Engine" / "trial_admin_api.py").read_text(encoding="utf-8")
+    for leak in ("bootstrap_password_display", "initial_password_display"):
+        if leak in trial_admin_src:
+            errors.append(f"security: trial roster must not return {leak}")
+
     login_js = (ROOT / "Print_Canvas" / "js" / "login.js").read_text(encoding="utf-8")
     if "١٤٤٨" in login_js or "1448" in login_js:
         errors.append("security: login.js must not embed trial password")
@@ -287,11 +297,52 @@ def main() -> int:
             errors.append(f"T3: roster as principal expected 200 got {status} {body[:200]!r}")
         else:
             roster = json.loads(body.decode("utf-8"))
+            if "bootstrap_password_display" in roster:
+                errors.append("security: roster must not include bootstrap_password_display")
+            if TRIAL_SECRET in body.decode("utf-8"):
+                errors.append("security: roster body must not contain TRIAL_PASSWORD value")
+            for row in roster.get("staff") or []:
+                if "initial_password_display" in row or "bootstrap_password" in row:
+                    errors.append("security: staff roster row must not include password fields")
+                    break
+            if not roster.get("trial_password_configured"):
+                errors.append("T3: trial_password_configured should be true when secret set")
             if roster.get("student_count", 0) < 1:
                 errors.append("T3: roster must include real student fixture")
             nids = [normalize_national_id(s.get("national_id")) for s in roster.get("students") or []]
             if "1077001001" not in nids:
                 errors.append("T3: student missing from roster")
+
+        # منسوب غير مخوّل: منع إضافة/حذف سجلات المنسوبين
+        teacher_tok = str(token or "")
+        staff_body = json.dumps(
+            {"national_id": "1099008111", "name": "يجب أن يُرفض"},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        for post_path, del_path in (
+            ("/api/session/staff", "/api/session/staff/1099008111"),
+            ("/api/noor/staff", "/api/noor/staff/1099008111"),
+        ):
+            status, _body = await _http(
+                app,
+                "POST",
+                post_path,
+                body=staff_body,
+                headers=[
+                    (b"content-type", b"application/json"),
+                    (b"x-session-token", teacher_tok.encode("ascii")),
+                ],
+            )
+            if status != 403:
+                errors.append(f"security: teacher POST {post_path} expected 403 got {status}")
+            status, _body = await _http(
+                app,
+                "DELETE",
+                del_path,
+                headers=[(b"x-session-token", teacher_tok.encode("ascii"))],
+            )
+            if status != 403:
+                errors.append(f"security: teacher DELETE {del_path} expected 403 got {status}")
 
         status, body = await _http(
             app,

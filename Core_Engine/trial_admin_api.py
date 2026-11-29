@@ -117,8 +117,8 @@ def trial_roster(x_session_token: str = Header(default="")):
         except sqlite3.OperationalError:
             student_rows = []
 
-        bootstrap = trial_password_for_runtime()
-        bootstrap_display = _to_eastern_digits(bootstrap) if bootstrap else ""
+        # لا تُرجع كلمة التجربة أبدًا — فقط إشارة إن السر مُعدّ على المضيف.
+        trial_configured = bool(trial_password_for_runtime())
         staff = [
             {
                 "national_id": normalize_national_id(row[0]),
@@ -127,7 +127,6 @@ def trial_roster(x_session_token: str = Header(default="")):
                 "role": row[2] or "",
                 "specialty": row[3] or "",
                 "login_hint": "منسوب",
-                "initial_password_display": bootstrap_display,
             }
             for row in staff_rows
             if normalize_national_id(row[0])
@@ -159,14 +158,13 @@ def trial_roster(x_session_token: str = Header(default="")):
         connection.commit()
         return {
             "ok": True,
-            "bootstrap_password_display": bootstrap_display,
-            "trial_password_configured": bool(bootstrap),
+            "trial_password_configured": trial_configured,
             "staff_count": len(staff),
             "student_count": len(students),
             "staff": staff,
             "students": students,
             "notes": [
-                "كلمة المنسوبين الابتدائية من سر TRIAL_PASSWORD فقط، مع إلزام التغيير إلى ٨ أحرف فوراً.",
+                "كلمة المنسوبين الابتدائية من سر TRIAL_PASSWORD على المضيف فقط — لا تُعرض هنا.",
                 "دخول الطالب وولي الأمر يبقى هوية + جوال بلا رمز إضافي.",
                 "القائمة من سجل المنظومة فقط — بلا اختلاق.",
             ],
