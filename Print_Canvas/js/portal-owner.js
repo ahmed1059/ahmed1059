@@ -1816,6 +1816,22 @@
     document.getElementById("btn-audit").addEventListener("click", loadAudit);
     document.getElementById("btn-brief").addEventListener("click", loadBrief);
     document.getElementById("btn-ws").addEventListener("click", makeWorksheet);
+    var trialRosterBtn = document.getElementById("btn-trial-roster");
+    if (trialRosterBtn) {
+      trialRosterBtn.addEventListener("click", function () {
+        loadTrialRoster().catch(function (e) {
+          status(e.message, true);
+        });
+      });
+    }
+    var trialResetBtn = document.getElementById("btn-trial-reset");
+    if (trialResetBtn) {
+      trialResetBtn.addEventListener("click", function () {
+        resetTrialState().catch(function (e) {
+          status(e.message, true);
+        });
+      });
+    }
     document.getElementById("support-results").addEventListener("click", function (event) {
       var btn = event.target.closest("[data-pick-nid]");
       if (!btn) return;
@@ -1834,6 +1850,86 @@
         if (el) window.NationalIdMask.arm(el, { tail: 3 });
       });
     }
+  }
+
+  function loadTrialRoster() {
+    return fetchJson("/api/admin/trial/roster", { headers: headers(), cache: "no-store" }).then(function (data) {
+      var meta = document.getElementById("trial-roster-meta");
+      var box = document.getElementById("trial-roster-box");
+      if (meta) {
+        meta.textContent =
+          "منسوبون: " +
+          toEastern(data.staff_count || 0) +
+          " · طلاب (عينة): " +
+          toEastern(data.student_count || 0) +
+          " · الرمز الابتدائي: " +
+          (data.bootstrap_password_display || "١٤٤٨");
+      }
+      if (!box) return data;
+      var html = "";
+      html += "<h3 style=\"color:#0b5e56;font-size:16px;\">المعلمون والمنسوبون</h3>";
+      html += "<table style=\"width:100%;border-collapse:collapse;font-size:13px;\"><thead><tr>";
+      html += "<th>الاسم</th><th>الدور</th><th>الهوية</th><th>الرمز</th></tr></thead><tbody>";
+      (data.staff || []).forEach(function (row) {
+        html +=
+          "<tr><td>" +
+          escapeHtml(row.name) +
+          "</td><td>" +
+          escapeHtml(row.role) +
+          "</td><td dir=\"ltr\">" +
+          escapeHtml(row.national_id_display || row.national_id) +
+          "</td><td dir=\"ltr\">" +
+          escapeHtml(row.initial_password_display || "١٤٤٨") +
+          "</td></tr>";
+      });
+      html += "</tbody></table>";
+      html += "<h3 style=\"color:#0b5e56;font-size:16px;margin-top:16px;\">طلاب التجربة (من السجل)</h3>";
+      html += "<table style=\"width:100%;border-collapse:collapse;font-size:13px;\"><thead><tr>";
+      html += "<th>الاسم</th><th>الصف</th><th>الشعبة</th><th>الهوية</th><th>جوال ولي الأمر</th></tr></thead><tbody>";
+      (data.students || []).forEach(function (row) {
+        html +=
+          "<tr><td>" +
+          escapeHtml(row.name) +
+          "</td><td>" +
+          escapeHtml(row.grade) +
+          "</td><td>" +
+          escapeHtml(row.section) +
+          "</td><td dir=\"ltr\">" +
+          escapeHtml(row.national_id_display || row.national_id) +
+          "</td><td dir=\"ltr\">" +
+          escapeHtml(row.guardian_phone_display || row.guardian_phone || "—") +
+          "</td></tr>";
+      });
+      html += "</tbody></table>";
+      if (!(data.students || []).length) {
+        html += "<p style=\"color:#5c675f;\">لا طلاب في السجل على هذا المضيف بعد — استورد السجل من الإدارة ثم أعد التحميل.</p>";
+      }
+      box.innerHTML = html;
+      status("تم تحميل قائمة التجربة.");
+      return data;
+    });
+  }
+
+  function resetTrialState() {
+    var input = document.getElementById("trial-reset-confirm");
+    var out = document.getElementById("trial-reset-status");
+    var confirm = input ? String(input.value || "").trim() : "";
+    return fetchJson("/api/admin/trial/reset", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ confirm: confirm })
+    }).then(function (data) {
+      if (out) {
+        out.textContent =
+          "تم التصفير. حسابات محدَّثة: " +
+          toEastern((data.reset && data.reset.seed && data.reset.seed.updated) || 0) +
+          " · تواقيع أُزيلت: " +
+          toEastern((data.reset && data.reset.signatures_cleared) || 0);
+      }
+      status("أُعيدت حالة التجربة — ادخل بالرمز الابتدائي ١٤٤٨ للمنسوبين.");
+      if (input) input.value = "";
+      return loadTrialRoster();
+    });
   }
 
   function boot() {

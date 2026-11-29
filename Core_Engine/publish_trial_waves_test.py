@@ -1,0 +1,320 @@
+# بوابات T1–T4: رمز ١٤٤٨ + إلزام التغيير، توقيع إلزامي، قائمة طلاب إدارية، تصفير قيادة.
+# تشغيل: python3 -m Core_Engine.publish_trial_waves_test
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+async def _http(app, method, path, *, body=b"", headers=None):
+    hdrs = list(headers or [])
+    if body and not any(k.lower() == b"content-length" for k, _ in hdrs):
+        hdrs.append((b"content-length", str(len(body)).encode("ascii")))
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": method.upper(),
+        "scheme": "https",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "headers": hdrs,
+        "client": ("127.0.0.1", 123),
+        "server": ("test", 443),
+    }
+    messages: list[dict] = []
+    sent = False
+
+    async def receive():
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        messages.append(message)
+
+    await app(scope, receive, send)
+    start = next((m for m in messages if m.get("type") == "http.response.start"), None)
+    resp = b"".join(m.get("body", b"") for m in messages if m.get("type") == "http.response.body")
+    return (start.get("status") if start else None), resp
+
+
+def main() -> int:
+    errors: list[str] = []
+
+    # T2: لا يُغلق المودال الإلزامي بـ Escape
+    journey = (ROOT / "Print_Canvas" / "js" / "app-journey.js").read_text(encoding="utf-8")
+    if "signatureModalRequired && signatureModalEl" not in journey:
+        errors.append("T2: Escape must not dismiss required signature modal")
+    if "openSignatureModal({ required: true })" not in journey:
+        errors.append("T2: required signature modal missing")
+
+    owner_html = (ROOT / "Print_Canvas" / "portal-owner.html").read_text(encoding="utf-8")
+    if "panel-trial" not in owner_html or "btn-trial-reset" not in owner_html:
+        errors.append("T3/T4: portal-owner trial panel missing")
+
+    cfg = json.loads((ROOT / "config" / "trial_launch.json").read_text(encoding="utf-8"))
+    if not cfg.get("enabled") or not cfg.get("seed_accounts"):
+        errors.append("T1: trial_launch.json must enable seed_accounts")
+
+    tmp = tempfile.mkdtemp(prefix="trial-waves-")
+    db_path = Path(tmp) / "school_1059.db"
+    for key in list(sys.modules):
+        if key in {"asgi", "Core_Engine"} or key.startswith("Core_Engine."):
+            del sys.modules[key]
+
+    for key in (
+        "TRIAL_PASSWORD",
+        "PORTAL_HMAC_SECRET",
+        "PORTAL_ALLOW_LOCAL_SECRET",
+        "DATABASE_PATH",
+        "ASGI_LOAD_DIAG",
+    ):
+        os.environ.pop(key, None)
+
+    os.environ["CURSOR_APP_URL"] = "https://saad-school-trial.example"
+    os.environ["PORTAL_REQUIRE_SECRET"] = "1"
+    os.environ["DATABASE_PATH"] = str(db_path)
+    os.environ["INITIAL_ADMIN_PASSWORD"] = "OwnerPass99xx"
+    os.environ["PORTAL_OWNER_NID"] = "1098765432"
+    os.environ["PORTAL_OWNER_NAME"] = "مدير اختبار"
+    # بلا TRIAL_PASSWORD — يعتمد ١٤٤٨ من تفعيل الإطلاق
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+
+    import asgi as host_asgi
+
+    app = host_asgi.app
+    app.block_full_load = False
+
+    async def run() -> None:
+        if app._try_load() is None:
+            errors.append(f"load failed: {app._load_error}")
+            return
+        from Core_Engine.access import (
+            TRIAL_BOOTSTRAP_PASSWORD,
+            change_own_password,
+            hash_password,
+            login,
+            normalize_national_id,
+            seed_trial_accounts,
+            trial_password_from_env,
+        )
+        from Core_Engine.database import connect, init_db
+
+        init_db()
+        if trial_password_from_env() != TRIAL_BOOTSTRAP_PASSWORD:
+            errors.append("T1: effective trial password must be 1448 when enabled")
+
+        conn = connect()
+        try:
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(noor_staff)")}
+            if not conn.execute(
+                "SELECT 1 FROM noor_staff WHERE national_id = ?", ("1088002002",)
+            ).fetchone():
+                fields = ["national_id", "name", "role"]
+                vals: list = ["1088002002", "معلم تجربة", "معلم"]
+                if "specialty" in cols:
+                    fields.append("specialty")
+                    vals.append("رياضيات")
+                if "assignment_role" in cols:
+                    fields.append("assignment_role")
+                    vals.append("")
+                conn.execute(
+                    f"INSERT INTO noor_staff ({', '.join(fields)}) VALUES ({', '.join('?' * len(vals))})",
+                    vals,
+                )
+            cols_s = {r[1] for r in conn.execute("PRAGMA table_info(noor_students)")}
+            if not conn.execute(
+                "SELECT 1 FROM noor_students WHERE national_id = ?", ("1077001001",)
+            ).fetchone():
+                fields = ["national_id", "name"]
+                vals = ["1077001001", "طالب تجربة"]
+                for col, val in (
+                    ("grade", "الأول متوسط"),
+                    ("classroom", "أ"),
+                    ("section", "أ"),
+                    ("guardian_phone", "0500000001"),
+                ):
+                    if col in cols_s:
+                        fields.append(col)
+                        vals.append(val)
+                conn.execute(
+                    f"INSERT INTO noor_students ({', '.join(fields)}) VALUES ({', '.join('?' * len(vals))})",
+                    vals,
+                )
+            conn.commit()
+        finally:
+            conn.close()
+
+        seed_trial_accounts(overwrite=True)
+        user = login("1088002002", "1448")
+        if not user or not user.get("must_change_password"):
+            errors.append("T1: login with 1448 must set must_change_password")
+            return
+        token = user["token"]
+
+        # واجهة API: جلسة محدودة تُرفض على مسار عمل
+        status, body = await _http(
+            app,
+            "GET",
+            "/api/session",
+            headers=[(b"x-session-token", token.encode("ascii"))],
+        )
+        if status != 200:
+            errors.append(f"T1: /api/session allowed for limited got {status}")
+        status, body = await _http(
+            app,
+            "GET",
+            "/api/users",
+            headers=[(b"x-session-token", token.encode("ascii"))],
+        )
+        if status != 403:
+            errors.append(f"T1: limited session must get 403 on work API, got {status}")
+
+        # رفض الإبقاء على ١٤٤٨ وقبول ≥٨
+        try:
+            change_own_password("1088002002", "1448")
+            errors.append("T1: change_own_password must reject 1448")
+        except ValueError:
+            pass
+        try:
+            change_own_password("1088002002", "short")
+            errors.append("T1: change_own_password must reject <8")
+        except ValueError:
+            pass
+        change_own_password("1088002002", "TeacherPass99")
+
+        payload = json.dumps(
+            {"national_id": "1088002002", "password": "TeacherPass99"},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        status, body = await _http(
+            app,
+            "POST",
+            "/api/login",
+            body=payload,
+            headers=[(b"content-type", b"application/json")],
+        )
+        if status != 200:
+            errors.append(f"T1: post-change login expected 200 got {status}")
+        else:
+            data = json.loads(body.decode("utf-8"))
+            if data.get("must_change_password"):
+                errors.append("T1: must_change_password must clear after change")
+            token = data.get("token") or token
+
+        # مالك عبر HTTP (نفس مسار المضيف)
+        owner_payload = json.dumps(
+            {"national_id": "1098765432", "password": "OwnerPass99xx"},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        status, body = await _http(
+            app,
+            "POST",
+            "/api/login",
+            body=owner_payload,
+            headers=[(b"content-type", b"application/json")],
+        )
+        if status != 200:
+            errors.append(f"owner login HTTP expected 200 got {status} {body[:200]!r}")
+            return
+        owner_token = str(json.loads(body.decode("utf-8")).get("token") or "")
+        if not owner_token:
+            errors.append("owner login missing token")
+            return
+
+        # T3 roster
+        status, body = await _http(app, "GET", "/api/admin/trial/roster")
+        if status not in (401, 403):
+            errors.append(f"T3: roster without session expected 401/403 got {status}")
+        status, body = await _http(
+            app,
+            "GET",
+            "/api/admin/trial/roster",
+            headers=[(b"x-session-token", owner_token.encode("ascii"))],
+        )
+        if status != 200:
+            errors.append(f"T3: roster as principal expected 200 got {status} {body[:200]!r}")
+        else:
+            roster = json.loads(body.decode("utf-8"))
+            if roster.get("student_count", 0) < 1:
+                errors.append("T3: roster must include real student fixture")
+            if "١٤٤٨" not in str(roster.get("bootstrap_password_display") or ""):
+                errors.append("T3: bootstrap display must use eastern digits")
+            nids = [normalize_national_id(s.get("national_id")) for s in roster.get("students") or []]
+            if "1077001001" not in nids:
+                errors.append("T3: student 1077001001 missing from roster")
+
+        # معلم لا يصل roster
+        status, body = await _http(
+            app,
+            "GET",
+            "/api/admin/trial/roster",
+            headers=[(b"x-session-token", token.encode("ascii"))],
+        )
+        if status not in (401, 403):
+            errors.append(f"T3: teacher roster must be denied, got {status}")
+
+        # T4 reset
+        status, body = await _http(
+            app,
+            "POST",
+            "/api/admin/trial/reset",
+            body=json.dumps({"confirm": "nope"}).encode("utf-8"),
+            headers=[
+                (b"content-type", b"application/json"),
+                (b"x-session-token", owner_token.encode("ascii")),
+            ],
+        )
+        if status != 400:
+            errors.append(f"T4: bad confirm expected 400 got {status}")
+
+        status, body = await _http(
+            app,
+            "POST",
+            "/api/admin/trial/reset",
+            body=json.dumps({"confirm": "تصفير"}, ensure_ascii=False).encode("utf-8"),
+            headers=[
+                (b"content-type", b"application/json"),
+                (b"x-session-token", owner_token.encode("ascii")),
+            ],
+        )
+        if status != 200:
+            errors.append(f"T4: reset expected 200 got {status} {body[:200]!r}")
+
+        again = login("1088002002", "1448")
+        if not again or not again.get("must_change_password"):
+            errors.append("T4: after reset teacher must login with 1448 and must_change")
+
+        # بنوك بلا جلسة
+        status, body = await _http(app, "GET", "/banks/approval_authorities.json")
+        if status not in (401, 303, 302):
+            errors.append(f"banks must stay gated, got {status}")
+
+    try:
+        asyncio.run(run())
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"crashed: {exc}")
+
+    if errors:
+        print("FAIL")
+        for item in errors:
+            print(" -", item)
+        return 1
+    print("OK publish_trial_waves_test")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

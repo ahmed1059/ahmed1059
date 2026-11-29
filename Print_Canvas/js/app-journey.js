@@ -3883,6 +3883,9 @@
     if (event.key !== "Escape") {
       return;
     }
+    if (signatureModalRequired && signatureModalEl && !signatureModalEl.hidden) {
+      return;
+    }
     var fileHost = document.getElementById("aj-file-preview");
     if (fileHost && !fileHost.hidden) {
       closeFilePreview();

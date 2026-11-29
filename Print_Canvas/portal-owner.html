@@ -36,6 +36,7 @@
       <button type="button" class="tab" data-owner-panel="panel-support">الدعم السريع</button>
       <button type="button" class="tab" data-owner-panel="panel-tools">ورقة علاجية / نبض صباحي</button>
       <button type="button" class="tab" data-owner-panel="panel-audit">سجل التدقيق</button>
+      <button type="button" class="tab" data-owner-panel="panel-trial">تجربة الدخول</button>
     </nav>
 
     <section class="portal-card owner-panel is-active" id="panel-owner">
@@ -274,10 +275,27 @@
       <button type="button" class="portal-btn" id="btn-audit">تحديث السجل</button>
       <div id="audit-box" style="margin-top:10px;"></div>
     </section>
+
+    <section class="portal-card owner-panel" id="panel-trial">
+      <h2>تجربة الدخول (قيادة فقط)</h2>
+      <p style="color:#5c675f;font-size:13px;line-height:1.6;">
+        رمز المنسوبين الابتدائي <span dir="ltr">١٤٤٨</span> مع إلزام التغيير فوراً.
+        دخول الطالب وولي الأمر: هوية + جوال من السجل الحقيقي. البنوك والتواقيع تبقى خلف الجلسة.
+      </p>
+      <div class="owner-form">
+        <button type="button" class="portal-btn" id="btn-trial-roster">تحميل قائمة التجربة من السجل</button>
+        <p id="trial-roster-meta" style="margin-top:8px;color:#0b5e56;font-weight:700;"></p>
+        <div id="trial-roster-box" style="margin-top:10px;overflow:auto;"></div>
+        <label style="margin-top:16px;">لتصفير التجربة اكتب: تصفير</label>
+        <input id="trial-reset-confirm" autocomplete="off" placeholder="تصفير">
+        <button type="button" class="portal-btn secondary" id="btn-trial-reset">تصفير حالة التجربة</button>
+        <p id="trial-reset-status" style="margin-top:8px;"></p>
+      </div>
+    </section>
   </div>
   <script src="js/national-id-mask.js?v=m1"></script>
   <script src="js/print-engine.js?v=pe12"></script>
   <script src="/cores/print-master-core.js?v=c308"></script>
-  <script src="js/portal-owner.js?v=o9"></script>
+  <script src="js/portal-owner.js?v=o10"></script>
 </body>
 </html>

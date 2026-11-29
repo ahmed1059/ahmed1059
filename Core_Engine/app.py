@@ -661,6 +661,7 @@ for _router_module in (
     "nafs_enrich_bridge",
     "nafs_survey_stats",
     "beneficiary_satisfaction",
+    "trial_admin_api",
 ):
     _include_optional_router(_router_module)
 
