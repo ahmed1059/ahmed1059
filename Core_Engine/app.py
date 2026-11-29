@@ -134,7 +134,11 @@ async def lifespan(_app: FastAPI):
     bind_loop(asyncio.get_running_loop())
     bus_task = asyncio.create_task(hub())
     disk_task = asyncio.create_task(watch())
-    init_db()
+    try:
+        init_db()
+    except Exception as error:
+        # النشر على نظام ملفات للقراءة فقط يجب ألا يمنع خدمة الواجهة
+        print(f"init_db skipped: {error}")
     try:
         from .accreditation_bank import store_accreditation_cycles
 
@@ -3761,7 +3765,11 @@ app.mount(
 )
 
 # شواهد الصور تُقرأ عبر GET /api/session/evidence/{id}/file بجلسة (قرار 205).
-(_ROOT / "School_Data" / "evidence").mkdir(parents=True, exist_ok=True)
+# على مضيف النشر قد يكون الجذر للقراءة فقط — لا تُسقط الدالة عند فشل الإنشاء.
+try:
+    (_ROOT / "School_Data" / "evidence").mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
 
 # أنوية الواجهة (قرار 268/270) — ملفات JS فقط، قبل المسار الجذر
 app.mount(
