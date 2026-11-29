@@ -11983,8 +11983,13 @@
 
   if (logoutBtn) {
     logoutBtn.addEventListener("click", function () {
-      clearStoredSession();
-      redirectToLogin();
+      var headers = authHeaders();
+      fetch("/api/logout", { method: "POST", headers: headers, cache: "no-store", credentials: "same-origin" })
+        .catch(function () { return null; })
+        .then(function () {
+          clearStoredSession();
+          redirectToLogin();
+        });
     });
   }
   if (authRetryBtn) {

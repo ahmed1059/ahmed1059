@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -189,6 +189,7 @@ _PASSWORD_OPEN = {
 # مسارات API المسموحة بلا جلسة (الدخول فقط). بقية /api تتطلب هوية.
 _API_ANON_OPEN = {
     "/api/login",
+    "/api/logout",
     "/api/trial-launch",
     "/api/portal/login/student",
     "/api/portal/login/parent",
@@ -196,6 +197,8 @@ _API_ANON_OPEN = {
 
 _PUBLIC_STATIC_EXACT = {
     "/",
+    "/health",
+    "/login",
     "/index.html",
     "/login.html",
     "/portal-student.html",
@@ -211,6 +214,57 @@ _PUBLIC_STATIC_PREFIXES = (
     "/cores/",
 )
 
+_SESSION_COOKIE = "saad_session"
+
+
+def _session_token_from_request(request: Request) -> str:
+    """يقرأ رمز الجلسة من الترويسة أو من كعكة HttpOnly لطلبات الصفحة/البنوك."""
+    header = str(request.headers.get("x-session-token") or "").strip()
+    if header:
+        return header
+    try:
+        return str(request.cookies.get(_SESSION_COOKIE) or "").strip()
+    except Exception:
+        return ""
+
+
+def _session_cookie_secure(request: Request) -> bool:
+    if str(request.url.scheme or "").lower() == "https":
+        return True
+    from .runtime_env import published_or_remote_runtime
+
+    return published_or_remote_runtime()
+
+
+def _attach_session_cookie(response: Response, request: Request, token: str) -> Response:
+    tok = str(token or "").strip()
+    if not tok:
+        return response
+    response.set_cookie(
+        key=_SESSION_COOKIE,
+        value=tok,
+        httponly=True,
+        samesite="lax",
+        secure=_session_cookie_secure(request),
+        path="/",
+        max_age=60 * 60 * 12,
+    )
+    return response
+
+
+def _clear_session_cookie(response: Response) -> Response:
+    response.delete_cookie(key=_SESSION_COOKIE, path="/")
+    return response
+
+
+def _staff_static_denied(request: Request) -> Response:
+    """رفض الملفات المحمية: تحويل صفحات HTML لدخول، و401 لغيرها."""
+    path = request.url.path or "/"
+    accept = str(request.headers.get("accept") or "")
+    if path.endswith(".html") or "text/html" in accept:
+        return RedirectResponse(url="/login.html", status_code=303)
+    return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
+
 
 @app.middleware("http")
 async def require_api_identity(request: Request, call_next):
@@ -222,7 +276,7 @@ async def require_api_identity(request: Request, call_next):
         return await call_next(request)
     denied = JSONResponse(status_code=401, content={"detail": "لا جلسة"})
     try:
-        session_tok = str(request.headers.get("x-session-token") or "").strip()
+        session_tok = _session_token_from_request(request)
         portal_tok = str(request.headers.get("x-portal-token") or "").strip()
         if session_tok:
             from .access import session_user
@@ -248,32 +302,25 @@ async def require_api_identity(request: Request, call_next):
 
 @app.middleware("http")
 async def protect_sensitive_static(request: Request, call_next):
-    """يمنع التواقيع المسماة بالهوية وملفات /data بلا جلسة — يُغلق عند الخطأ على المسارات المحمية."""
+    """كل الملفات خارج السماح العام تتطلب جلسة منسوب (صفحات/بنوك/تواقيع/بيانات)."""
     path = request.url.path or "/"
     if request.method == "OPTIONS" or path.startswith("/api/") or path.startswith("/ws"):
         return await call_next(request)
     if path in _PUBLIC_STATIC_EXACT or any(path.startswith(prefix) for prefix in _PUBLIC_STATIC_PREFIXES):
         return await call_next(request)
-    denied = JSONResponse(status_code=401, content={"detail": "لا جلسة"})
     try:
-        name = path.rsplit("/", 1)[-1]
-        if path.startswith("/signatures/") and name.startswith("sig_1") and len(name) > 5 and name[4].isdigit():
-            return denied
-        if path.startswith("/data/"):
-            token = str(request.headers.get("x-session-token") or "").strip()
-            from .access import session_user
+        token = _session_token_from_request(request)
+        from .access import session_user
 
-            try:
-                ok = bool(token) and bool(session_user(token))
-            except Exception:
-                ok = False
-            if not ok:
-                return denied
+        try:
+            ok = bool(token) and bool(session_user(token))
+        except Exception:
+            ok = False
+        if not ok:
+            return _staff_static_denied(request)
         return await call_next(request)
     except Exception:
-        if path.startswith("/data/") or path.startswith("/signatures/"):
-            return denied
-        return await call_next(request)
+        return _staff_static_denied(request)
 
 
 @app.middleware("http")
@@ -282,7 +329,7 @@ async def hold_shared_password(request: Request, call_next):
     path = request.url.path or "/"
     try:
         if request.method != "OPTIONS" and path.startswith("/api/") and path not in _PASSWORD_OPEN:
-            token = str(request.headers.get("x-session-token") or "").strip()
+            token = _session_token_from_request(request)
             if token:
                 from .access import session_is_limited
 
@@ -470,7 +517,7 @@ def _require_principal(x_session_token: str):
 
 
 @app.post("/api/login")
-def login_api(body: LoginBody):
+def login_api(body: LoginBody, request: Request):
     """يدخل برقم الهوية وكلمة المرور فقط — بلا قائمة أسماء قبل الدخول."""
     from .access import login
 
@@ -479,15 +526,36 @@ def login_api(body: LoginBody):
         raise HTTPException(status_code=429, detail=user.get("detail") or "الحساب مقفل مؤقتاً")
     if not user:
         raise HTTPException(status_code=401, detail="رقم الهوية أو كلمة المرور غير صحيحة")
-    return user
+    response = JSONResponse(content=user)
+    return _attach_session_cookie(response, request, str(user.get("token") or ""))
+
+
+@app.post("/api/logout")
+def logout_api(request: Request, x_session_token: str = Header(default="")):
+    """يلغي جلسة المنسوب ويمسح كعكة الجلسة."""
+    from .database import connect as db_connect
+
+    token = _token(x_session_token) or _session_token_from_request(request)
+    if token:
+        try:
+            connection = db_connect()
+            try:
+                connection.execute("DELETE FROM auth_sessions WHERE token = ?", (token,))
+                connection.commit()
+            finally:
+                connection.close()
+        except Exception:
+            pass
+    response = JSONResponse(content={"ok": True})
+    return _clear_session_cookie(response)
 
 
 @app.get("/api/session")
-def session_api(x_session_token: str = Header(default="")):
+def session_api(request: Request, x_session_token: str = Header(default="")):
     from .access import session_user
     from .session_signature_api import get_user_signature_path
 
-    user = session_user(_token(x_session_token))
+    user = session_user(_token(x_session_token) or _session_token_from_request(request))
     if not user:
         raise HTTPException(status_code=401, detail="لا جلسة")
     # استثناء مبرر: حقل nullable واحد لمعرفة وجود توقيع محفوظ
