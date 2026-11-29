@@ -14,6 +14,14 @@ LOGIN_LOCK_MINUTES = 15
 STAFF_PICK_TTL_MINUTES = 20
 
 BACKUP_NAME = re.compile(r"^school_1059_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(?:-\d{2})?\.db$")
+# توحيد الأرقام الهندية ٠–٩ إلى ASCII للتخزين والمطابقة (الدخول لا يفشل بسبب شكل الرقم)
+_EASTERN_TO_ASCII = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+
+def normalize_national_id(value: str) -> str:
+    """يستخرج أرقام الهوية فقط ويحوّل الهندية إلى لاتينية."""
+    text = str(value or "").translate(_EASTERN_TO_ASCII)
+    return "".join(ch for ch in text if ch.isdigit())
 
 
 def trial_password_from_env():
@@ -173,31 +181,60 @@ def verify_password(password, stored):
 
 
 def _ensure_env_owner_admin(connection) -> None:
-    """إن لم يوجد أي مستخدم: ينشئ مديراً واحداً من PORTAL_OWNER_NID وINITIAL_ADMIN_PASSWORD فقط."""
-    try:
-        count_row = connection.execute("SELECT COUNT(*) FROM users").fetchone()
-    except sqlite3.OperationalError:
-        return
-    if count_row and int(count_row[0] or 0) > 0:
-        return
-    identity = "".join(ch for ch in str(os.environ.get("PORTAL_OWNER_NID") or "") if ch.isdigit())
+    """يضمن حساب المالك من PORTAL_OWNER_NID + INITIAL_ADMIN_PASSWORD.
+
+    - محلياً: يُنشأ فقط إن كان جدول users فارغاً.
+    - في النشر: يُنشأ إن غاب، ويُزامَن كلمة المرور من السر حتى يطابق الدخول الأسرار المربوطة.
+    """
+    from .runtime_env import published_or_remote_runtime
+
+    identity = normalize_national_id(os.environ.get("PORTAL_OWNER_NID") or "")
     password = str(os.environ.get("INITIAL_ADMIN_PASSWORD") or "").strip()
     if len(identity) < 10 or len(password) < 8:
         return
     display = str(os.environ.get("PORTAL_OWNER_NAME") or "").strip() or "مدير النظام"
+    try:
+        existing = connection.execute(
+            "SELECT password_hash FROM users WHERE national_id = ?",
+            (identity,),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return
+    if existing is None:
+        try:
+            count_row = connection.execute("SELECT COUNT(*) FROM users").fetchone()
+        except sqlite3.OperationalError:
+            return
+        has_others = bool(count_row and int(count_row[0] or 0) > 0)
+        if has_others and not published_or_remote_runtime():
+            return
+        connection.execute(
+            """
+            INSERT INTO users (
+                national_id, name, role, specialty, password_hash, failed_attempts, is_active
+            ) VALUES (?, ?, ?, ?, ?, 0, 1)
+            """,
+            (
+                identity,
+                display,
+                "مدير النظام",
+                "",
+                hash_password(password),
+            ),
+        )
+        return
+    if not published_or_remote_runtime():
+        return
+    if verify_password(password, existing[0]):
+        return
     connection.execute(
         """
-        INSERT INTO users (
-            national_id, name, role, specialty, password_hash, failed_attempts, is_active
-        ) VALUES (?, ?, ?, ?, ?, 0, 1)
+        UPDATE users
+        SET password_hash = ?, name = ?, role = ?, specialty = '',
+            failed_attempts = 0, locked_until = '', is_active = 1
+        WHERE national_id = ?
         """,
-        (
-            identity,
-            display,
-            "مدير النظام",
-            "",
-            hash_password(password),
-        ),
+        (hash_password(password), display, "مدير النظام", identity),
     )
 
 
@@ -354,7 +391,7 @@ def _parse_lock(value: str | None) -> datetime | None:
 
 def resolve_login_identity(national_id: str = "", pick_token: str = "") -> str:
     """يحّل الهوية من رقم صريح أو رمز منتقي الدخول القصير العمر."""
-    identity = "".join(ch for ch in str(national_id or "") if ch.isdigit())
+    identity = normalize_national_id(national_id)
     if identity:
         return identity
     token = str(pick_token or "").strip()
@@ -372,7 +409,7 @@ def resolve_login_identity(national_id: str = "", pick_token: str = "") -> str:
             (token,),
         ).fetchone()
         connection.commit()
-        return str(row[0] or "") if row else ""
+        return normalize_national_id(str(row[0] or "") if row else "")
     finally:
         connection.close()
 
@@ -389,7 +426,7 @@ def issue_staff_picker(people: list[dict]) -> list[dict]:
         expires = (_utc_now() + timedelta(minutes=STAFF_PICK_TTL_MINUTES)).isoformat()
         out = []
         for person in people:
-            nid = "".join(ch for ch in str(person.get("id") or "") if ch.isdigit())
+            nid = normalize_national_id(str(person.get("id") or ""))
             name = str(person.get("name") or "").strip()
             if not nid or not name:
                 continue
