@@ -266,11 +266,18 @@ def _staff_static_denied(request: Request) -> Response:
     return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
 
 
+_ROOT_FALLBACK_HTML = (
+    "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head>"
+    "<meta charset=\"utf-8\"><title>منظومة الخطط المدرسية</title></head>"
+    "<body><p>المنظومة جاهزة.</p></body></html>"
+)
+
+
 @app.middleware("http")
 async def require_api_identity(request: Request, call_next):
     """بوابة عامة لـ /api: جلسة منسوب أو بطاقة بوابة سارية — تُغلق عند أي خطأ (fail-closed)."""
     path = request.url.path or "/"
-    if request.method == "OPTIONS" or not path.startswith("/api/"):
+    if request.method == "OPTIONS" or path in ("/", "/health") or not path.startswith("/api/"):
         return await call_next(request)
     if path in _API_ANON_OPEN:
         return await call_next(request)
@@ -302,9 +309,9 @@ async def require_api_identity(request: Request, call_next):
 
 @app.middleware("http")
 async def protect_sensitive_static(request: Request, call_next):
-    """كل الملفات خارج السماح العام تتطلب جلسة منسوب (صفحات/بنوك/تواقيع/بيانات)."""
+    """كل الملفات خارج السماح العام تتطلب جلسة منسوب — مسارا / و/health بلا كعكة ولا جلسة."""
     path = request.url.path or "/"
-    if request.method == "OPTIONS" or path.startswith("/api/") or path.startswith("/ws"):
+    if request.method == "OPTIONS" or path in ("/", "/health") or path.startswith("/api/") or path.startswith("/ws"):
         return await call_next(request)
     if path in _PUBLIC_STATIC_EXACT or any(path.startswith(prefix) for prefix in _PUBLIC_STATIC_PREFIXES):
         return await call_next(request)
@@ -326,9 +333,11 @@ async def protect_sensitive_static(request: Request, call_next):
 @app.middleware("http")
 async def hold_shared_password(request: Request, call_next):
     """جلسة كلمة التجربة لا تفتح العمل قبل تعيين كلمة خاصة — خطأ الفحص لا يمرّر الطلب."""
-    path = request.url.path or "/"
     try:
-        if request.method != "OPTIONS" and path.startswith("/api/") and path not in _PASSWORD_OPEN:
+        path = request.url.path or "/"
+        if path in ("/", "/health") or request.method == "OPTIONS":
+            return await call_next(request)
+        if path.startswith("/api/") and path not in _PASSWORD_OPEN:
             token = _session_token_from_request(request)
             if token:
                 from .access import session_is_limited
@@ -345,6 +354,7 @@ async def hold_shared_password(request: Request, call_next):
                     )
         return await call_next(request)
     except Exception:
+        path = str(getattr(request.url, "path", "") or "/")
         if path.startswith("/api/") and path not in _PASSWORD_OPEN and path not in _API_ANON_OPEN:
             return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
         return await call_next(request)
@@ -358,23 +368,18 @@ def health():
 
 @app.get("/")
 def root_page():
-    """صفحة الجذر بلا جلسة — لا ترمي عند غياب الهوية أو نقص الملفات أو فشل القراءة."""
-    fallback = (
-        "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head>"
-        "<meta charset=\"utf-8\"><title>منظومة الخطط المدرسية</title></head>"
-        "<body><p>المنظومة جاهزة.</p></body></html>"
-    )
+    """صفحة الجذر بلا جلسة — FileResponse فقط أو احتياطي ثابت؛ بلا قراءة كاملة في الذاكرة."""
     try:
         for name in ("index.html", "login.html"):
             path = CANVAS_DIR / name
-            if path.is_file():
-                try:
-                    return HTMLResponse(path.read_text(encoding="utf-8"), status_code=200)
-                except OSError:
-                    continue
+            try:
+                if path.is_file():
+                    return FileResponse(path, media_type="text/html; charset=utf-8")
+            except OSError:
+                continue
     except Exception:
         pass
-    return HTMLResponse(fallback, status_code=200)
+    return HTMLResponse(_ROOT_FALLBACK_HTML, status_code=200)
 
 
 @app.websocket("/ws/events")

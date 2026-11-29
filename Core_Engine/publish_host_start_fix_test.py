@@ -154,6 +154,11 @@ def main() -> int:
         errors.append("lifespan must defer boot so GET / is not blocked")
     if (ROOT / "Core_Engine" / "1.py").exists():
         errors.append("invalid Core_Engine/1.py must be removed from publish pack")
+    root_fn = app_src[app_src.index("def root_page") : app_src.index("def root_page") + 700]
+    if "read_text" in root_fn:
+        errors.append("root_page must not use read_text for HTML")
+    if "FileResponse" not in root_fn:
+        errors.append("root_page must prefer FileResponse")
 
     errors.extend(
         _probe_pack(
