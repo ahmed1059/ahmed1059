@@ -21,6 +21,7 @@ PUBLIC_STUBS = (
     ROOT / "data" / "pilot-1448-seed.json",
     ROOT / "School_Data" / "council_minutes.json",
     ROOT / "Print_Canvas" / "banks" / "students_registry.json",
+    ROOT / "Core_Engine" / "database" / "students_registry.json",
 )
 
 # أنماط هوية وطنية سعودية شائعة (١٠ أرقام تبدأ بـ ١ أو ٢)
@@ -74,21 +75,40 @@ def main() -> int:
         "data/private/",
         "School_Data/private/",
         "Print_Canvas/banks/private/",
+        "Core_Engine/database/private/",
         "School_Data/imports/_pending/",
+        "School_Data/imports/*.xlsx",
+        "School_Data/signatures/",
     ):
         if marker not in gitignore:
             errors.append(f".gitignore missing {marker}")
 
-    # لا تُتتبّع ملفات _pending في الفهرس
+    # لا تُتتبّع مسارات شخصية في الفهرس
     import subprocess
 
-    tracked = subprocess.check_output(
-        ["git", "ls-files", "School_Data/imports/_pending"],
-        cwd=str(ROOT),
-        text=True,
-    ).strip()
-    if tracked:
-        errors.append("School_Data/imports/_pending still tracked by git")
+    for pattern in (
+        "School_Data/imports/_pending",
+        "School_Data/imports/*.xlsx",
+        "School_Data/signatures",
+    ):
+        tracked = subprocess.check_output(
+            ["git", "ls-files", pattern],
+            cwd=str(ROOT),
+            text=True,
+        ).strip()
+        if tracked:
+            errors.append(f"{pattern} still tracked by git")
+
+    # احتياطيات أدوار الطباعة العامة بلا خط يد حقيقي (ملفات صغيرة)
+    for role_sig in (
+        ROOT / "Print_Canvas" / "signatures" / "sig_manager.png",
+        ROOT / "Print_Canvas" / "signatures" / "sig_teachers.png",
+        ROOT / "Print_Canvas" / "signatures" / "sig_students.png",
+    ):
+        if not role_sig.is_file():
+            errors.append(f"missing role signature placeholder {role_sig.name}")
+        elif role_sig.stat().st_size > 2048:
+            errors.append(f"role signature too large for public placeholder: {role_sig.name}")
 
     runtime_src = (ROOT / "Core_Engine" / "runtime_env.py").read_text(encoding="utf-8")
     if "def published_or_remote_runtime" not in runtime_src:

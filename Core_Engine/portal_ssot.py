@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY_PATHS = [
     ROOT / "Print_Canvas" / "banks" / "private" / "students_registry.json",
+    ROOT / "Core_Engine" / "database" / "private" / "students_registry.json",
     ROOT / "Print_Canvas" / "banks" / "students_registry.json",
     ROOT / "Core_Engine" / "database" / "students_registry.json",
 ]
