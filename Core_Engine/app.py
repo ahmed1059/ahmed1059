@@ -214,13 +214,14 @@ _PUBLIC_STATIC_PREFIXES = (
 
 @app.middleware("http")
 async def require_api_identity(request: Request, call_next):
-    """بوابة عامة لـ /api: جلسة منسوب أو بطاقة بوابة، عدا مسارات الدخول — لا ترمي أبداً."""
+    """بوابة عامة لـ /api: جلسة منسوب أو بطاقة بوابة سارية — تُغلق عند أي خطأ (fail-closed)."""
+    path = request.url.path or "/"
+    if request.method == "OPTIONS" or not path.startswith("/api/"):
+        return await call_next(request)
+    if path in _API_ANON_OPEN:
+        return await call_next(request)
+    denied = JSONResponse(status_code=401, content={"detail": "لا جلسة"})
     try:
-        path = request.url.path or "/"
-        if request.method == "OPTIONS" or not path.startswith("/api/"):
-            return await call_next(request)
-        if path in _API_ANON_OPEN:
-            return await call_next(request)
         session_tok = str(request.headers.get("x-session-token") or "").strip()
         portal_tok = str(request.headers.get("x-portal-token") or "").strip()
         if session_tok:
@@ -230,26 +231,34 @@ async def require_api_identity(request: Request, call_next):
                 if session_user(session_tok):
                     return await call_next(request)
             except Exception:
-                pass
+                return denied
         if portal_tok and path.startswith("/api/portal/"):
-            return await call_next(request)
-        return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
+            from .portal_session_api import portal_token_active
+
+            try:
+                if portal_token_active(portal_tok):
+                    return await call_next(request)
+            except Exception:
+                return denied
+            return denied
+        return denied
     except Exception:
-        return await call_next(request)
+        return denied
 
 
 @app.middleware("http")
 async def protect_sensitive_static(request: Request, call_next):
-    """يمنع التواقيع المسماة بالهوية وملفات /data بلا جلسة — أي خطأ يمرّر الطلب دون 500."""
+    """يمنع التواقيع المسماة بالهوية وملفات /data بلا جلسة — يُغلق عند الخطأ على المسارات المحمية."""
+    path = request.url.path or "/"
+    if request.method == "OPTIONS" or path.startswith("/api/") or path.startswith("/ws"):
+        return await call_next(request)
+    if path in _PUBLIC_STATIC_EXACT or any(path.startswith(prefix) for prefix in _PUBLIC_STATIC_PREFIXES):
+        return await call_next(request)
+    denied = JSONResponse(status_code=401, content={"detail": "لا جلسة"})
     try:
-        path = request.url.path or "/"
-        if request.method == "OPTIONS" or path.startswith("/api/") or path.startswith("/ws"):
-            return await call_next(request)
-        if path in _PUBLIC_STATIC_EXACT or any(path.startswith(prefix) for prefix in _PUBLIC_STATIC_PREFIXES):
-            return await call_next(request)
         name = path.rsplit("/", 1)[-1]
         if path.startswith("/signatures/") and name.startswith("sig_1") and len(name) > 5 and name[4].isdigit():
-            return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
+            return denied
         if path.startswith("/data/"):
             token = str(request.headers.get("x-session-token") or "").strip()
             from .access import session_user
@@ -259,17 +268,19 @@ async def protect_sensitive_static(request: Request, call_next):
             except Exception:
                 ok = False
             if not ok:
-                return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
+                return denied
         return await call_next(request)
     except Exception:
+        if path.startswith("/data/") or path.startswith("/signatures/"):
+            return denied
         return await call_next(request)
 
 
 @app.middleware("http")
 async def hold_shared_password(request: Request, call_next):
-    """جلسة كلمة التجربة لا تفتح العمل قبل تعيين كلمة خاصة — بلا رمي."""
+    """جلسة كلمة التجربة لا تفتح العمل قبل تعيين كلمة خاصة — خطأ الفحص لا يمرّر الطلب."""
+    path = request.url.path or "/"
     try:
-        path = request.url.path or "/"
         if request.method != "OPTIONS" and path.startswith("/api/") and path not in _PASSWORD_OPEN:
             token = str(request.headers.get("x-session-token") or "").strip()
             if token:
@@ -278,7 +289,7 @@ async def hold_shared_password(request: Request, call_next):
                 try:
                     limited = session_is_limited(token)
                 except Exception:
-                    limited = False
+                    return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
                 if limited:
                     return JSONResponse(
                         status_code=403,
@@ -287,6 +298,8 @@ async def hold_shared_password(request: Request, call_next):
                     )
         return await call_next(request)
     except Exception:
+        if path.startswith("/api/") and path not in _PASSWORD_OPEN and path not in _API_ANON_OPEN:
+            return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
         return await call_next(request)
 
 
