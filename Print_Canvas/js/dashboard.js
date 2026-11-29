@@ -9,6 +9,19 @@
         window.location.replace("login.html");
     }
 })();
+
+function sessionAuthHeaders(extra) {
+    var headers = Object.assign({}, extra || {});
+    try {
+        var stored = JSON.parse(sessionStorage.getItem("sessionUser") || "null");
+        if (stored && stored.token) {
+            headers["X-Session-Token"] = stored.token;
+        }
+    } catch (error) {
+        /* صامت */
+    }
+    return headers;
+}
 // منطق التوليد محفوظ هنا، وزر النموذج ينقل إلى صفحة الإعداد
 var OFFICIAL_PRINCIPAL_NAME = "نايف بن سمير حجيف المخلفي";
 var PLAN_OWNERS = {
@@ -1054,7 +1067,7 @@ function refreshDualRoles() {
     if (!account || !account.id) {
         return;
     }
-    fetch("/api/staff-directory")
+    fetch("/api/staff-directory", { headers: sessionAuthHeaders(), cache: "no-store" })
         .then(function (response) {
             return response.ok ? response.json() : { people: [] };
         })
@@ -2663,7 +2676,7 @@ function fillLessons(lesson, subject, skill, grade, current) {
 
 var contentScenarios = [];
 
-var contentReady = fetch("/api/registers-content")
+var contentReady = fetch("/api/registers-content", { headers: sessionAuthHeaders(), cache: "no-store" })
     .then(function (response) {
         return response.ok ? response.json() : { scenarios: [] };
     })
@@ -3116,7 +3129,7 @@ function openRegister(itemOrId, afterOpen) {
 window.openRegister = openRegister;
 
 function addStaffToRegister(item) {
-    fetch("/api/staff-directory")
+    fetch("/api/staff-directory", { headers: sessionAuthHeaders(), cache: "no-store" })
         .then(function (response) {
             return response.json();
         })
@@ -3482,9 +3495,9 @@ function renderCommitteesPortal() {
         return;
     }
     Promise.all([
-        fetch("/api/committees").then(function (response) { return response.json(); }),
-        fetch("/api/assignment-templates").then(function (response) { return response.ok ? response.json() : {}; }),
-        fetch("/api/staff-directory").then(function (response) { return response.ok ? response.json() : { people: [] }; })
+        fetch("/api/committees", { headers: sessionAuthHeaders(), cache: "no-store" }).then(function (response) { return response.json(); }),
+        fetch("/api/assignment-templates", { headers: sessionAuthHeaders(), cache: "no-store" }).then(function (response) { return response.ok ? response.json() : {}; }),
+        fetch("/api/staff-directory", { headers: sessionAuthHeaders(), cache: "no-store" }).then(function (response) { return response.ok ? response.json() : { people: [] }; })
     ])
         .then(function (payloads) {
             var payload = payloads[0];
@@ -3918,7 +3931,7 @@ window.refreshRegisterCatalog = publishRegisterCatalog;
 
 var registerBase = [];
 
-fetch("/api/registers")
+fetch("/api/registers", { headers: sessionAuthHeaders(), cache: "no-store" })
     .then(function (response) {
         if (!response.ok) {
             throw new Error("تعذر تحميل بنك السجلات");

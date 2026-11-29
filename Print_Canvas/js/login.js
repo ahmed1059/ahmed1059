@@ -157,11 +157,9 @@ function enterSession(person, role) {
 }
 
 function findPerson() {
-    var typed = cleanId(document.getElementById("national-id").value);
     var picked = document.getElementById("staff-search").value;
-    var id = typed || picked;
     return staffDirectory.find(function (person) {
-        return person.id && person.id === id;
+        return person.pick_token && person.pick_token === picked;
     }) || null;
 }
 
@@ -185,31 +183,29 @@ function showRoles(person) {
 }
 
 document.getElementById("staff-search").addEventListener("change", function () {
-    if (this.value) {
-        var nidInput = document.getElementById("national-id");
-        if (nidInput && typeof nidInput._nidSet === "function") {
-            nidInput._nidSet(this.value);
-        } else {
-            nidInput.value = this.value;
-        }
-    }
+    /* المنتقي يرسل رمزاً مؤقتاً فقط — لا يُملأ رقم الهوية الكامل من القائمة */
 });
 
 document.getElementById("login-form").addEventListener("submit", function (event) {
     event.preventDefault();
     var message = document.getElementById("login-message");
-    var identity = readNationalId() || document.getElementById("staff-search").value;
+    var identity = readNationalId();
+    var pickToken = document.getElementById("staff-search").value || "";
     var password = document.getElementById("access-key").value;
     document.getElementById("role-choice").hidden = true;
-    if (!identity || !password) {
-        message.textContent = "رقم السجل المدني وكلمة المرور مطلوبان.";
+    if ((!identity && !pickToken) || !password) {
+        message.textContent = "رقم السجل المدني (أو اختيار الاسم) وكلمة المرور مطلوبان.";
         return;
     }
     message.textContent = "";
     fetch("/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ national_id: identity, password: password })
+        body: JSON.stringify({
+            national_id: identity || "",
+            pick_token: identity ? "" : pickToken,
+            password: password
+        })
     }).then(function (response) {
         return response.json().then(function (payload) {
             if (!response.ok) {
@@ -238,10 +234,10 @@ document.getElementById("login-form").addEventListener("submit", function (event
     });
 });
 
-fetch("/api/staff-directory")
+fetch("/api/login/staff-picker", { cache: "no-store" })
     .then(function (response) {
         if (!response.ok) {
-            throw new Error("تعذر قراءة كشف الكادر");
+            throw new Error("تعذر تجهيز قائمة الأسماء");
         }
         return response.json();
     })
@@ -249,12 +245,12 @@ fetch("/api/staff-directory")
         staffDirectory = payload.people || [];
         var search = document.getElementById("staff-search");
         staffDirectory.forEach(function (person) {
-            if (!person.id || !person.name) {
+            if (!person.pick_token || !person.name) {
                 return;
             }
             var option = document.createElement("option");
-            option.value = person.id;
-            option.textContent = person.name;
+            option.value = person.pick_token;
+            option.textContent = person.name + (person.id_masked ? " — " + person.id_masked : "");
             search.appendChild(option);
         });
     })

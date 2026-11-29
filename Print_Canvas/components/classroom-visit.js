@@ -82,7 +82,17 @@ function mountClassroomVisit(host) {
         refreshClassroomVisit(root);
     });
     refreshClassroomVisit(root);
-    fetch("/api/staff-directory")
+    fetch("/api/staff-directory", {
+        headers: (function () {
+            try {
+                var u = JSON.parse(sessionStorage.getItem("sessionUser") || "null");
+                return u && u.token ? { "X-Session-Token": u.token } : {};
+            } catch (e) {
+                return {};
+            }
+        })(),
+        cache: "no-store"
+    })
         .then(function (response) { return response.ok ? response.json() : { people: [] }; })
         .then(function (payload) {
             root.dataset.staffReady = "1";

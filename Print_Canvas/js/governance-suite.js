@@ -682,7 +682,17 @@ var GovernanceSuite = (function () {
         fetch("/banks/school_governance_remaining_suite.json?v=suite2").then(function (response) {
             return response.ok ? response.json() : {};
         }),
-        fetch("/api/staff-directory").then(function (response) {
+        fetch("/api/staff-directory", {
+            headers: (function () {
+                try {
+                    var u = JSON.parse(sessionStorage.getItem("sessionUser") || "null");
+                    return u && u.token ? { "X-Session-Token": u.token } : {};
+                } catch (e) {
+                    return {};
+                }
+            })(),
+            cache: "no-store"
+        }).then(function (response) {
             return response.ok ? response.json() : { people: [] };
         })
     ]).then(function (payloads) {
