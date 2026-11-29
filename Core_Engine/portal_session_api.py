@@ -19,7 +19,11 @@ from .portal_ssot import (
     normalize_phone,
     phone_last4,
     sync_student_ssot,
+    western_digits,
 )
+
+PORTAL_LOGIN_MAX_FAILURES = 5
+PORTAL_LOGIN_LOCK_MINUTES = 15
 
 router = APIRouter(tags=["portal"])
 
@@ -106,6 +110,12 @@ CREATE TABLE IF NOT EXISTS portal_cafeteria_vouchers (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_portal_cafeteria_student ON portal_cafeteria_vouchers(student_nid, status);
+
+CREATE TABLE IF NOT EXISTS portal_login_throttle (
+    throttle_key TEXT PRIMARY KEY,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until TEXT NOT NULL DEFAULT ''
+);
 """
 
 MODE_DAILY = "daily"
@@ -169,6 +179,70 @@ def _qr_code_for(student_nid: str) -> str:
     return f"NAFS-{student_nid[-4:]}-{digest}"
 
 
+def _parse_lock_until(value: str | None) -> datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        dt = datetime.fromisoformat(text)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except ValueError:
+        return None
+
+
+def _portal_throttle_guard(connection, throttle_key: str) -> None:
+    key = str(throttle_key or "").strip() or "unknown"
+    row = connection.execute(
+        "SELECT failed_attempts, locked_until FROM portal_login_throttle WHERE throttle_key = ?",
+        (key,),
+    ).fetchone()
+    if not row:
+        return
+    locked = _parse_lock_until(row[1])
+    if locked and locked > _now():
+        raise HTTPException(
+            status_code=429,
+            detail="محاولات متكررة. أعد المحاولة لاحقاً.",
+        )
+
+
+def _portal_throttle_fail(connection, throttle_key: str) -> None:
+    key = str(throttle_key or "").strip() or "unknown"
+    row = connection.execute(
+        "SELECT failed_attempts FROM portal_login_throttle WHERE throttle_key = ?",
+        (key,),
+    ).fetchone()
+    fails = int(row[0] or 0) + 1 if row else 1
+    locked = ""
+    if fails >= PORTAL_LOGIN_MAX_FAILURES:
+        locked = (_now() + timedelta(minutes=PORTAL_LOGIN_LOCK_MINUTES)).replace(microsecond=0).isoformat()
+        fails = 0
+    connection.execute(
+        """
+        INSERT INTO portal_login_throttle(throttle_key, failed_attempts, locked_until)
+        VALUES (?, ?, ?)
+        ON CONFLICT(throttle_key) DO UPDATE SET
+            failed_attempts = excluded.failed_attempts,
+            locked_until = excluded.locked_until
+        """,
+        (key, fails, locked),
+    )
+
+
+def _portal_throttle_clear(connection, throttle_key: str) -> None:
+    key = str(throttle_key or "").strip()
+    if not key:
+        return
+    connection.execute(
+        "UPDATE portal_login_throttle SET failed_attempts = 0, locked_until = '' WHERE throttle_key = ?",
+        (key,),
+    )
+
+
 def ensure_on_boot(connection) -> dict:
     _ensure(connection)
     return sync_student_ssot(connection, force=True)
@@ -182,6 +256,7 @@ class StudentLoginBody(BaseModel):
 
 class ParentLoginBody(BaseModel):
     phone: str = ""
+    student_national_id: str = ""
 
 
 class StartChallengeBody(BaseModel):
@@ -560,13 +635,15 @@ def _public_question(q: dict) -> dict:
 
 @router.post("/api/portal/sync-students")
 def portal_sync_students(x_session_token: str = Header(default="")):
-    """مزامنة SSOT — متاحة لجلسة المنسوبين أو إعادة بذر عند الإقلاع."""
-    from .access import require_user
+    """مزامنة SSOT للطلاب — للمدير فقط."""
+    from .access import require_principal
 
     try:
-        require_user(str(x_session_token or "").strip())
+        require_principal(str(x_session_token or "").strip())
     except PermissionError as error:
-        raise HTTPException(status_code=401, detail=str(error)) from error
+        message = str(error)
+        status = 401 if message == "لا جلسة" else 403
+        raise HTTPException(status_code=status, detail=message) from error
     connection = connect()
     try:
         result = sync_student_ssot(connection, force=True)
@@ -602,12 +679,21 @@ def portal_ssot_report(x_session_token: str = Header(default="")):
 
 @router.post("/api/portal/login/student")
 def portal_login_student(body: StudentLoginBody):
+    """دخول الطالب: هوية (أو QR لتحديد الهوية) + آخر ٤ من جوال ولي الأمر دائماً."""
     connection = connect()
     try:
         _ensure(connection)
-        nid = str(body.national_id or "").strip()
+        nid = western_digits(body.national_id)
         qr = str(body.qr_code or "").strip().upper()
-        last4 = "".join(ch for ch in str(body.phone_last4 or "") if ch.isdigit())[-4:]
+        last4 = western_digits(body.phone_last4)[-4:]
+        throttle_key = f"student:{nid or qr or last4 or 'anon'}"
+        _portal_throttle_guard(connection, throttle_key)
+
+        if len(last4) != 4:
+            _portal_throttle_fail(connection, throttle_key)
+            connection.commit()
+            raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة.")
+
         student = None
         if qr:
             row = connection.execute(
@@ -617,22 +703,24 @@ def portal_login_student(body: StudentLoginBody):
             if row:
                 student = find_student(connection, row[0])
             else:
-                # قبول رمز مشتق من الهوية إن طابق
                 for cand in connection.execute(
                     "SELECT national_id FROM noor_students WHERE COALESCE(is_deleted,0)=0"
                 ):
                     if _qr_code_for(cand[0]) == qr:
                         student = find_student(connection, cand[0])
                         break
-        else:
+            if student and nid and western_digits(student["national_id"]) != nid:
+                student = None
+        elif nid:
             student = find_student(connection, nid)
-            if not student:
-                raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة.")
-            if not last4 or last4 != student.get("phone_last4"):
-                raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة.")
-        if not student:
+
+        if not student or last4 != western_digits(student.get("phone_last4") or ""):
+            _portal_throttle_fail(connection, throttle_key)
+            connection.commit()
             raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة.")
-        # ضمان بطاقة QR
+
+        throttle_key = f"student:{student['national_id']}"
+        _portal_throttle_clear(connection, throttle_key)
         code = _qr_code_for(student["national_id"])
         connection.execute(
             """
@@ -675,20 +763,30 @@ def portal_login_student(body: StudentLoginBody):
 
 @router.post("/api/portal/login/parent")
 def portal_login_parent(body: ParentLoginBody):
+    """دخول ولي الأمر: جوال + هوية أحد الأبناء المرتبطين بذلك الجوال."""
     connection = connect()
     try:
         _ensure(connection)
-        kids = children_by_phone(connection, body.phone)
-        if not kids:
-            raise HTTPException(status_code=401, detail="لا أبناء مسجّلين لهذا الجوال.")
         phone_norm = normalize_phone(body.phone)
+        child_nid = western_digits(body.student_national_id)
+        throttle_key = f"parent:{phone_norm or child_nid or 'anon'}"
+        _portal_throttle_guard(connection, throttle_key)
+
+        kids = children_by_phone(connection, body.phone)
+        matched = [kid for kid in kids if western_digits(kid.get("national_id") or "") == child_nid]
+        if not phone_norm or not child_nid or not matched:
+            _portal_throttle_fail(connection, throttle_key)
+            connection.commit()
+            raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة.")
+
+        _portal_throttle_clear(connection, throttle_key)
         session = _create_session(
             connection,
             "parent",
             phone_norm,
-            kids[0]["national_id"],
+            matched[0]["national_id"],
             "ولي أمر",
-            {"children": kids, "phone_norm": phone_norm},
+            {"children": kids, "phone_norm": phone_norm, "verified_child": matched[0]["national_id"]},
         )
         connection.commit()
         return {

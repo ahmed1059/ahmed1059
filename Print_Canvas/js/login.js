@@ -1,4 +1,3 @@
-var staffDirectory = [];
 var pendingPerson = null;
 
 function armMaskedSecret(input) {
@@ -156,13 +155,6 @@ function enterSession(person, role) {
     window.location.href = "app-journey.html#view-desk";
 }
 
-function findPerson() {
-    var picked = document.getElementById("staff-search").value;
-    return staffDirectory.find(function (person) {
-        return person.pick_token && person.pick_token === picked;
-    }) || null;
-}
-
 function showRoles(person) {
     pendingPerson = person;
     var panel = document.getElementById("role-choice");
@@ -182,19 +174,14 @@ function showRoles(person) {
     panel.hidden = false;
 }
 
-document.getElementById("staff-search").addEventListener("change", function () {
-    /* المنتقي يرسل رمزاً مؤقتاً فقط — لا يُملأ رقم الهوية الكامل من القائمة */
-});
-
 document.getElementById("login-form").addEventListener("submit", function (event) {
     event.preventDefault();
     var message = document.getElementById("login-message");
     var identity = readNationalId();
-    var pickToken = document.getElementById("staff-search").value || "";
     var password = document.getElementById("access-key").value;
     document.getElementById("role-choice").hidden = true;
-    if ((!identity && !pickToken) || !password) {
-        message.textContent = "رقم السجل المدني (أو اختيار الاسم) وكلمة المرور مطلوبان.";
+    if (!identity || !password) {
+        message.textContent = "رقم السجل المدني وكلمة المرور مطلوبان.";
         return;
     }
     message.textContent = "";
@@ -202,8 +189,7 @@ document.getElementById("login-form").addEventListener("submit", function (event
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-            national_id: identity || "",
-            pick_token: identity ? "" : pickToken,
+            national_id: identity,
             password: password
         })
     }).then(function (response) {
@@ -233,30 +219,6 @@ document.getElementById("login-form").addEventListener("submit", function (event
         message.textContent = error.message || "تعذر الدخول";
     });
 });
-
-fetch("/api/login/staff-picker", { cache: "no-store" })
-    .then(function (response) {
-        if (!response.ok) {
-            throw new Error("تعذر تجهيز قائمة الأسماء");
-        }
-        return response.json();
-    })
-    .then(function (payload) {
-        staffDirectory = payload.people || [];
-        var search = document.getElementById("staff-search");
-        staffDirectory.forEach(function (person) {
-            if (!person.pick_token || !person.name) {
-                return;
-            }
-            var option = document.createElement("option");
-            option.value = person.pick_token;
-            option.textContent = person.name + (person.id_masked ? " — " + person.id_masked : "");
-            search.appendChild(option);
-        });
-    })
-    .catch(function (error) {
-        document.getElementById("login-message").textContent = error.message;
-    });
 
 fetch("/api/trial-launch", { cache: "no-store" })
     .then(function (response) {

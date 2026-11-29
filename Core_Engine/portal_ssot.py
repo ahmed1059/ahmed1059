@@ -46,8 +46,19 @@ def _load_registry() -> list[dict]:
     return []
 
 
+_EASTERN_DIGITS = "٠١٢٣٤٥٦٧٨٩"
+_WESTERN_DIGITS = "0123456789"
+_DIGIT_TRANS = str.maketrans(_EASTERN_DIGITS, _WESTERN_DIGITS)
+
+
+def western_digits(value: str) -> str:
+    """يحوّل الأرقام الهندية ٠–٩ إلى غربية ثم يبقي الأرقام فقط."""
+    text = str(value or "").translate(_DIGIT_TRANS)
+    return "".join(ch for ch in text if ch.isdigit())
+
+
 def normalize_phone(value: str) -> str:
-    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    digits = western_digits(value)
     if digits.startswith("00966"):
         digits = digits[5:]
     elif digits.startswith("966"):
