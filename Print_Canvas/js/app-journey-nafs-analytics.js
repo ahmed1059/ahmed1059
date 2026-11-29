@@ -234,14 +234,14 @@
     return [
       {
         roleTitle: "وكيل المدرسة",
-        name: "أحمد علي هيازع الشهري",
+        name: "",
         id: "1008379958",
         signature: "signatures/sig_1008379958.png",
         signatureFallback: "signatures/sig_students.png"
       },
       {
         roleTitle: "مدير المدرسة",
-        name: "نايف بن سمير حجيف المخلفي",
+        name: "",
         id: "1046940365",
         signature: "signatures/sig_1046940365.png",
         signatureFallback: "signatures/sig_manager.png"

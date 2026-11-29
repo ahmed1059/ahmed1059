@@ -1,5 +1,5 @@
 // إعدادات المدرسة وفريق التخطيط: الجلب عند الفتح، والحفظ عبر /api/settings
-var OFFICIAL_PRINCIPAL_NAME = "نايف بن سمير حجيف المخلفي";
+var OFFICIAL_PRINCIPAL_NAME = "";
 
 function principalName(value) {
     var name = value ? String(value).trim() : "";
