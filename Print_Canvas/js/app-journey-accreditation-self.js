@@ -398,20 +398,20 @@
   }
 
   function leadershipSignoffColumns() {
-    // توقيعان ثابتان لوثائق الاعتماد المدرسي (وكيل + مدير).
+    // توقيعان ثابتان لوثائق الاعتماد المدرسي (وكيل + مدير) — بلا هويات في الحزمة العامة.
     return [
       {
         roleTitle: "وكيل المدرسة",
         name: "",
-        id: "1008379958",
-        signature: "signatures/sig_1008379958.png",
+        id: "",
+        signature: "signatures/sig_students.png",
         signatureFallback: "signatures/sig_students.png"
       },
       {
         roleTitle: "مدير المدرسة",
         name: "",
-        id: "1046940365",
-        signature: "signatures/sig_1046940365.png",
+        id: "",
+        signature: "signatures/sig_manager.png",
         signatureFallback: "signatures/sig_manager.png"
       }
     ];

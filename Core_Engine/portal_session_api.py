@@ -174,6 +174,18 @@ def _published_or_remote_runtime() -> bool:
     return published_or_remote_runtime()
 
 
+def _portal_login_enabled() -> bool:
+    """في النشر العام يُغلق دخول البوابة ما لم يُفعَّل صراحة عبر البيئة."""
+    import os
+
+    flag = str(os.environ.get("PORTAL_LOGIN_ENABLED") or "").strip().lower()
+    if flag in {"1", "true", "yes"}:
+        return True
+    if flag in {"0", "false", "no"}:
+        return False
+    return not _published_or_remote_runtime()
+
+
 def _secret() -> str:
     """مفتاح توقيع بطاقة QR — من الأسرار فقط؛ يفشل في النشر إن غاب، بلا قيمة افتراضية ثابتة."""
     import os
@@ -705,6 +717,11 @@ def portal_ssot_report(x_session_token: str = Header(default="")):
 @router.post("/api/portal/login/student")
 def portal_login_student(body: StudentLoginBody):
     """دخول الطالب: هوية وطنية + جوال ولي الأمر الكامل (مطابقة نور). QR لا يغني عن الجوال."""
+    if not _portal_login_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail="دخول بوابة الطالب مغلق في بيئة النشر العامة.",
+        )
     connection = connect()
     try:
         _ensure(connection)
@@ -805,6 +822,11 @@ def portal_login_student(body: StudentLoginBody):
 @router.post("/api/portal/login/parent")
 def portal_login_parent(body: ParentLoginBody):
     """دخول ولي الأمر: جوال + هوية ابن + تأكيد آخر ٤ من هوية الابن."""
+    if not _portal_login_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail="دخول بوابة ولي الأمر مغلق في بيئة النشر العامة.",
+        )
     connection = connect()
     try:
         _ensure(connection)

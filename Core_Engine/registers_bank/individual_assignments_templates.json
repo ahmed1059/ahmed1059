@@ -1,6 +1,6 @@
 {
   "education_office": "{{office_name}}",
-  "principal_name": "نايف بن سمير حجيف المخلفي",
+  "principal_name": "",
   "school_name": "متوسطة سعد بن الربيع الأنصاري",
   "academic_year": "1448هـ",
   "individual_mandate_letter": {
@@ -41,232 +41,232 @@
     ],
     "people": [
       {
-        "name": "نايف بن سمير حجيف المخلفي",
-        "nid": "1046940365",
+        "name": "",
+        "nid": "",
         "job_title": "مدير مدرسة",
-        "signature_path": "signatures/sig_1046940365.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "محمد بن فايز بن هلال الحربي",
-        "nid": "1060852900",
+        "name": "",
+        "nid": "",
         "job_title": "وكيل الشؤون التعليمية",
-        "signature_path": "signatures/sig_1060852900.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "خالد بن علي بن حجري العمري",
-        "nid": "1006741209",
+        "name": "",
+        "nid": "",
         "job_title": "وكيل شؤون الطلاب",
-        "signature_path": "signatures/sig_1006741209.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "فهد حنيف بن محمد العمري",
-        "nid": "1053394563",
+        "name": "",
+        "nid": "",
         "job_title": "موجه طلابي",
-        "signature_path": "signatures/sig_1053394563.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "منور بن محمد بن عليان اللهيبي",
-        "nid": "1048036600",
+        "name": "",
+        "nid": "",
         "job_title": "موجه طلابي",
-        "signature_path": "signatures/sig_1048036600.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "احمد بن سعيد بن سلمي العوفي",
-        "nid": "1018819753",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1018819753.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "احمد عبدالله عريج الحربي",
-        "nid": "1081900746",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1081900746.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "احمد علي هيازع الشهري",
-        "nid": "1008379958",
+        "name": "",
+        "nid": "",
         "job_title": "مسؤول النظام والقيادة الشاملة / معلم رياضيات",
-        "signature_path": "signatures/sig_1008379958.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "انس عبدالرحمن صالح الرحيلي",
-        "nid": "1098736349",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1098736349.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "ايمن سليم محمد البلادي",
-        "nid": "1059972792",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1059972792.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "بدر بن سليم بن حمود الترجمي",
-        "nid": "1003471925",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1003471925.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "بندر بن عائد بن محمد الاحمدي",
-        "nid": "1045101852",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1045101852.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "بندر حمدان سمران المحمدي",
-        "nid": "1034517084",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1034517084.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "حسن بن نافع بن مساعد الهرساني",
-        "nid": "1011057906",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1011057906.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "حميد قاسم ضفيدع الصاعدي",
-        "nid": "1077893483",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1077893483.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "خالد بن سعود بن مسعود الأحمدي",
-        "nid": "1022093361",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1022093361.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "راشد حمد محمد الصاعدي",
-        "nid": "1019835337",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1019835337.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "زهير بن عتيق بن عوده الحجيلي",
-        "nid": "1017536960",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1017536960.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "صالح بن فالح بن صالح الحربي",
-        "nid": "1071048803",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1071048803.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "عبدالرحمن بن حامد بن حمد العوفي",
-        "nid": "1020615165",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1020615165.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "عبدالمحسن بن حسين بن حسن الحربي",
-        "nid": "1020360283",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1020360283.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "عدنان صلاح بن عويد الحربي",
-        "nid": "1036241733",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1036241733.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "فائز حمدان حميد الترجمي",
-        "nid": "1046780217",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1046780217.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "فواز بن علي بن سليم الحربي",
-        "nid": "1010639605",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1010639605.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "ماجد طلال عوض الحجيلي",
-        "nid": "1075342285",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1075342285.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "ماجد فهد محمد الحربي",
-        "nid": "1073084434",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1073084434.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "محمد بن نافع بن نويفع الصاعدي",
-        "nid": "1056872599",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1056872599.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "محمد عايد نغيمش الجهني",
-        "nid": "1006107989",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1006107989.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "مطيع بن طلال بن غازي الصاعدي",
-        "nid": "1009464478",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1009464478.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "هاشم بن راشد بن دهيكل البرقاني الجهني",
-        "nid": "1049053653",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1049053653.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "هاني مسعود سعيد الأحمدي",
-        "nid": "1018745529",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1018745529.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "ياسر دخيل الله بن حمود السهلي",
-        "nid": "1062255912",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1062255912.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "ياسر فالح مسعد السحيمي",
-        "nid": "1077684114",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1077684114.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "يوسف بن عواد بن عويد العوفي",
-        "nid": "1027591864",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1027591864.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "يوسف مقبل مانع الصاعدي",
-        "nid": "1052167663",
+        "name": "",
+        "nid": "",
         "job_title": "معلم",
-        "signature_path": "signatures/sig_1052167663.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "احمد بن صالح بن رجاء العوفي",
-        "nid": "1009058346",
+        "name": "",
+        "nid": "",
         "job_title": "محضر مختبر علوم / أمين مصادر تعلم ومحضر معمل حاسب",
-        "signature_path": "signatures/sig_1009058346.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "محمد حامد عماش السهلي",
-        "nid": "1083157642",
+        "name": "",
+        "nid": "",
         "job_title": "رائد النشاط",
-        "signature_path": "signatures/sig_1083157642.png"
+        "signature_path": "signatures/sig_role.png"
       },
       {
-        "name": "عبدالمجيد محمد رميزان المرواني",
-        "nid": "1036307674",
+        "name": "",
+        "nid": "",
         "job_title": "اداري",
-        "signature_path": "signatures/sig_1036307674.png"
+        "signature_path": "signatures/sig_role.png"
       }
     ]
   },

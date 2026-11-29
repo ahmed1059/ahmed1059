@@ -25,7 +25,7 @@ TABLES = (
     ("school_programs", "duty_ref LIKE 'pilot-1448-%'"),
     (
         "leadership_seat",
-        "role = 'school_affairs_agent' AND national_id = '1036307674'",
+        "role = 'school_affairs_agent' AND national_id LIKE 'pilot-%'",
     ),
 )
 

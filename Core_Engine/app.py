@@ -179,6 +179,72 @@ _PASSWORD_OPEN = {
     "/api/session/password",
 }
 
+# مسارات API المسموحة بلا جلسة (الدخول فقط). بقية /api تتطلب هوية.
+_API_ANON_OPEN = {
+    "/api/login",
+    "/api/trial-launch",
+    "/api/portal/login/student",
+    "/api/portal/login/parent",
+}
+
+_PUBLIC_STATIC_EXACT = {
+    "/",
+    "/index.html",
+    "/login.html",
+    "/portal-student.html",
+    "/portal-parent.html",
+    "/favicon.ico",
+}
+
+_PUBLIC_STATIC_PREFIXES = (
+    "/css/",
+    "/fonts/",
+    "/js/",
+    "/assets/",
+    "/cores/",
+)
+
+
+@app.middleware("http")
+async def require_api_identity(request: Request, call_next):
+    """بوابة عامة لـ /api: جلسة منسوب أو بطاقة بوابة، عدا مسارات الدخول."""
+    path = request.url.path
+    if request.method == "OPTIONS" or not path.startswith("/api/"):
+        return await call_next(request)
+    if path in _API_ANON_OPEN:
+        return await call_next(request)
+    session_tok = str(request.headers.get("x-session-token") or "").strip()
+    portal_tok = str(request.headers.get("x-portal-token") or "").strip()
+    if session_tok:
+        from .access import session_user
+
+        if session_user(session_tok):
+            return await call_next(request)
+    if portal_tok and path.startswith("/api/portal/"):
+        return await call_next(request)
+    return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
+
+
+@app.middleware("http")
+async def protect_sensitive_static(request: Request, call_next):
+    """يمنع التواقيع المسماة بالهوية الوطنية وملفات /data بلا جلسة (البنوك منقّاة وتُجلب بلا ترويسة من الواجهة المحصّنة)."""
+    path = request.url.path
+    if request.method == "OPTIONS" or path.startswith("/api/") or path.startswith("/ws"):
+        return await call_next(request)
+    if path in _PUBLIC_STATIC_EXACT or any(path.startswith(prefix) for prefix in _PUBLIC_STATIC_PREFIXES):
+        return await call_next(request)
+    name = path.rsplit("/", 1)[-1]
+    # تواقيع بأسماء هوية وطنية — غير عامة
+    if path.startswith("/signatures/") and name.startswith("sig_1") and len(name) > 5 and name[4].isdigit():
+        return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
+    if path.startswith("/data/"):
+        token = str(request.headers.get("x-session-token") or "").strip()
+        from .access import session_user
+
+        if not token or not session_user(token):
+            return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
+    return await call_next(request)
+
 
 @app.middleware("http")
 async def hold_shared_password(request: Request, call_next):
@@ -3769,8 +3835,9 @@ def delete_evaluation_indicator(indicator_id: int, x_session_token: str = Header
 
 
 @app.get("/data/integration-map.json")
-def integration_map():
-    """خريطة الترابط. السجلات نفسها تبقى في قاعدة School_Data."""
+def integration_map(x_session_token: str = Header(default="")):
+    """خريطة الترابط — للجلسة فقط. السجلات نفسها تبقى في قاعدة School_Data."""
+    _auth_user(x_session_token)
     path = _ROOT / "data" / "integration-map.json"
     if not path.is_file():
         raise HTTPException(status_code=404, detail="خريطة الترابط غير موجودة")
