@@ -3,18 +3,27 @@ node_modules/
 .venv/
 venv/
 env/
+ENV/
+.Python
 
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
+*.so
 *.egg-info/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Secrets
+# Secrets & local env (never commit)
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+secrets/
+credentials/
 
 # Runtime / local DB journals
 *.db-journal
@@ -32,6 +41,7 @@ artifacts/smoke/*.webm
 
 # Large artifacts (keep repo/publish under size limits)
 *.zip
+*.zip.bak
 school_1059_dump.sql
 dump.zip
 School_Governance_Code_*.zip
@@ -44,12 +54,17 @@ Print_Canvas/previews/
 *.pdf.bak
 _backups/
 backups/
+School_Governance_System_1059_backup_*/
+dist/
+build/
 
 # OS / editors
 .DS_Store
 Thumbs.db
+Desktop.ini
 .idea/
 .vscode/
+*.swp
 *~
 School_Data/school_1059.db
 School_Data/assets/ico_*.jpg
