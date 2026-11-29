@@ -172,6 +172,35 @@ def verify_password(password, stored):
     return secrets.compare_digest(check, digest)
 
 
+def _ensure_env_owner_admin(connection) -> None:
+    """إن لم يوجد أي مستخدم: ينشئ مديراً واحداً من PORTAL_OWNER_NID وINITIAL_ADMIN_PASSWORD فقط."""
+    try:
+        count_row = connection.execute("SELECT COUNT(*) FROM users").fetchone()
+    except sqlite3.OperationalError:
+        return
+    if count_row and int(count_row[0] or 0) > 0:
+        return
+    identity = "".join(ch for ch in str(os.environ.get("PORTAL_OWNER_NID") or "") if ch.isdigit())
+    password = str(os.environ.get("INITIAL_ADMIN_PASSWORD") or "").strip()
+    if len(identity) < 10 or len(password) < 8:
+        return
+    display = str(os.environ.get("PORTAL_OWNER_NAME") or "").strip() or "مدير النظام"
+    connection.execute(
+        """
+        INSERT INTO users (
+            national_id, name, role, specialty, password_hash, failed_attempts, is_active
+        ) VALUES (?, ?, ?, ?, ?, 0, 1)
+        """,
+        (
+            identity,
+            display,
+            "مدير النظام",
+            "",
+            hash_password(password),
+        ),
+    )
+
+
 def prepare_access(connection):
     """جدول الجلسة، ومستخدم المدير مرة واحدة، وإصلاحات البيانات المتفق عليها."""
     connection.execute(
@@ -235,6 +264,8 @@ def prepare_access(connection):
                 hash_password(initial_admin_password()),
             ),
         )
+    # نشر بلا حسابات: مدير واحد من أسرار البيئة فقط (PORTAL_OWNER_* + INITIAL_ADMIN_PASSWORD)
+    _ensure_env_owner_admin(connection)
     for (national_id,) in connection.execute("SELECT national_id FROM noor_students"):
         text = str(national_id or "").strip()
         if not text.isdigit() or len(text) >= 10:

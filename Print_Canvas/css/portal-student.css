@@ -852,8 +852,10 @@ body.portal-student {
   margin-bottom: 1px;
 }
 .math-atom {
-  display: inline-block;
-  direction: rtl;
+  /* LTR isolate: الأساس يساراً والأس مرفوعاً يمينه (٣⁵) داخل جملة عربية RTL */
+  display: inline-flex;
+  align-items: baseline;
+  direction: ltr;
   unicode-bidi: isolate;
   white-space: nowrap;
   vertical-align: baseline;

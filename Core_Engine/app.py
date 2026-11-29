@@ -597,191 +597,72 @@ def change_own_password_api(body: OwnPasswordBody, x_session_token: str = Header
     return {"ok": True}
 
 
-# راوتر التوقيع — يُسجَّل مبكراً قبل Static mounts
-from .session_signature_api import router as session_signature_router
-
-app.include_router(session_signature_router)
-
-from .staff_session_api import router as staff_session_router
-
-app.include_router(staff_session_router)
-
-from .leadership_session_api import router as leadership_session_router
-
-app.include_router(leadership_session_router)
-
-from .council_session_api import router as council_session_router
-
-app.include_router(council_session_router)
-
-from .teacher_deliverables_api import router as teacher_deliverables_router
-
-app.include_router(teacher_deliverables_router)
-
-from .council_signature_api import router as council_signature_router
-
-app.include_router(council_signature_router)
-
-from .knowledge_bank_api import router as knowledge_bank_router
-
-app.include_router(knowledge_bank_router)
-
-from .program_session_api import router as program_session_router
-
-app.include_router(program_session_router)
-
-from .internal_assignments_api import router as internal_assignments_router
-
-app.include_router(internal_assignments_router)
-
-from .program_images_api import router as program_images_router
-
-app.include_router(program_images_router)
-
-from .evidence_session_api import router as evidence_session_router
-
-app.include_router(evidence_session_router)
-
-from .planning_session_api import router as planning_session_router
-
-app.include_router(planning_session_router)
-
-from .committee_session_api import router as committee_session_router
-
-app.include_router(committee_session_router)
-
-from .consistency_api import router as consistency_router
-from .evaluation_api import router as evaluation_router
-
-app.include_router(consistency_router)
-from .health_api import router as health_router
-
-app.include_router(health_router)
-app.include_router(evaluation_router)
-
-from .role_desk_api import router as role_desk_router
-
-app.include_router(role_desk_router)
-
-from .env_evidence_session_api import router as env_evidence_session_router
-
-app.include_router(env_evidence_session_router)
-
-from .students_support_api import router as students_support_router
-
-app.include_router(students_support_router)
-
-from .import_center_api import router as import_center_router
-
-app.include_router(import_center_router)
-
-from .student_registry_session_api import router as student_registry_session_router
-
-app.include_router(student_registry_session_router)
-
-from .retention_api import router as retention_router
-
-app.include_router(retention_router)
-
-from .staff_opinions_api import router as staff_opinions_router
-
-app.include_router(staff_opinions_router)
-
-from .witness_files_api import router as witness_files_router
-
-app.include_router(witness_files_router)
-
-from .indicator_dossiers_api import router as indicator_dossiers_router
-
-app.include_router(indicator_dossiers_router)
-
-from .search_api import router as search_router
-
-app.include_router(search_router)
-
-from .classroom_visit_api import router as classroom_visit_router
-
-app.include_router(classroom_visit_router)
-
-from .visit_plan_api import router as visit_plan_router
-
-app.include_router(visit_plan_router)
-
-from .job_performance_api import router as job_performance_router
-
-app.include_router(job_performance_router)
-
-from .accreditation_session_api import router as accreditation_session_router
-
-app.include_router(accreditation_session_router)
-
-from .nafs_session_api import router as nafs_session_router
-
-app.include_router(nafs_session_router)
-
-from .portal_session_api import router as portal_session_router
-
-app.include_router(portal_session_router)
-
-from .portal_owner_api import router as portal_owner_router
-
-app.include_router(portal_owner_router)
-
-from .portal_identity_api import router as portal_identity_router
-
-app.include_router(portal_identity_router)
-
-from .portal_radar_api import router as portal_radar_router
-
-app.include_router(portal_radar_router)
-
-from .nafs_misconception_lab import router as nafs_misconception_router
-
-app.include_router(nafs_misconception_router)
-
-from .portal_games_api import router as portal_games_router
-
-app.include_router(portal_games_router)
-
-from .nafs_unit2_ssot import router as nafs_unit2_router
-
-app.include_router(nafs_unit2_router)
-
-from .nafs_adaptive_engine import router as nafs_adaptive_router
-
-app.include_router(nafs_adaptive_router)
-
-from .nafs_readalong_api import router as nafs_readalong_router
-
-app.include_router(nafs_readalong_router)
-
-from .nafs_remedial_clinics import router as nafs_remedial_clinics_router
-
-app.include_router(nafs_remedial_clinics_router)
-
-from .nafs_family_loop import router as nafs_family_loop_router
-
-app.include_router(nafs_family_loop_router)
-
-from .nafs_counsel_boost import router as nafs_counsel_boost_router
-
-app.include_router(nafs_counsel_boost_router)
-
-from .nafs_weekly_etec import router as nafs_weekly_etec_router
-
-app.include_router(nafs_weekly_etec_router)
-
-from .nafs_enrich_bridge import router as nafs_enrich_bridge_router
-
-app.include_router(nafs_enrich_bridge_router)
-
-from .nafs_survey_stats import router as nafs_survey_stats_router
-
-app.include_router(nafs_survey_stats_router)
-
-from .beneficiary_satisfaction import router as beneficiary_satisfaction_router
-
-app.include_router(beneficiary_satisfaction_router)
+def _include_optional_router(module_name: str) -> None:
+    """يربط راوتراً اختيارياً؛ فشل الاستيراد لا يُسقط التطبيق (الدخول والمسارات الأساسية تبقى)."""
+    import importlib
+
+    try:
+        module = importlib.import_module(f".{module_name}", package=__package__)
+        router = getattr(module, "router", None)
+        if router is None:
+            print(f"router skipped {module_name}: no router attr")
+            return
+        app.include_router(router)
+    except Exception as error:  # noqa: BLE001 — راوتر ثانوي لا يمنع إقلاع الدخول
+        print(f"router skipped {module_name}: {type(error).__name__}: {error}")
+
+
+# راوترات اختيارية — تُحمَّل واحداً واحداً حتى لا يُسقط موديول واحد مسار /api/login
+for _router_module in (
+    "session_signature_api",
+    "staff_session_api",
+    "leadership_session_api",
+    "council_session_api",
+    "teacher_deliverables_api",
+    "council_signature_api",
+    "knowledge_bank_api",
+    "program_session_api",
+    "internal_assignments_api",
+    "program_images_api",
+    "evidence_session_api",
+    "planning_session_api",
+    "committee_session_api",
+    "consistency_api",
+    "health_api",
+    "evaluation_api",
+    "role_desk_api",
+    "env_evidence_session_api",
+    "students_support_api",
+    "import_center_api",
+    "student_registry_session_api",
+    "retention_api",
+    "staff_opinions_api",
+    "witness_files_api",
+    "indicator_dossiers_api",
+    "search_api",
+    "classroom_visit_api",
+    "visit_plan_api",
+    "job_performance_api",
+    "accreditation_session_api",
+    "nafs_session_api",
+    "portal_session_api",
+    "portal_owner_api",
+    "portal_identity_api",
+    "portal_radar_api",
+    "nafs_misconception_lab",
+    "portal_games_api",
+    "nafs_unit2_ssot",
+    "nafs_adaptive_engine",
+    "nafs_readalong_api",
+    "nafs_remedial_clinics",
+    "nafs_family_loop",
+    "nafs_counsel_boost",
+    "nafs_weekly_etec",
+    "nafs_enrich_bridge",
+    "nafs_survey_stats",
+    "beneficiary_satisfaction",
+):
+    _include_optional_router(_router_module)
 
 
 @app.get("/api/users")
