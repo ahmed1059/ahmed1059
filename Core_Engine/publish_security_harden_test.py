@@ -41,12 +41,17 @@ def main() -> int:
         errors.append("login.html must not expose staff name picker")
     if "/api/staff-directory" in login_js:
         errors.append("login.js must not call staff-directory")
-    if "ws/events?token=" not in bus_js:
-        errors.append("websocket must pass session token")
+    if "ws/events?token=" in bus_js:
+        errors.append("websocket must not put session token in query string")
+    if "/ws/events" not in bus_js:
+        errors.append("websocket client must connect to /ws/events")
     if "students_live" in identity_src.split("def public_school_identity")[1].split("def ")[0]:
         errors.append("public identity must not expose live DB counts")
     if "await websocket.close(code=4401)" not in app_src:
         errors.append("websocket must reject unauthenticated")
+    ws_chunk = app_src[app_src.index("async def events_socket") : app_src.index("async def events_socket") + 900]
+    if "query_params.get(\"token\")" not in ws_chunk or "_SESSION_COOKIE" not in ws_chunk:
+        errors.append("websocket must reject query tokens and read HttpOnly cookie")
 
     for name in ("performance_metrics_api", "registers_bank", "registers_content", "assignment_templates"):
         chunk = app_src[app_src.index(f"def {name}") : app_src.index(f"def {name}") + 350]

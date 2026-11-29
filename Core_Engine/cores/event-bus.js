@@ -124,9 +124,8 @@
       return;
     }
     try {
-      socket = new root.WebSocket(
-        protocol + root.location.host + "/ws/events?token=" + encodeURIComponent(token)
-      );
+      // الجلسة عبر كعكة HttpOnly فقط — بلا token في شريط العنوان.
+      socket = new root.WebSocket(protocol + root.location.host + "/ws/events");
     } catch (error) {
       abandonWebSocket();
       return;
