@@ -62,13 +62,6 @@
                             <button class="btn-unified-primary" type="submit">الدخول إلى المنظومة</button>
                         </div>
 
-                        <div class="opening-or"><span>أو</span></div>
-
-                        <label for="staff-search">الدخول بالبحث عن الاسم</label>
-                        <select id="staff-search">
-                            <option value="">اختر الاسم من كشف الكادر</option>
-                        </select>
-
                         <p id="login-message" class="login-message"></p>
                         <p id="trial-banner" class="login-message" hidden style="margin-top:10px;color:#0b5e56;font-weight:700;"></p>
 
@@ -79,14 +72,13 @@
                     </form>
 
                     <form id="student-login-form" class="portal-gate-panel" data-gate-panel="student" autocomplete="off">
-                        <p>ادخل برقم الهوية الوطنية وآخر ٤ أرقام من جوال ولي الأمر، أو بمسح/إدخال رمز QR Pass.</p>
+                        <p>ادخل برقم الهوية الوطنية وآخر ٤ أرقام من جوال ولي الأمر. رمز QR Pass اختياري للمساعدة في التعرف ولا يغني عن آخر ٤ أرقام.</p>
                         <label for="student-nid">رقم الهوية الوطنية</label>
                         <input id="student-nid" name="student-nid-masked" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="يُعرض مقنّعاً (آخر ٣ أرقام)">
                         <label for="student-last4">آخر ٤ أرقام من جوال ولي الأمر</label>
-                        <input id="student-last4" name="student_last4" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="مثال: ٢٦١٩">
-                        <div class="opening-or"><span>أو</span></div>
-                        <label for="student-qr">رمز بطاقة QR Pass</label>
-                        <input id="student-qr" name="student_qr" type="text" autocomplete="off" placeholder="NAFS-…">
+                        <input id="student-last4" name="student_last4" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="مثال: ٢٦١٩" dir="ltr">
+                        <label for="student-qr">رمز بطاقة QR Pass (اختياري)</label>
+                        <input id="student-qr" name="student_qr" type="text" autocomplete="off" placeholder="NAFS-…" dir="ltr">
                         <div class="login-actions">
                             <button class="btn-unified-primary" type="submit">دخول ميدان نافس</button>
                         </div>
@@ -94,9 +86,11 @@
                     </form>
 
                     <form id="parent-login-form" class="portal-gate-panel" data-gate-panel="parent" autocomplete="off">
-                        <p>ادخل برقم جوال ولي الأمر المسجّل في نظام نور لعرض أبنائك فقط.</p>
+                        <p>ادخل رقم جوال ولي الأمر المسجّل في نور مع رقم هوية أحد الأبناء المرتبطين بهذا الجوال.</p>
                         <label for="parent-phone">رقم جوال ولي الأمر</label>
-                        <input id="parent-phone" name="parent_phone" type="text" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx أو 9665xxxxxxxx">
+                        <input id="parent-phone" name="parent_phone" type="text" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx أو 9665xxxxxxxx" dir="ltr">
+                        <label for="parent-child-nid">رقم هوية أحد الأبناء</label>
+                        <input id="parent-child-nid" name="parent-child-nid-masked" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="يُعرض مقنّعاً (آخر ٣ أرقام)">
                         <div class="login-actions">
                             <button class="btn-unified-primary" type="submit">دخول بوابة ولي الأمر</button>
                         </div>

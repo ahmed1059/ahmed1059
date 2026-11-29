@@ -118,7 +118,6 @@ app = FastAPI(title="منظومة الخطط المدرسية الذكية", lif
 
 _PASSWORD_OPEN = {
     "/api/login",
-    "/api/login/staff-picker",
     "/api/trial-launch",
     "/api/session",
     "/api/session/password",
@@ -245,7 +244,6 @@ def portal_owner_page():
 class LoginBody(BaseModel):
     national_id: str = ""
     password: str = ""
-    pick_token: str = ""
 
 
 class PasswordBody(BaseModel):
@@ -280,12 +278,24 @@ def _auth_user(x_session_token: str):
         raise HTTPException(status_code=401, detail=str(error)) from error
 
 
+def _require_principal(x_session_token: str):
+    """يشترط مدير النظام/المدرسة — موحّد لكل إعدادات المدرسة الحساسة."""
+    from .access import require_principal
+
+    try:
+        return require_principal(_token(x_session_token))
+    except PermissionError as error:
+        message = str(error)
+        status = 401 if message == "لا جلسة" else 403
+        raise HTTPException(status_code=status, detail=message) from error
+
+
 @app.post("/api/login")
 def login_api(body: LoginBody):
-    """يدخل برقم الهوية أو رمز المنتقي القصير العمر + كلمة المرور."""
+    """يدخل برقم الهوية وكلمة المرور فقط — بلا قائمة أسماء قبل الدخول."""
     from .access import login
 
-    user = login(body.national_id, body.password, pick_token=body.pick_token)
+    user = login(body.national_id, body.password)
     if isinstance(user, dict) and user.get("error") == "locked":
         raise HTTPException(status_code=429, detail=user.get("detail") or "الحساب مقفل مؤقتاً")
     if not user:
@@ -527,24 +537,19 @@ app.include_router(beneficiary_satisfaction_router)
 
 @app.get("/api/users")
 def users_api(x_session_token: str = Header(default="")):
-    from .access import require_principal, users_with_password
+    from .access import users_with_password
 
-    try:
-        require_principal(_token(x_session_token))
-    except PermissionError as error:
-        raise HTTPException(status_code=403, detail=str(error)) from error
+    _require_principal(x_session_token)
     return {"users": users_with_password()}
 
 
 @app.post("/api/users/password")
 def user_password_api(body: PasswordBody, x_session_token: str = Header(default="")):
-    from .access import require_principal, set_password
+    from .access import set_password
 
+    _require_principal(x_session_token)
     try:
-        require_principal(_token(x_session_token))
         set_password(body.national_id, body.password)
-    except PermissionError as error:
-        raise HTTPException(status_code=403, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     return {"ok": True}
@@ -563,25 +568,19 @@ def backups_api(x_session_token: str = Header(default="")):
 
 @app.post("/api/backups")
 def create_backup_api(x_session_token: str = Header(default="")):
-    from .access import create_backup, require_user
+    from .access import create_backup
 
-    try:
-        require_user(_token(x_session_token))
-        created = create_backup()
-    except PermissionError as error:
-        raise HTTPException(status_code=401, detail=str(error)) from error
-    return created
+    _require_principal(x_session_token)
+    return create_backup()
 
 
 @app.post("/api/backups/restore")
 def restore_backup_api(body: RestoreBody, x_session_token: str = Header(default="")):
-    from .access import require_principal, restore_backup
+    from .access import restore_backup
 
+    _require_principal(x_session_token)
     try:
-        require_principal(_token(x_session_token))
         restored = restore_backup(body.name)
-    except PermissionError as error:
-        raise HTTPException(status_code=403, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     return restored
@@ -927,14 +926,6 @@ def staff_directory(x_session_token: str = Header(default="")):
     return {"people": _staff_directory_people()}
 
 
-@app.get("/api/login/staff-picker")
-def login_staff_picker():
-    """عقد دخول عام محدود: أسماء + هوية مقنّعة + رمز مؤقت بلا أرقام كاملة."""
-    from .access import issue_staff_picker
-
-    return {"people": issue_staff_picker(_staff_directory_people()), "ids_exposed": False}
-
-
 def _merge_staff(records: list[dict]) -> dict:
     """يضيف المنسوب الجديد ويحدّث الموجود برقم الهوية. لا يحذف بقية السجل."""
     added = 0
@@ -1123,8 +1114,8 @@ class NoorStaffEdit(BaseModel):
 
 @app.post("/api/noor/staff")
 def save_noor_staff(body: NoorStaffEdit, x_session_token: str = Header(default="")):
-    """يحفظ الاسم والصفة والتخصص. التعديل لا ينشئ صفًا إن غاب الرقم."""
-    _auth_user(x_session_token)
+    """يحفظ الاسم والصفة والتخصص — للمدير فقط."""
+    _require_principal(x_session_token)
     national_id = body.national_id.strip()
     name = body.name.strip()
     if not national_id or not name:
@@ -1428,15 +1419,8 @@ async def import_noor(
     files: list[UploadFile] | None = File(None),
     x_session_token: str = Header(default=""),
 ):
-    """يقرأ ملف نور. ملفات المنسوبين تُدمج، وملف الطلاب أو الجدول يستبدل نوعه."""
-    from .access import require_principal
-
-    try:
-        require_principal(_token(x_session_token))
-    except PermissionError as error:
-        message = str(error)
-        status = 401 if message == "لا جلسة" else 403
-        raise HTTPException(status_code=status, detail=message) from error
+    """يقرأ ملف نور. ملفات المنسوبين تُدمج، وملف الطلاب أو الجدول يستبدل نوعه — للمدير فقط."""
+    _require_principal(x_session_token)
     if kind not in {"teachers", "students", "timetable", "enrich"}:
         raise HTTPException(status_code=400, detail="نوع الاستيراد غير معروف")
     uploads = [item for item in (files or []) if item is not None and item.filename]
@@ -1641,8 +1625,8 @@ def save_committee_formation(
     body: CommitteeFormationBody,
     x_session_token: str = Header(default=""),
 ):
-    """يحفظ تشكيل لجنة واحدة دون المساس بإعدادات المدرسة."""
-    _auth_user(x_session_token)
+    """يحفظ تشكيل لجنة واحدة — للمدير فقط."""
+    _require_principal(x_session_token)
     bank = _read_json(REGISTERS_DIR / "school_committees_governance.json", {"committees": []})
     known = {item.get("id") for item in bank.get("committees", [])}
     if committee_id not in known:
@@ -1681,8 +1665,8 @@ def get_councils(x_session_token: str = Header(default="")):
 
 @app.post("/api/councils")
 def save_councils(body: CouncilsBody, x_session_token: str = Header(default="")):
-    """يحفظ قائمة محاضر المجالس كاملة (مزامنة من الواجهة)."""
-    _auth_user(x_session_token)
+    """يحفظ قائمة محاضر المجالس كاملة — للمدير فقط."""
+    _require_principal(x_session_token)
     cleaned = []
     for item in body.minutes:
         if not isinstance(item, dict):
@@ -2356,13 +2340,8 @@ def get_facility_bank(x_session_token: str = Header(default="")):
 
 @app.post("/api/settings/facility")
 def post_facility_bank(body: FacilityBankBody, x_session_token: str = Header(default="")):
-    """يحفظ نموذج المنشأة في قاعدة المدرسة دون مسح بقية صف الإعدادات."""
-    from .access import require_user
-
-    try:
-        require_user(_token(x_session_token))
-    except PermissionError as error:
-        raise HTTPException(status_code=401, detail=str(error)) from error
+    """يحفظ نموذج المنشأة — للمدير فقط."""
+    _require_principal(x_session_token)
     fields = _clean_facility_fields(body.fields)
     payload = json.dumps({"saved": True, "fields": fields}, ensure_ascii=False)
     connection = connect()
@@ -2404,8 +2383,8 @@ def get_settings(x_session_token: str = Header(default="")):
 
 @app.post("/api/settings")
 def post_settings(body: SettingsBody, x_session_token: str = Header(default="")):
-    """يستبدل صف إعدادات المدرسة بالكامل."""
-    _auth_user(x_session_token)
+    """يستبدل صف إعدادات المدرسة بالكامل — للمدير فقط."""
+    _require_principal(x_session_token)
     if body.school.building_type not in _BUILDING_TYPES:
         raise HTTPException(status_code=400, detail="طبيعة المبنى غير مدعومة")
     _principal, teachers, _deputies, _participants = _evidence_directory()
@@ -2937,13 +2916,9 @@ def approve_school_program(
     x_session_token: str = Header(default=""),
 ):
     """يحول المسودة إلى معتمد. هذا مسار المدير."""
-    from .access import require_principal
-
+    _require_principal(x_session_token)
     try:
-        require_principal(x_session_token)
         programs = approve_program(body.id)
-    except PermissionError as error:
-        raise HTTPException(status_code=403, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     return {"programs": programs}

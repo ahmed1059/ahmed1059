@@ -197,6 +197,8 @@ def prepare_access(connection):
         connection.execute("ALTER TABLE users ADD COLUMN failed_attempts INTEGER DEFAULT 0")
     if "locked_until" not in user_cols:
         connection.execute("ALTER TABLE users ADD COLUMN locked_until TEXT")
+    if "is_active" not in user_cols:
+        connection.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
     columns = {row[1] for row in connection.execute("PRAGMA table_info(auth_sessions)")}
     if "limited" not in columns:
         connection.execute(
@@ -397,7 +399,8 @@ def _record_login_failure(connection, identity: str) -> None:
 
 
 def login(national_id, password, pick_token: str = ""):
-    identity = resolve_login_identity(national_id, pick_token)
+    """دخول المنسوبين برقم الهوية فقط — رمز المنتقي مُهمل أمنياً إن وُجد."""
+    identity = resolve_login_identity(national_id, pick_token="")
     connection = _connect()
     try:
         prepare_access(connection)
@@ -492,6 +495,8 @@ def session_user(token):
         return None
     connection = _connect()
     try:
+        prepare_access(connection)
+        connection.commit()
         row = connection.execute(
             """
             SELECT users.national_id, users.name, users.role, noor_staff.role,
@@ -505,6 +510,8 @@ def session_user(token):
             """,
             (key,),
         ).fetchone()
+    except sqlite3.OperationalError:
+        return None
     finally:
         connection.close()
     if not row:
