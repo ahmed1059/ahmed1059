@@ -638,14 +638,23 @@
     }
     var diagram = "";
     if (q.diagram_svg) {
-      diagram =
-        "<figure class=\"q-diagram\" aria-label=\"" +
-        escapeHtml(q.diagram_alt || "شكل توضيحي للسؤال") +
-        "\">" +
-        String(q.diagram_svg) +
-        "<figcaption class=\"q-diagram-cap\">" +
-        escapeHtml(q.diagram_alt || "شكل توضيحي للسؤال") +
-        "</figcaption></figure>";
+      var safeSvg = String(q.diagram_svg || "");
+      if (
+        /<\s*svg\b/i.test(safeSvg) &&
+        /<\/\s*svg\s*>/i.test(safeSvg) &&
+        !/<\s*(script|foreignObject|iframe|object|embed)\b/i.test(safeSvg) &&
+        !/\bon[a-z]+\s*=/i.test(safeSvg) &&
+        !/javascript\s*:/i.test(safeSvg)
+      ) {
+        diagram =
+          "<figure class=\"q-diagram\" aria-label=\"" +
+          escapeHtml(q.diagram_alt || "شكل توضيحي للسؤال") +
+          "\">" +
+          safeSvg +
+          "<figcaption class=\"q-diagram-cap\">" +
+          escapeHtml(q.diagram_alt || "شكل توضيحي للسؤال") +
+          "</figcaption></figure>";
+      }
     }
     var isMath = String(q.domain || "").toLowerCase() === "math" || /رياض|كسور|معادل|فيثاغور|حساب/.test(q.stem || "");
     document.getElementById("q-box").innerHTML =

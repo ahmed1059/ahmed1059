@@ -858,6 +858,28 @@ def portal_login_parent(body: ParentLoginBody):
         connection.close()
 
 
+def _safe_student_view(student: dict) -> dict:
+    """في النشر العام: اسم أول فقط + هوية مقنّعة بلا جوال كامل."""
+    from .portal_owner_api import mask_nid
+
+    published = _published_or_remote_runtime()
+    name = str(student.get("name") or "").strip()
+    if published and name:
+        name = name.split()[0]
+    out = {
+        "national_id_masked": mask_nid(student.get("national_id") or ""),
+        "name": name,
+        "grade": student.get("grade") or "",
+        "section": student.get("section") or student.get("classroom") or "",
+        "status": student.get("status") or "",
+    }
+    if not published:
+        out["national_id"] = student.get("national_id") or ""
+        out["guardian_phone"] = student.get("guardian_phone") or ""
+        out["phone_last4"] = student.get("phone_last4") or ""
+    return out
+
+
 @router.get("/api/portal/me")
 def portal_me(x_portal_token: str = Header(default="")):
     session = _require_portal(x_portal_token)
@@ -869,13 +891,26 @@ def portal_me(x_portal_token: str = Header(default="")):
             xp = _xp_total(connection, session["student_nid"])
             return {
                 "actor_type": "student",
-                "student": student,
+                "student": _safe_student_view(student),
                 "xp": xp,
                 "payload": session.get("payload") or {},
             }
+        kids = (session.get("payload") or {}).get("children") or []
+        if _published_or_remote_runtime():
+            from .portal_owner_api import mask_nid
+
+            safe_kids = []
+            for kid in kids:
+                item = dict(kid) if isinstance(kid, dict) else {}
+                full_name = str(item.get("name") or item.get("student_name") or "").strip()
+                item["name"] = full_name.split()[0] if full_name else ""
+                item["national_id_masked"] = mask_nid(item.get("national_id") or "")
+                item.pop("national_id", None)
+                safe_kids.append(item)
+            kids = safe_kids
         return {
             "actor_type": "parent",
-            "children": (session.get("payload") or {}).get("children") or [],
+            "children": kids,
             "payload": session.get("payload") or {},
         }
     finally:
@@ -1057,7 +1092,7 @@ def portal_student_home(x_portal_token: str = Header(default="")):
         except Exception:
             program_noms = []
         return {
-            "student": student,
+            "student": _safe_student_view(student),
             "xp": xp,
             "player": player,
             "error_vault": vault,
@@ -1703,20 +1738,21 @@ def portal_leaderboards(x_portal_token: str = Header(default="")):
                 )
                 from .portal_owner_api import mask_nid
 
-                out.append(
-                    {
-                        "rank": i + 1,
-                        "national_id_masked": mask_nid(row[0]),
-                        "name": shown,
-                        "formal_name": formal,
-                        "grade": row[2] or "",
-                        "section": row[3] or "",
-                        "xp": int(row[4] or 0),
-                        "avg_score": round(float(row[5] or 0), 1),
-                        "runs": int(row[6] or 0),
-                        "_nid": row[0],
-                    }
-                )
+                entry = {
+                    "rank": i + 1,
+                    "national_id_masked": mask_nid(row[0]),
+                    "name": shown,
+                    "grade": row[2] or "",
+                    "section": row[3] or "",
+                    "xp": int(row[4] or 0),
+                    "avg_score": round(float(row[5] or 0), 1),
+                    "runs": int(row[6] or 0),
+                    "_nid": row[0],
+                }
+                # الاسم الكامل لا يُعاد في النشر العام
+                if not _published_or_remote_runtime():
+                    entry["formal_name"] = formal
+                out.append(entry)
             return out
 
         class_rows = connection.execute(

@@ -200,6 +200,37 @@ def filter_student_questions(questions: list[dict[str, Any]]) -> list[dict[str, 
     return [q for q in questions if student_displayable(q)]
 
 
+_SVG_DANGER_RE = re.compile(
+    r"<\s*(?:script|foreignObject|iframe|object|embed|link|meta|base|image)\b"
+    r"|\bon[a-zA-Z]+\s*="
+    r"|javascript\s*:"
+    r"|data\s*:\s*text/html",
+    re.IGNORECASE,
+)
+
+
+def sanitize_diagram_svg(raw: str) -> str:
+    """يُسقط أي SVG فيه سكربت أو معالجات أحداث أو عناصر خطرة."""
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    lower = text.lower()
+    if "<svg" not in lower or "</svg>" not in lower:
+        return ""
+    if _SVG_DANGER_RE.search(text):
+        return ""
+    # إزالة بقايا معالجات الأحداث إن وُجدت بصيغ ملتوية
+    cleaned = re.sub(
+        r"\son[a-zA-Z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if _SVG_DANGER_RE.search(cleaned):
+        return ""
+    return cleaned
+
+
 def prepare_public_question(q: dict[str, Any]) -> dict[str, Any]:
     """حقول آمنة للعميل بعد تعقيم النص والرسم."""
     domain = str(q.get("domain") or "")
@@ -210,7 +241,13 @@ def prepare_public_question(q: dict[str, Any]) -> dict[str, Any]:
         if domain != "reading" or not is_real_passage(q.get("passage_text") or ""):
             out["passage_title"] = ""
     if out.get("diagram_svg"):
-        out["diagram_alt"] = out.get("diagram_alt") or "شكل توضيحي للسؤال"
+        safe_svg = sanitize_diagram_svg(out.get("diagram_svg") or "")
+        if safe_svg:
+            out["diagram_svg"] = safe_svg
+            out["diagram_alt"] = out.get("diagram_alt") or "شكل توضيحي للسؤال"
+        else:
+            out.pop("diagram_svg", None)
+            out.pop("diagram_alt", None)
     elif "diagram_svg" in out:
         out.pop("diagram_svg", None)
         out.pop("diagram_alt", None)
