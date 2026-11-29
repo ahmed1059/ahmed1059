@@ -182,6 +182,57 @@ def main() -> int:
         if status not in (401, 303, 302):
             errors.append(f"banks without session must be gated, got {status}")
 
+        # أرقام هندية في حقل الهوية تُطابق الحساب المحفوظ ASCII
+        eastern = json.dumps(
+            {"national_id": "١٠٩٨٧٦٥٤٣٢", "password": "Gate2TestPass99"},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        status, body, _hdrs = await _http(
+            app,
+            "POST",
+            "/api/login",
+            body=eastern,
+            headers=[(b"content-type", b"application/json")],
+        )
+        if status != 200:
+            errors.append(f"eastern-digit national_id login expected 200 got {status} {body[:160]!r}")
+
+        # نشر مع مستخدمين سابقين بلا المالك: يُضاف المالك ويُزامَن السر
+        from Core_Engine.access import hash_password
+        from Core_Engine.database import connect as db_connect
+
+        conn = db_connect()
+        try:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO users (
+                    national_id, name, role, specialty, password_hash, failed_attempts, is_active
+                ) VALUES (?, ?, ?, ?, ?, 0, 1)
+                """,
+                ("1555555555", "منسوب قديم", "معلم", "", hash_password("OldStaffPass99")),
+            )
+            conn.execute(
+                "UPDATE users SET password_hash = ? WHERE national_id = ?",
+                (hash_password("StaleOwnerPass99"), "1098765432"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        stale = json.dumps(
+            {"national_id": "1098765432", "password": "Gate2TestPass99"},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        status, body, _hdrs = await _http(
+            app,
+            "POST",
+            "/api/login",
+            body=stale,
+            headers=[(b"content-type", b"application/json")],
+        )
+        if status != 200:
+            errors.append(f"published owner password sync expected 200 got {status} {body[:160]!r}")
+
     try:
         asyncio.run(run())
     except Exception as exc:  # noqa: BLE001
