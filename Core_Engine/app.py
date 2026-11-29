@@ -5,11 +5,12 @@
 import json
 import re
 import sys
+import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -201,6 +202,21 @@ async def hold_shared_password(request: Request, call_next):
 def health():
     """مسار فحص جاهزية الخدمة."""
     return {"status": "ok"}
+
+
+@app.get("/")
+def root_page():
+    """صفحة الجذر بلا جلسة — لا ترمي عند غياب الهوية أو نقص المجلدات على المضيف."""
+    for name in ("index.html", "login.html"):
+        path = CANVAS_DIR / name
+        if path.is_file():
+            return FileResponse(path)
+    return HTMLResponse(
+        "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head>"
+        "<meta charset=\"utf-8\"><title>منظومة الخطط المدرسية</title></head>"
+        "<body><p>المنظومة جاهزة.</p></body></html>",
+        status_code=200,
+    )
 
 
 @app.websocket("/ws/events")
@@ -3761,10 +3777,22 @@ def integration_map():
     return FileResponse(path, media_type="application/json")
 
 
+def _static_dir(path: Path) -> str:
+    """مسار StaticFiles آمن: ينشئ المجلد إن أمكن، وإلا يستخدم مؤقتاً حتى لا يسقط الاستيراد."""
+    if path.is_dir():
+        return str(path)
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        return str(path)
+    except OSError:
+        return tempfile.mkdtemp(prefix="static-fallback-")
+
+
 # تقديم شعارات الكتيب من School_Data/assets قبل المسار الجذر حتى لا يبتلعها
+# School_Data/assets — لا يرمي RuntimeError إن غاب المجلد على حزمة النشر
 app.mount(
     "/assets",
-    StaticFiles(directory=str(_ROOT / "School_Data" / "assets")),
+    StaticFiles(directory=_static_dir(_ROOT / "School_Data" / "assets")),
     name="assets",
 )
 
@@ -3778,9 +3806,9 @@ except OSError:
 # أنوية الواجهة (قرار 268/270) — ملفات JS فقط، قبل المسار الجذر
 app.mount(
     "/cores",
-    StaticFiles(directory=str(_ROOT / "Core_Engine" / "cores")),
+    StaticFiles(directory=_static_dir(_ROOT / "Core_Engine" / "cores")),
     name="cores",
 )
 
 # تقديم الواجهات بعد مسارات التطبيق حتى لا يبتلع المسار /health
-app.mount("/", StaticFiles(directory=CANVAS_DIR, html=True), name="canvas")
+app.mount("/", StaticFiles(directory=_static_dir(CANVAS_DIR), html=True), name="canvas")
