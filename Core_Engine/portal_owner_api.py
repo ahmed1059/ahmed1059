@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
 import secrets
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException
@@ -14,9 +16,34 @@ from .portal_ssot import find_student, normalize_phone, phone_last4, sync_studen
 
 router = APIRouter(tags=["portal-owner"])
 
-OWNER_NID = "1008379958"
-OWNER_NAME = "أ. أحمد علي هيازع الشهري"
 OWNER_TITLE = "معلم الرياضيات — مالك المنظومة ومطوّرها"
+_OWNER_OVERLAY = Path(__file__).resolve().parents[1] / "School_Data" / "private" / "owner_overlay.json"
+
+
+def _owner_identity() -> tuple[str, str]:
+    """هوية المالك من البيئة أو overlay محلي — الحزمة العامة بلا رقم/اسم ثابت."""
+    nid = "".join(ch for ch in str(os.environ.get("PORTAL_OWNER_NID") or "") if ch.isdigit())
+    name = str(os.environ.get("PORTAL_OWNER_NAME") or "").strip()
+    if nid or name:
+        return nid, name
+    from .runtime_env import published_or_remote_runtime
+
+    if published_or_remote_runtime():
+        return "", ""
+    if not _OWNER_OVERLAY.is_file():
+        return "", ""
+    try:
+        payload = json.loads(_OWNER_OVERLAY.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return "", ""
+    if not isinstance(payload, dict):
+        return "", ""
+    nid = "".join(ch for ch in str(payload.get("national_id") or "") if ch.isdigit())
+    name = str(payload.get("name") or "").strip()
+    return nid, name
+
+
+OWNER_NID, OWNER_NAME = _owner_identity()
 
 # هرم رباعي قابل للتعميم على مدارس متعددة
 RBAC_LEVELS = {
@@ -29,7 +56,7 @@ RBAC_LEVELS = {
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS portal_owner_settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    owner_nid TEXT NOT NULL DEFAULT '1008379958',
+    owner_nid TEXT NOT NULL DEFAULT '',
     owner_name TEXT NOT NULL DEFAULT '',
     owner_title TEXT NOT NULL DEFAULT '',
     school_code TEXT NOT NULL DEFAULT '40341',
@@ -141,6 +168,7 @@ def _audit(connection, actor: dict, action: str, target: str = "", detail: dict 
 
 def ensure_owner_tables(connection) -> None:
     connection.executescript(SCHEMA)
+    owner_nid, owner_name = _owner_identity()
     row = connection.execute("SELECT id FROM portal_owner_settings WHERE id = 1").fetchone()
     if not row:
         connection.execute(
@@ -150,28 +178,29 @@ def ensure_owner_tables(connection) -> None:
             ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                OWNER_NID,
-                OWNER_NAME,
-                OWNER_TITLE,
-                "signatures/sig_1008379958.png",
+                owner_nid,
+                owner_name,
+                OWNER_TITLE if owner_nid or owner_name else "",
+                "signatures/sig_teachers.png",
                 "signatures/sig_manager.png",
-                "signatures/sig_1008379958.png",
+                "signatures/sig_teachers.png",
                 json.dumps(RBAC_LEVELS, ensure_ascii=False),
                 _iso(),
             ),
         )
-    # تثبيت المالك في RBAC
-    connection.execute(
-        """
-        INSERT INTO portal_rbac_assignments(national_id, level, school_code, label, updated_at)
-        VALUES (?, 0, '40341', ?, ?)
-        ON CONFLICT(national_id) DO UPDATE SET
-          level = 0,
-          label = excluded.label,
-          updated_at = excluded.updated_at
-        """,
-        (OWNER_NID, OWNER_NAME, _iso()),
-    )
+    # تثبيت المالك في RBAC فقط عند وجود هوية مُعدّة خارج الحزمة
+    if owner_nid:
+        connection.execute(
+            """
+            INSERT INTO portal_rbac_assignments(national_id, level, school_code, label, updated_at)
+            VALUES (?, 0, '40341', ?, ?)
+            ON CONFLICT(national_id) DO UPDATE SET
+              level = 0,
+              label = excluded.label,
+              updated_at = excluded.updated_at
+            """,
+            (owner_nid, owner_name or "مالك المنظومة", _iso()),
+        )
     # قيادة افتراضية من المدير إن وُجد
     principal = connection.execute(
         """
@@ -194,7 +223,8 @@ def ensure_owner_tables(connection) -> None:
 def ensure_on_boot(connection) -> dict:
     ensure_owner_tables(connection)
     sync_student_ssot(connection, force=False)
-    return {"ok": True, "owner_nid": OWNER_NID}
+    owner_nid, _owner_name = _owner_identity()
+    return {"ok": True, "owner_nid_configured": bool(owner_nid)}
 
 
 def _require_staff(token: str) -> dict:
@@ -208,7 +238,8 @@ def _require_staff(token: str) -> dict:
 
 def _level_for(connection, user: dict) -> int:
     nid = str(user.get("national_id") or user.get("id") or "").strip()
-    if nid == OWNER_NID:
+    owner_nid, _owner_name = _owner_identity()
+    if nid and owner_nid and nid == owner_nid:
         return 0
     row = connection.execute(
         "SELECT level FROM portal_rbac_assignments WHERE national_id = ? LIMIT 1",
@@ -239,8 +270,8 @@ def _require_level(token: str, max_level: int) -> tuple[dict, int]:
 
 
 class OwnerSettingsBody(BaseModel):
-    owner_name: str = OWNER_NAME
-    owner_title: str = OWNER_TITLE
+    owner_name: str = ""
+    owner_title: str = ""
     a4_sign_vice: str = ""
     a4_sign_manager: str = ""
     a4_sign_owner: str = ""
@@ -357,8 +388,8 @@ def save_owner_settings(body: OwnerSettingsBody, x_session_token: str = Header(d
             WHERE id = 1
             """,
             (
-                body.owner_name.strip() or OWNER_NAME,
-                body.owner_title.strip() or OWNER_TITLE,
+                body.owner_name.strip() or OWNER_NAME or "",
+                body.owner_title.strip() or (OWNER_TITLE if OWNER_NAME else ""),
                 body.a4_sign_vice.strip(),
                 body.a4_sign_manager.strip(),
                 body.a4_sign_owner.strip(),
@@ -367,7 +398,7 @@ def save_owner_settings(body: OwnerSettingsBody, x_session_token: str = Header(d
                 _iso(),
             ),
         )
-        _audit(connection, user, "owner.settings.save", OWNER_NID)
+        _audit(connection, user, "owner.settings.save", mask_nid(OWNER_NID) if OWNER_NID else "owner")
         connection.commit()
         return {"ok": True}
     finally:
@@ -381,7 +412,8 @@ def assign_rbac(body: RbacBody, x_session_token: str = Header(default="")):
     lvl = int(body.level)
     if lvl < 0 or lvl > 3:
         raise HTTPException(status_code=400, detail="مستوى RBAC غير صالح.")
-    if nid == OWNER_NID and lvl != 0:
+    owner_nid, _owner_name = _owner_identity()
+    if owner_nid and nid == owner_nid and lvl != 0:
         raise HTTPException(status_code=400, detail="لا يمكن إنزال مالك المنظومة عن المستوى ٠.")
     connection = connect()
     try:
@@ -724,8 +756,8 @@ def remedial_worksheet(body: WorksheetBody, x_session_token: str = Header(defaul
                 for r in rows
             ],
             "signoffs": {
-                "owner": OWNER_NAME,
-                "owner_title": OWNER_TITLE,
+                "owner": OWNER_NAME or "",
+                "owner_title": OWNER_TITLE if OWNER_NAME else "",
             },
         }
     finally:

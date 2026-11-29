@@ -13,7 +13,8 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _configured = os.environ.get("DATABASE_PATH", "School_Data/school_1059.db")
 _configured_path = Path(_configured)
 DB_PATH = _configured_path if _configured_path.is_absolute() else (_PROJECT_ROOT / _configured_path)
-OFFICIAL_PRINCIPAL_NAME = "نايف بن سمير حجيف المخلفي"
+# اسم المدير يُقرأ من overlay محلي أو يُحفظ في الإعدادات — الحزمة العامة بلا اسم ثابت
+OFFICIAL_PRINCIPAL_NAME = ""
 
 
 def connect():

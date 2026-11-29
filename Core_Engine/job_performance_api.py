@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -426,17 +427,36 @@ def _gather_live_evidence(
     return items
 
 
-# تصحيحات إسناد معتمدة لمدرسة سعد بن الربيع (بيانات حقيقية).
-STAFF_ASSIGNMENT_FIXES = {
-    "1008379958": {"assignment_role": "vice_principal", "role": "وكيل"},  # احمد علي هيازع الشهري
-    "1036307674": {"assignment_role": "admin_staff", "role": "أداري"},  # عبدالمجيد محمد رميزان المرواني
-}
+# تصحيحات إسناد اختيارية من overlay محلي — الحزمة العامة بلا هويات ثابتة.
+STAFF_ASSIGNMENT_FIXES: dict[str, dict] = {}
+
+
+def _load_staff_assignment_fixes() -> dict[str, dict]:
+    from .runtime_env import published_or_remote_runtime
+
+    if published_or_remote_runtime():
+        return {}
+    path = Path(__file__).resolve().parents[1] / "School_Data" / "private" / "staff_assignment_fixes.json"
+    if not path.is_file():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    cleaned: dict[str, dict] = {}
+    for nid, patch in payload.items():
+        key = "".join(ch for ch in str(nid) if ch.isdigit())
+        if key and isinstance(patch, dict):
+            cleaned[key] = patch
+    return cleaned
 
 
 def ensure_staff_assignment_fixes(connection) -> None:
     ensure_assignment_role_column(connection)
     moment = _stamp()
-    for staff_id, patch in STAFF_ASSIGNMENT_FIXES.items():
+    for staff_id, patch in _load_staff_assignment_fixes().items():
         row = connection.execute(
             """
             SELECT role, COALESCE(assignment_role, '')

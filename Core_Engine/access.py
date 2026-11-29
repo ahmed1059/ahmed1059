@@ -590,8 +590,8 @@ def change_own_password(national_id, password):
     """يبدّل كلمة الحساب وحده، ولا يمس الدور ولا سجل المنسوبين."""
     identity = str(national_id or "").strip()
     secret = str(password or "")
-    if len(secret) < 6:
-        raise ValueError("كلمة المرور لا تقل عن 6 أحرف")
+    if len(secret) < 8:
+        raise ValueError("كلمة المرور لا تقل عن 8 أحرف")
     trial = trial_password_from_env()
     if trial and secrets.compare_digest(secret, trial):
         raise ValueError("اختر كلمة غير كلمة التجربة")
@@ -619,8 +619,8 @@ def change_own_password(national_id, password):
 def set_password(national_id, password):
     identity = str(national_id or "").strip()
     secret = str(password or "")
-    if len(secret) < 4:
-        raise ValueError("كلمة المرور قصيرة")
+    if len(secret) < 8:
+        raise ValueError("كلمة المرور لا تقل عن 8 أحرف")
     connection = _connect()
     try:
         staff = connection.execute(
