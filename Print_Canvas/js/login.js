@@ -59,13 +59,17 @@ function cleanId(value) {
         return window.NationalIdMask.digitsOnly(value);
     }
     var EASTERN = "٠١٢٣٤٥٦٧٨٩";
+    var EASTERN_EXT = "۰۱۲۳۴۵۶۷۸۹";
     var text = String(value || "");
     var out = "";
     for (var i = 0; i < text.length; i += 1) {
         var ch = text.charAt(i);
         var east = EASTERN.indexOf(ch);
+        var ext = EASTERN_EXT.indexOf(ch);
         if (east >= 0) {
             out += String(east);
+        } else if (ext >= 0) {
+            out += String(ext);
         } else if (ch >= "0" && ch <= "9") {
             out += ch;
         }
