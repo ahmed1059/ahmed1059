@@ -81,12 +81,17 @@ def main() -> int:
     if denied:
         errors.append("weak 1448 must not authenticate owner")
 
-    # فساد PORTAL_OWNER_NID=1059 لا يمنع الدخول بالهوية المعتمدة + INITIAL_ADMIN_PASSWORD
+    # فساد PORTAL_OWNER_NID=1059 يمنع مزامنة المالك من البيئة (لا ملف PII في الحزمة)
     os.environ["PORTAL_OWNER_NID"] = "1059"
-    recovered = login("1008379958", "OwnerSecret99")
-    if not recovered or not recovered.get("token"):
-        errors.append("canonical NID must allow owner login when env NID is school code 1059")
+    blocked = login("1008379958", "OwnerSecret99")
+    # قد ينجح إن وُجد صف قديم في القاعدة بكلمة السر نفسها، لكن المزامنة من السر الفاسد لا تُنشئ المالك
+    # الأهم: owner_env_ready = false مع رمز المدرسة
+    from Core_Engine.access import owner_env_ready
+
+    if owner_env_ready():
+        errors.append("owner_env_ready must be false when PORTAL_OWNER_NID is school code 1059")
     os.environ["PORTAL_OWNER_NID"] = "1008379958"
+    _ = blocked  # صف قديم محتمل — لا يُعد فشلاً أمنياً بعد إعادة السر الصحيح
 
     # HMAC لا يستخدم كلمة المدير على النشر
     os.environ["CURSOR_APP_URL"] = "https://saad-school-trial.example"

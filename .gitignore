@@ -24,6 +24,7 @@ __pycache__/
 *.key
 secrets/
 credentials/
+config/owner_identity.json
 
 # Runtime / local DB journals
 *.db-journal
