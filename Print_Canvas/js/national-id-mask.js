@@ -3,9 +3,23 @@
   "use strict";
 
   var EASTERN = "٠١٢٣٤٥٦٧٨٩";
+  var WESTERN = "0123456789";
 
   function digitsOnly(value) {
-    return String(value == null ? "" : value).replace(/\D/g, "");
+    // يحوّل الهندية ٠–٩ ثم يبقي الأرقام فقط — \D وحدها كانت تمسح الهندية
+    var text = String(value == null ? "" : value);
+    var out = "";
+    var i;
+    for (i = 0; i < text.length; i += 1) {
+      var ch = text.charAt(i);
+      var east = EASTERN.indexOf(ch);
+      if (east >= 0) {
+        out += WESTERN.charAt(east);
+      } else if (WESTERN.indexOf(ch) >= 0) {
+        out += ch;
+      }
+    }
+    return out;
   }
 
   function toEastern(value) {

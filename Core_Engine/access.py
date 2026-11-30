@@ -274,6 +274,12 @@ def owner_nid_looks_like_school_code(identity: str = "") -> bool:
     return False
 
 
+def _normalize_secret_text(value: str) -> str:
+    """يزيل BOM والمسافات ويحوّل الأرقام الهندية→لاتينية لمطابقة الأسرار بأمان."""
+    text = str(value or "").lstrip("\ufeff").strip()
+    return text.translate(_EASTERN_TO_ASCII)
+
+
 def env_owner_credentials() -> tuple[str, str, str]:
     """هوية وكلمة واسم المالك من أسرار التطبيق فقط — بلا ملف PII في الحزمة.
 
@@ -283,7 +289,7 @@ def env_owner_credentials() -> tuple[str, str, str]:
     from .app_secrets import OWNER_NAME_KEYS, OWNER_PASSWORD_KEYS, read_secret
 
     env_nid = _raw_env_owner_nid()
-    password = read_secret(*OWNER_PASSWORD_KEYS)
+    password = _normalize_secret_text(read_secret(*OWNER_PASSWORD_KEYS))
     display = read_secret(*OWNER_NAME_KEYS) or "مدير النظام"
     identity = env_nid if owner_nid_valid(env_nid) else ""
     return identity, password, display
@@ -298,6 +304,77 @@ def owner_nid_source() -> str:
         if owner_nid_valid(raw):
             return key
     return "none"
+
+
+def owner_password_lengths() -> dict[str, int]:
+    """أطوال كلمات المالك لكل مفتاح موجود — بلا كشف القيمة."""
+    from .app_secrets import OWNER_PASSWORD_KEYS, read_secret, secret_key_present
+
+    out: dict[str, int] = {}
+    for key in OWNER_PASSWORD_KEYS:
+        if not secret_key_present(key):
+            continue
+        out[key] = len(_normalize_secret_text(read_secret(key)))
+    return out
+
+
+def owner_password_aliases_agree() -> bool | None:
+    """هل قيم كلمات المالك المتعدّدة متطابقة؟ None إن وُجدت واحدة فقط أو أقل."""
+    from .app_secrets import OWNER_PASSWORD_KEYS, read_secret, secret_key_present
+
+    values: list[str] = []
+    for key in OWNER_PASSWORD_KEYS:
+        if not secret_key_present(key):
+            continue
+        text = _normalize_secret_text(read_secret(key))
+        if len(text) >= 8:
+            values.append(text)
+    if len(values) < 2:
+        return None
+    first = values[0]
+    return all(_secrets_equal(first, item) for item in values[1:])
+
+
+def match_owner_env_login(national_id: str, password: str) -> dict | None:
+    """يطابق الهوية وأي سر مالك (≥٨) — يتجاوز قيمة عالقة في المفتاح المفضّل إن طابق بديل.
+
+    يعيد dict بمفاتيح: national_id, password, name, password_key — أو None.
+    """
+    from .app_secrets import OWNER_NAME_KEYS, OWNER_NID_KEYS, OWNER_PASSWORD_KEYS, read_secret
+
+    identity = normalize_national_id(national_id)
+    if not identity:
+        return None
+    nid_ok = False
+    for key in OWNER_NID_KEYS:
+        raw = normalize_national_id(read_secret(key))
+        if owner_nid_valid(raw) and raw == identity:
+            nid_ok = True
+            break
+    if not nid_ok:
+        return None
+    attempt = _normalize_secret_text(password)
+    if not attempt:
+        return None
+    matched_password = ""
+    matched_key = ""
+    for key in OWNER_PASSWORD_KEYS:
+        candidate = _normalize_secret_text(read_secret(key))
+        if len(candidate) < 8:
+            continue
+        if _secrets_equal(attempt, candidate):
+            matched_password = candidate
+            matched_key = key
+            break
+    if not matched_password or not matched_key:
+        return None
+    display = read_secret(*OWNER_NAME_KEYS) or "مدير النظام"
+    return {
+        "national_id": identity,
+        "password": matched_password,
+        "name": display,
+        "password_key": matched_key,
+    }
 
 
 def owner_env_ready() -> bool:
@@ -322,20 +399,26 @@ def owner_health_flags() -> dict:
     present = secret_keys_present(
         list(OWNER_NID_KEYS) + list(OWNER_PASSWORD_KEYS) + list(TRIAL_PASSWORD_KEYS)
     )
+    agree = owner_password_aliases_agree()
     return {
         "owner_env_ready": bool(nid_ok and password_ok),
         "owner_nid_configured": nid_ok,
         "owner_password_configured": password_ok,
         "owner_nid_looks_like_school_code": owner_nid_looks_like_school_code(),
         "owner_nid_source": owner_nid_source(),
+        "owner_nid_len": len(identity) if nid_ok else 0,
+        "owner_nid_tail": identity[-3:] if nid_ok else "",
+        "owner_password_lens": owner_password_lengths(),
+        "owner_password_aliases_agree": agree,
+        "owner_login_build": "multi-secret-match-v1",
         "trial_password_configured": bool(trial_password_for_runtime()),
         "published_runtime": bool(published_or_remote_runtime()),
         "secret_keys_present": present,
     }
 
 
-def _ensure_env_owner_admin(connection) -> None:
-    """يضمن حساب المالك من PORTAL_OWNER_NID + INITIAL_ADMIN_PASSWORD.
+def _ensure_env_owner_admin(connection, *, password_override: str = "") -> None:
+    """يضمن حساب المالك من أسرار البيئة (OWNER_* / PORTAL_*).
 
     متى وُجد السرّان بقوة كافية (≥١٠ للهوية، ≥٨ للكلمة) يُنشأ الحساب أو تُزامَن
     كلمة المرور من السر — محلياً وعلى المضيف المنشور — حتى لا يبقى هاش قديم بعد
@@ -344,6 +427,9 @@ def _ensure_env_owner_admin(connection) -> None:
     from .runtime_env import published_or_remote_runtime
 
     identity, password, display = env_owner_credentials()
+    override = _normalize_secret_text(password_override)
+    if override and len(override) >= 8:
+        password = override
     if not owner_nid_valid(identity) or len(password) < 8:
         return
     try:
@@ -836,34 +922,45 @@ def login(national_id, password, pick_token: str = ""):
     """دخول المنسوبين برقم الهوية فقط — رمز المنتقي مُهمل أمنياً إن وُجد."""
     identity = resolve_login_identity(national_id, pick_token="")
     # توحيد أرقام كلمة المرور الهندية→لاتينية حتى لا تفشل مطابقة سر البيئة بسبب شكل الرقم
-    secret_attempt = str(password or "").translate(_EASTERN_TO_ASCII)
+    secret_attempt = _normalize_secret_text(password)
     connection = _connect()
     try:
         prepare_access(connection)
         if not identity:
             return None
-        owner_nid, owner_password, owner_name = env_owner_credentials()
-        owner_env_match = bool(
-            owner_nid_valid(owner_nid)
-            and identity == owner_nid
-            and len(owner_password) >= 8
-            and _secrets_equal(secret_attempt, owner_password)
-        )
-        # مسار المالك: مزامنة ثم نجاح فوري برمز موقّع — بلا إعادة تحقق من هاش قد يفشل بعد إعادة النشر.
-        if owner_env_match:
-            _ensure_env_owner_admin(connection)
-            connection.execute(
-                "UPDATE users SET failed_attempts = 0, locked_until = '', is_active = 1 WHERE national_id = ?",
-                (identity,),
-            )
+        owner_hit = match_owner_env_login(identity, secret_attempt)
+        # مسار المالك: أي سر مالك مطابق (OWNER_ADMIN_PASSWORD أو INITIAL_ADMIN_PASSWORD)
+        # يتجاوز قيمة عالقة في المفتاح المفضّل؛ ثم مزامنة ونجاح فوري برمز موقّع.
+        if owner_hit:
+            owner_name = owner_hit["name"]
+            try:
+                _ensure_env_owner_admin(
+                    connection, password_override=owner_hit["password"]
+                )
+                connection.execute(
+                    "UPDATE users SET failed_attempts = 0, locked_until = '', is_active = 1 WHERE national_id = ?",
+                    (identity,),
+                )
+            except sqlite3.Error:
+                pass
             row = _user_row(connection, identity)
-            if not row:
-                connection.commit()
-                return None
             token = mint_session_token(identity, limited=0)
             _persist_session_row(connection, token, identity, limited=0)
-            connection.commit()
-            payload = _user_payload_from_row(connection, identity, row, limited=0)
+            try:
+                connection.commit()
+            except sqlite3.Error:
+                pass
+            if row:
+                payload = _user_payload_from_row(connection, identity, row, limited=0)
+            else:
+                payload = {
+                    "id": identity,
+                    "name": owner_name or "مدير النظام",
+                    "role": "مدير النظام",
+                    "roles": ["مدير النظام"],
+                    "token": "",
+                    "must_change_password": False,
+                }
             payload["token"] = token
             if not payload["name"]:
                 payload["name"] = owner_name or "مدير النظام"
