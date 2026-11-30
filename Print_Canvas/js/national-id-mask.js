@@ -3,18 +3,22 @@
   "use strict";
 
   var EASTERN = "٠١٢٣٤٥٦٧٨٩";
+  var EASTERN_EXT = "۰۱۲۳۴۵۶۷۸۹";
   var WESTERN = "0123456789";
 
   function digitsOnly(value) {
-    // يحوّل الهندية ٠–٩ ثم يبقي الأرقام فقط — \D وحدها كانت تمسح الهندية
+    // يحوّل العربية ٠–٩ والممتدة ۰–۹ ثم يبقي ASCII فقط — \D وحدها كانت تمسح الشرقية
     var text = String(value == null ? "" : value);
     var out = "";
     var i;
     for (i = 0; i < text.length; i += 1) {
       var ch = text.charAt(i);
       var east = EASTERN.indexOf(ch);
+      var ext = EASTERN_EXT.indexOf(ch);
       if (east >= 0) {
         out += WESTERN.charAt(east);
+      } else if (ext >= 0) {
+        out += WESTERN.charAt(ext);
       } else if (WESTERN.indexOf(ch) >= 0) {
         out += ch;
       }

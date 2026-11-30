@@ -18,14 +18,19 @@ SESSION_TOKEN_HOURS = 12
 _SESSION_TOKEN_PREFIX = "s1."
 
 BACKUP_NAME = re.compile(r"^school_1059_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(?:-\d{2})?\.db$")
-# توحيد الأرقام الهندية ٠–٩ إلى ASCII للتخزين والمطابقة (الدخول لا يفشل بسبب شكل الرقم)
-_EASTERN_TO_ASCII = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+# توحيد الأرقام الشرقية إلى ASCII: العربية ٠–٩ والممتدة ۰–۹ (لا تعتمد على str.isdigit وحدها).
+_EASTERN_TO_ASCII = str.maketrans(
+    "٠١٢٣٤٥٦٧٨٩" + "۰۱۲۳۴۵۶۷۸۹",
+    "0123456789" + "0123456789",
+)
+_ASCII_DIGITS = frozenset("0123456789")
+_QUOTE_CHARS = frozenset({"'", '"', "`", "\u2018", "\u2019", "\u201c", "\u201d", "\u00ab", "\u00bb"})
 
 
 def normalize_national_id(value: str) -> str:
-    """يستخرج أرقام الهوية فقط ويحوّل الهندية إلى لاتينية."""
+    """يستخرج أرقام الهوية ASCII فقط بعد تحويل الأرقام الشرقية (عربي/ممتد)."""
     text = str(value or "").translate(_EASTERN_TO_ASCII)
-    return "".join(ch for ch in text if ch.isdigit())
+    return "".join(ch for ch in text if ch in _ASCII_DIGITS)
 
 
 def trial_password_from_env():
@@ -227,13 +232,22 @@ _REJECTED_OWNER_NIDS = frozenset({"1059", "40341", "040341", "059", "S40341"})
 
 
 def owner_nid_valid(identity: str) -> bool:
-    """هوية مالك صالحة: ≥١٠ أرقام وليست رمز منظومة (مثل ١٠٥٩)."""
+    """هوية مالك صالحة: ≥١٠ أرقام ASCII وليست رمز منظومة (مثل ١٠٥٩ أو صفر-padded)."""
     nid = normalize_national_id(identity)
     if len(nid) < 10:
         return False
     if nid in _REJECTED_OWNER_NIDS:
         return False
+    # ارفض حشواً مثل 0000001059 الذي يمرّ بطول ≥١٠ دون أن يكون هوية حقيقية
+    stripped = nid.lstrip("0") or "0"
+    if stripped in _REJECTED_OWNER_NIDS:
+        return False
     return True
+
+
+def _secret_nid(value: str) -> str:
+    """هوية من سر محقون: تطبيع نص السر ثم استخراج أرقام ASCII فقط."""
+    return normalize_national_id(_normalize_secret_text(value))
 
 
 def _raw_env_owner_nid() -> str:
@@ -243,7 +257,7 @@ def _raw_env_owner_nid() -> str:
     # فضّل أول قيمة صالحة؛ إن لم توجد أعد أول رقم خام (للتشخيص: رمز مدرسة).
     raw_candidates: list[str] = []
     for key in OWNER_NID_KEYS:
-        raw = normalize_national_id(read_secret(key))
+        raw = _secret_nid(read_secret(key))
         if not raw:
             continue
         raw_candidates.append(raw)
@@ -264,10 +278,13 @@ def owner_nid_looks_like_school_code(identity: str = "") -> bool:
     from .app_secrets import OWNER_NID_KEYS, read_secret
 
     for key in OWNER_NID_KEYS:
-        nid = normalize_national_id(read_secret(key))
+        nid = _secret_nid(read_secret(key))
         if not nid:
             continue
         if nid in _REJECTED_OWNER_NIDS:
+            return True
+        stripped = nid.lstrip("0") or "0"
+        if stripped in _REJECTED_OWNER_NIDS:
             return True
         if len(nid) < 10 and nid.endswith("059"):
             return True
@@ -275,19 +292,19 @@ def owner_nid_looks_like_school_code(identity: str = "") -> bool:
 
 
 def _normalize_secret_text(value: str) -> str:
-    """يزيل BOM/CR/اقتباساً محيطاً/محارف صفرية العرض ويحوّل الأرقام الهندية→لاتينية."""
+    """يزيل BOM/CR/اقتباساً محيطاً (طبقات + ذكي)/محارف خفية ويحوّل الأرقام الشرقية→ASCII."""
     import unicodedata
 
     text = str(value or "").lstrip("\ufeff")
     text = text.replace("\r\n", "\n").replace("\r", "")
     text = unicodedata.normalize("NFKC", text).strip()
-    # اقتباس محيط شائع عند لصق السر في واجهة Apps Secrets
-    if len(text) >= 2 and text[0] == text[-1] and text[0] in {"'", '"', "`"}:
-        text = text[1:-1].strip()
     # محارف خفية لا تظهر عند اللصق
     for ch in ("\u200b", "\u200c", "\u200d", "\ufeff", "\u00a0"):
         text = text.replace(ch, "")
     text = text.strip()
+    # اقتباس محيط بطبقات (ASCII أو ذكي) شائع عند لصق السر في Apps Secrets
+    while len(text) >= 2 and text[0] in _QUOTE_CHARS and text[-1] in _QUOTE_CHARS:
+        text = text[1:-1].strip()
     return text.translate(_EASTERN_TO_ASCII)
 
 
@@ -311,7 +328,7 @@ def owner_nid_source() -> str:
     from .app_secrets import OWNER_NID_KEYS, read_secret
 
     for key in OWNER_NID_KEYS:
-        raw = normalize_national_id(read_secret(key))
+        raw = _secret_nid(read_secret(key))
         if owner_nid_valid(raw):
             return key
     return "none"
@@ -367,7 +384,7 @@ def match_owner_env_login(national_id: str, password: str) -> dict | None:
         return None
     nid_ok = False
     for key in OWNER_NID_KEYS:
-        raw = normalize_national_id(read_secret(key))
+        raw = _secret_nid(read_secret(key))
         if owner_nid_valid(raw) and raw == identity:
             nid_ok = True
             break
@@ -496,7 +513,7 @@ def owner_health_flags() -> dict:
             "owner_env_ready": bool(nid_ok and password_ok),
             "session_hmac_configured": bool(hmac_status["session_hmac_configured"]),
             "published_runtime": True,
-            "owner_login_build": "secure-health-v4",
+            "owner_login_build": "owner-normalize-v5",
         }
     present = secret_keys_present(
         list(OWNER_NID_KEYS) + list(OWNER_PASSWORD_KEYS) + list(TRIAL_PASSWORD_KEYS) + list(HMAC_SECRET_KEYS)
@@ -508,7 +525,7 @@ def owner_health_flags() -> dict:
         "owner_nid_looks_like_school_code": owner_nid_looks_like_school_code(),
         "owner_nid_source": owner_nid_source(),
         "owner_password_aliases_agree": owner_password_aliases_agree(),
-        "owner_login_build": "secure-health-v4",
+        "owner_login_build": "owner-normalize-v5",
         "session_hmac_configured": hmac_status["session_hmac_configured"],
         "session_hmac_source": hmac_status["session_hmac_source"],
         "session_hmac_fail_reason": hmac_status["session_hmac_fail_reason"],
