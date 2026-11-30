@@ -214,6 +214,10 @@ def verify_password(password, stored):
     return secrets.compare_digest(check, digest)
 
 
+# رموز منظومة/مدرسة شائعة تُخلط خطأً مع رقم الهوية الوطني في أسرار التطبيق.
+_REJECTED_OWNER_NIDS = frozenset({"1059", "40341", "040341", "059", "S40341"})
+
+
 def env_owner_credentials() -> tuple[str, str, str]:
     """هوية وكلمة واسم المالك من أسرار البيئة فقط — بلا قيم افتراضية في الحزمة."""
     identity = normalize_national_id(os.environ.get("PORTAL_OWNER_NID") or "")
@@ -222,10 +226,50 @@ def env_owner_credentials() -> tuple[str, str, str]:
     return identity, password, display
 
 
+def owner_nid_valid(identity: str) -> bool:
+    """هوية مالك صالحة: ≥١٠ أرقام وليست رمز منظومة (مثل ١٠٥٩)."""
+    nid = normalize_national_id(identity)
+    if len(nid) < 10:
+        return False
+    if nid in _REJECTED_OWNER_NIDS:
+        return False
+    return True
+
+
+def owner_nid_looks_like_school_code(identity: str = "") -> bool:
+    """هل قيمة PORTAL_OWNER_NID تبدو رمز مدرسة/منظومة بدل هوية وطنية؟"""
+    nid = normalize_national_id(identity) if identity else env_owner_credentials()[0]
+    if not nid:
+        return False
+    if nid in _REJECTED_OWNER_NIDS:
+        return True
+    # مثل «1059» → ذيل 059 وطول < ١٠ (شُخّص على المضيف الحي سابقاً)
+    if len(nid) < 10 and nid.endswith("059"):
+        return True
+    return False
+
+
 def owner_env_ready() -> bool:
     """هل أسرار المالك كافية لإنشاء/مزامنة حساب الدخول؟"""
     identity, password, _display = env_owner_credentials()
-    return len(identity) >= 10 and len(password) >= 8
+    return owner_nid_valid(identity) and len(password) >= 8
+
+
+def owner_health_flags() -> dict:
+    """إشارات جاهزية أسرار المالك لـ /health — بلا أرقام هوية ولا قيم أسرار."""
+    from .runtime_env import published_or_remote_runtime
+
+    identity, password, _display = env_owner_credentials()
+    nid_ok = owner_nid_valid(identity)
+    password_ok = len(password) >= 8
+    return {
+        "owner_env_ready": bool(nid_ok and password_ok),
+        "owner_nid_configured": nid_ok,
+        "owner_password_configured": password_ok,
+        "owner_nid_looks_like_school_code": owner_nid_looks_like_school_code(identity),
+        "trial_password_configured": bool(trial_password_for_runtime()),
+        "published_runtime": bool(published_or_remote_runtime()),
+    }
 
 
 def _ensure_env_owner_admin(connection) -> None:
@@ -238,7 +282,7 @@ def _ensure_env_owner_admin(connection) -> None:
     from .runtime_env import published_or_remote_runtime
 
     identity, password, display = env_owner_credentials()
-    if len(identity) < 10 or len(password) < 8:
+    if not owner_nid_valid(identity) or len(password) < 8:
         return
     try:
         existing = connection.execute(
@@ -543,7 +587,7 @@ def login(national_id, password, pick_token: str = ""):
         # أعد المزامنة فوراً ثم أكمل الدخول (يعالج هاشاً قديماً أو سراً حُدّث بعد البذر).
         owner_nid, owner_password, _owner_name = env_owner_credentials()
         if (
-            owner_nid
+            owner_nid_valid(owner_nid)
             and identity == owner_nid
             and len(owner_password) >= 8
             and secrets.compare_digest(secret_attempt, owner_password)
