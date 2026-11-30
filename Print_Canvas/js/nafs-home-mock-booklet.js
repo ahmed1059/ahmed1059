@@ -485,12 +485,21 @@
     }
     var diagram = "";
     if (item.diagram_svg) {
-      diagram =
-        '<div class="nafs-b-diagram" dir="ltr" title="' +
-        esc(item.diagram_alt || "شكل توضيحي") +
-        '">' +
-        item.diagram_svg +
-        "</div>";
+      var safeSvg = String(item.diagram_svg || "");
+      if (
+        /<\s*svg\b/i.test(safeSvg) &&
+        /<\/\s*svg\s*>/i.test(safeSvg) &&
+        !/<\s*(script|foreignObject|iframe|object|embed)\b/i.test(safeSvg) &&
+        !/\bon[a-z]+\s*=/i.test(safeSvg) &&
+        !/javascript\s*:/i.test(safeSvg)
+      ) {
+        diagram =
+          '<div class="nafs-b-diagram" dir="ltr" title="' +
+          esc(item.diagram_alt || "شكل توضيحي") +
+          '">' +
+          safeSvg +
+          "</div>";
+      }
     }
     return (
       '<article class="nafs-b-qblock">' +
