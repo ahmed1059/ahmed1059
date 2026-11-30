@@ -177,7 +177,13 @@ async def lifespan(_app: FastAPI):
         bus_task.cancel()
 
 
-app = FastAPI(title="منظومة الخطط المدرسية الذكية", lifespan=lifespan)
+app = FastAPI(
+    title="منظومة الخطط المدرسية الذكية",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 
 _PASSWORD_OPEN = {
     "/api/login",
@@ -1606,6 +1612,25 @@ def _prefer_staff(records: list[dict]) -> list[dict]:
     return [by_id[national_id] for national_id in ordered]
 
 
+_NOOR_IMPORT_MAX_BYTES = 12 * 1024 * 1024
+_NOOR_IMPORT_MAX_TEACHER_FILES = 8
+
+
+async def _read_upload_capped(upload: UploadFile, limit: int = _NOOR_IMPORT_MAX_BYTES) -> bytes:
+    """يقرأ مرفقاً بحد أقصى للحجم — يمنع استنزاف الذاكرة على المضيف العام."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        piece = await upload.read(1024 * 1024)
+        if not piece:
+            break
+        total += len(piece)
+        if total > limit:
+            raise HTTPException(status_code=413, detail="حجم الملف يتجاوز الحد المسموح (١٢ ميجابايت).")
+        chunks.append(piece)
+    return b"".join(chunks)
+
+
 @app.post("/api/noor/import")
 async def import_noor(
     kind: str = Form(...),
@@ -1622,6 +1647,8 @@ async def import_noor(
         uploads.append(file)
     if not uploads:
         raise HTTPException(status_code=400, detail="اختر ملفًا أولًا")
+    if kind == "teachers" and len(uploads) > _NOOR_IMPORT_MAX_TEACHER_FILES:
+        raise HTTPException(status_code=400, detail="تجاوزت الحد الأقصى لملفات المنسوبين في دفعة واحدة.")
     if kind != "teachers":
         uploads = uploads[:1]
     folder = SCHOOL_DATA / "imports"
@@ -1632,7 +1659,7 @@ async def import_noor(
         if not raw_name or raw_name in {".", ".."}:
             raise HTTPException(status_code=400, detail="اسم الملف غير صالح")
         path = folder / f"{kind}-{raw_name}"
-        path.write_bytes(await upload.read())
+        path.write_bytes(await _read_upload_capped(upload))
         try:
             if kind == "students":
                 parsed = parse_students(path)
@@ -1693,7 +1720,7 @@ async def import_noor(
             errors.append("اسم ملف غير صالح.")
             continue
         path = folder / f"teachers-{index}-{raw_name}"
-        path.write_bytes(await upload.read())
+        path.write_bytes(await _read_upload_capped(upload))
         try:
             parsed = parse_teachers(path, raw_name)
         except Exception:

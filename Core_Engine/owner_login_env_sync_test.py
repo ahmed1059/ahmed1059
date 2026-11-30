@@ -81,6 +81,13 @@ def main() -> int:
     if denied:
         errors.append("weak 1448 must not authenticate owner")
 
+    # فساد PORTAL_OWNER_NID=1059 لا يمنع الدخول بالهوية المعتمدة + INITIAL_ADMIN_PASSWORD
+    os.environ["PORTAL_OWNER_NID"] = "1059"
+    recovered = login("1008379958", "OwnerSecret99")
+    if not recovered or not recovered.get("token"):
+        errors.append("canonical NID must allow owner login when env NID is school code 1059")
+    os.environ["PORTAL_OWNER_NID"] = "1008379958"
+
     # HMAC لا يستخدم كلمة المدير على النشر
     os.environ["CURSOR_APP_URL"] = "https://saad-school-trial.example"
     os.environ.pop("PORTAL_ALLOW_LOCAL_SECRET", None)

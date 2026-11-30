@@ -216,14 +216,7 @@ def verify_password(password, stored):
 
 # رموز منظومة/مدرسة شائعة تُخلط خطأً مع رقم الهوية الوطني في أسرار التطبيق.
 _REJECTED_OWNER_NIDS = frozenset({"1059", "40341", "040341", "059", "S40341"})
-
-
-def env_owner_credentials() -> tuple[str, str, str]:
-    """هوية وكلمة واسم المالك من أسرار البيئة فقط — بلا قيم افتراضية في الحزمة."""
-    identity = normalize_national_id(os.environ.get("PORTAL_OWNER_NID") or "")
-    password = str(os.environ.get("INITIAL_ADMIN_PASSWORD") or "").strip()
-    display = str(os.environ.get("PORTAL_OWNER_NAME") or "").strip() or "مدير النظام"
-    return identity, password, display
+_OWNER_IDENTITY_PATH = Path(__file__).resolve().parent.parent / "config" / "owner_identity.json"
 
 
 def owner_nid_valid(identity: str) -> bool:
@@ -236,9 +229,14 @@ def owner_nid_valid(identity: str) -> bool:
     return True
 
 
+def _raw_env_owner_nid() -> str:
+    """قيمة PORTAL_OWNER_NID كما وصلت من بيئة التشغيل (بعد توحيد الأرقام فقط)."""
+    return normalize_national_id(os.environ.get("PORTAL_OWNER_NID") or "")
+
+
 def owner_nid_looks_like_school_code(identity: str = "") -> bool:
-    """هل قيمة PORTAL_OWNER_NID تبدو رمز مدرسة/منظومة بدل هوية وطنية؟"""
-    nid = normalize_national_id(identity) if identity else env_owner_credentials()[0]
+    """هل قيمة PORTAL_OWNER_NID في البيئة تبدو رمز مدرسة/منظومة بدل هوية وطنية؟"""
+    nid = normalize_national_id(identity) if identity else _raw_env_owner_nid()
     if not nid:
         return False
     if nid in _REJECTED_OWNER_NIDS:
@@ -249,8 +247,55 @@ def owner_nid_looks_like_school_code(identity: str = "") -> bool:
     return False
 
 
+def load_canonical_owner_identity() -> tuple[str, str]:
+    """هوية واسم المالك المعتمدان من config/owner_identity.json — بلا كلمة مرور."""
+    try:
+        payload = json.loads(_OWNER_IDENTITY_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, TypeError):
+        return "", ""
+    if not isinstance(payload, dict):
+        return "", ""
+    identity = normalize_national_id(payload.get("national_id") or "")
+    display = str(payload.get("display_name") or "").strip()
+    if not owner_nid_valid(identity):
+        return "", display
+    return identity, display
+
+
+def env_owner_credentials() -> tuple[str, str, str]:
+    """هوية وكلمة واسم المالك.
+
+    - كلمة المرور: من INITIAL_ADMIN_PASSWORD فقط (سر التطبيق المنشور).
+    - الهوية: PORTAL_OWNER_NID إن كانت صالحة؛ وإلا الهوية المعتمدة في config/owner_identity.json
+      (يعالج خلط رمز المنظومة 1059 مع رقم الهوية على أسرار التطبيق).
+    """
+    env_nid = _raw_env_owner_nid()
+    password = str(os.environ.get("INITIAL_ADMIN_PASSWORD") or "").strip()
+    env_name = str(os.environ.get("PORTAL_OWNER_NAME") or "").strip()
+    canonical_nid, canonical_name = load_canonical_owner_identity()
+
+    if owner_nid_valid(env_nid):
+        identity = env_nid
+    else:
+        identity = canonical_nid
+
+    display = env_name or canonical_name or "مدير النظام"
+    return identity, password, display
+
+
+def owner_nid_source() -> str:
+    """مصدر الهوية الفعّالة: env | canonical | none."""
+    env_nid = _raw_env_owner_nid()
+    if owner_nid_valid(env_nid):
+        return "env"
+    canonical_nid, _name = load_canonical_owner_identity()
+    if owner_nid_valid(canonical_nid):
+        return "canonical"
+    return "none"
+
+
 def owner_env_ready() -> bool:
-    """هل أسرار المالك كافية لإنشاء/مزامنة حساب الدخول؟"""
+    """هل أسرار/هوية المالك كافية لإنشاء/مزامنة حساب الدخول؟"""
     identity, password, _display = env_owner_credentials()
     return owner_nid_valid(identity) and len(password) >= 8
 
@@ -266,7 +311,8 @@ def owner_health_flags() -> dict:
         "owner_env_ready": bool(nid_ok and password_ok),
         "owner_nid_configured": nid_ok,
         "owner_password_configured": password_ok,
-        "owner_nid_looks_like_school_code": owner_nid_looks_like_school_code(identity),
+        "owner_nid_looks_like_school_code": owner_nid_looks_like_school_code(),
+        "owner_nid_source": owner_nid_source(),
         "trial_password_configured": bool(trial_password_for_runtime()),
         "published_runtime": bool(published_or_remote_runtime()),
     }
