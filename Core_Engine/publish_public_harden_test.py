@@ -39,22 +39,48 @@ def main() -> int:
     from Core_Engine.portal_session_api import _family_pin_ok, _public_question
 
     flags = owner_health_flags()
+    allowed = {
+        "owner_env_ready",
+        "session_hmac_configured",
+        "published_runtime",
+        "owner_login_build",
+    }
+    extra = set(flags) - allowed
+    if extra:
+        errors.append(f"published health must stay minimal, unexpected keys: {sorted(extra)}")
     for banned in (
         "owner_nid_tail",
         "owner_nid_len",
         "owner_password_lens",
         "secret_keys_present",
+        "owner_nid_source",
+        "owner_nid_fingerprint",
+        "owner_nid_fp_match",
+        "owner_nid_looks_like_school_code",
+        "owner_nid_configured",
+        "owner_password_configured",
+        "session_hmac_source",
+        "session_hmac_fail_reason",
+        "session_hmac_key_present",
+        "session_hmac_env_fail_reason",
+        "trial_password_configured",
+        "owner_password_ready_count",
+        "owner_password_aliases_agree",
     ):
         if banned in flags:
             errors.append(f"published health must omit {banned}")
     if not flags.get("session_hmac_configured"):
         errors.append("published health should confirm session_hmac_configured")
-    if flags.get("owner_login_build") != "owner-match-diag-v3":
+    if not flags.get("owner_env_ready"):
+        errors.append("published health should confirm owner_env_ready")
+    if flags.get("owner_login_build") != "secure-health-v4":
         errors.append("owner_login_build marker missing")
-    if "owner_nid_fingerprint" not in flags or "owner_nid_fp_match" not in flags:
-        errors.append("published health must expose owner nid fingerprint flags")
-    if flags.get("owner_nid_fp_match") is not True:
-        errors.append("fp_match must be true for configured principal NID")
+
+    access_src = (ROOT / "Core_Engine" / "access.py").read_text(encoding="utf-8")
+    if "_OWNER_NID_FP_EXPECTED" in access_src or "owner_nid_fingerprint" in access_src:
+        errors.append("access.py must not ship owner NID fingerprint recovery")
+    if (ROOT / "Core_Engine" / "owner_login_match_diagnose_test.py").is_file():
+        errors.append("owner_login_match_diagnose_test.py must be removed from the package")
 
     bad = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>'
     if sanitize_diagram_svg(bad):
