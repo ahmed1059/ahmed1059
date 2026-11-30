@@ -1,4 +1,5 @@
 var pendingPerson = null;
+var cachedOwnerHealth = null;
 
 function armMaskedSecret(input) {
     if (!input) {
@@ -199,6 +200,17 @@ function showRoles(person) {
     panel.hidden = false;
 }
 
+function ownerLoginHint(detail) {
+    var health = cachedOwnerHealth || {};
+    if (health.owner_nid_fp_match === false && health.owner_env_ready) {
+        return "رقم الهوية في الأسرار (OWNER_NATIONAL_ID) لا يطابق هوية مالك المنظومة. صحّح القيمة في Apps → Secrets ثم Publish.";
+    }
+    if (health.owner_nid_fp_match === true && health.owner_password_configured) {
+        return "كلمة المرور لا تطابق OWNER_ADMIN_PASSWORD أو INITIAL_ADMIN_PASSWORD المحفوظة (≥٨). راجع Apps → Secrets ثم Publish.";
+    }
+    return detail || "رقم الهوية أو كلمة المرور غير صحيحة";
+}
+
 document.getElementById("login-form").addEventListener("submit", function (event) {
     event.preventDefault();
     var message = document.getElementById("login-message");
@@ -212,7 +224,7 @@ document.getElementById("login-form").addEventListener("submit", function (event
     message.textContent = "";
     fetch("/api/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json; charset=utf-8" },
         body: JSON.stringify({
             national_id: identity,
             password: password
@@ -220,7 +232,11 @@ document.getElementById("login-form").addEventListener("submit", function (event
     }).then(function (response) {
         return response.json().then(function (payload) {
             if (!response.ok) {
-                throw new Error(payload.detail || "تعذر الدخول");
+                var detail = payload.detail || "تعذر الدخول";
+                if (response.status === 401) {
+                    throw new Error(ownerLoginHint(detail));
+                }
+                throw new Error(detail);
             }
             return payload;
         });
@@ -255,6 +271,7 @@ Promise.all([
 ]).then(function (pair) {
     var trial = pair[0];
     var health = pair[1] || {};
+    cachedOwnerHealth = health;
     var banner = document.getElementById("trial-banner");
     if (!banner) {
         return;
@@ -271,6 +288,12 @@ Promise.all([
             banner.textContent =
                 "أسرار المالك غير مكتملة. راجع Apps → Secrets: OWNER_NATIONAL_ID و OWNER_ADMIN_PASSWORD.";
         }
+        return;
+    }
+    if (health.owner_nid_fp_match === false) {
+        banner.hidden = false;
+        banner.textContent =
+            "OWNER_NATIONAL_ID المحقون لا يطابق هوية مالك المنظومة. حدّث السر في Apps → Secrets إلى الهوية الوطنية الكاملة ثم Publish. PORTAL_OWNER_NID=١٠٥٩ يُتجاهل إن وُجدت هوية صالحة أخرى.";
         return;
     }
     if (!trial || !trial.enabled) {

@@ -96,8 +96,8 @@ def main() -> int:
     f3 = flags3()
     if f3.get("session_hmac_source") != "PORTAL_HMAC_SECRET":
         errors.append("PORTAL_HMAC_SECRET must win over aliases")
-    if f3.get("owner_login_build") != "hmac-derive-v2":
-        errors.append("owner_login_build marker must be hmac-derive-v2")
+    if f3.get("owner_login_build") != "owner-match-diag-v3":
+        errors.append("owner_login_build marker must be owner-match-diag-v3")
 
     if errors:
         print("FAIL")
