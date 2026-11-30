@@ -89,6 +89,7 @@ def _health_payload(host: "_HostASGI") -> bytes:
 
     عند فشل التحميل يُعرض سبب مُعقَّم (بلا مسارات/أسرار) حتى يُشخَّص المضيف.
     ASGI_LOAD_DIAG=1 يُظهر الحقل أيضاً بعد نجاح التحميل (قيمة null).
+    بعد نجاح التحميل: إشارات جاهزية أسرار المالك بلا قيم.
     """
     payload: dict[str, Any] = {
         "status": "ok",
@@ -98,6 +99,18 @@ def _health_payload(host: "_HostASGI") -> bytes:
         payload["load_error"] = host._load_error
     elif _operator_diag_enabled():
         payload["load_error"] = host._load_error
+    if host._app is not None:
+        try:
+            from Core_Engine.access import env_owner_credentials, owner_env_ready, trial_password_for_runtime
+
+            owner_nid, owner_password, _name = env_owner_credentials()
+            payload["owner_env_ready"] = owner_env_ready()
+            payload["owner_nid_configured"] = len(owner_nid) >= 10
+            payload["owner_password_configured"] = len(owner_password) >= 8
+            payload["owner_nid_tail"] = owner_nid[-3:] if len(owner_nid) >= 3 else ""
+            payload["trial_password_configured"] = bool(trial_password_for_runtime())
+        except Exception:
+            payload["owner_env_ready"] = False
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 

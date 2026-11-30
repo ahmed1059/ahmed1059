@@ -362,8 +362,18 @@ async def hold_shared_password(request: Request, call_next):
 
 @app.get("/health")
 def health():
-    """مسار فحص جاهزية الخدمة."""
-    return {"status": "ok"}
+    """مسار فحص جاهزية الخدمة — إشارات إعداد المالك بلا كشف قيم الأسرار."""
+    from .access import env_owner_credentials, owner_env_ready, trial_password_for_runtime
+
+    owner_nid, owner_password, _name = env_owner_credentials()
+    return {
+        "status": "ok",
+        "owner_env_ready": owner_env_ready(),
+        "owner_nid_configured": len(owner_nid) >= 10,
+        "owner_password_configured": len(owner_password) >= 8,
+        "owner_nid_tail": owner_nid[-3:] if len(owner_nid) >= 3 else "",
+        "trial_password_configured": bool(trial_password_for_runtime()),
+    }
 
 
 @app.get("/")
@@ -420,14 +430,21 @@ def trial_launch_api():
     if published_or_remote_runtime() and not secret:
         enabled = False
     # لا تُرجع نص الإعداد إن تعطّل — قد يلمّح لكلمة ثابتة
+    # على المضيف العام: لا تُعلن تفاصيل مدرسية/عنوان التجربة للزائر المجهول.
     payload = {
         "enabled": enabled,
-        "title": (cfg.get("title") or "") if enabled else "",
-        "note": (cfg.get("note") or "") if enabled else "",
-        "open_all_windows": bool(cfg.get("open_all_windows")) if enabled else False,
+        "title": "",
+        "note": "",
+        "open_all_windows": False,
     }
+    if enabled and not published_or_remote_runtime():
+        payload["title"] = cfg.get("title") or ""
+        payload["note"] = cfg.get("note") or ""
+        payload["open_all_windows"] = bool(cfg.get("open_all_windows"))
     if enabled:
         payload["must_replace_password"] = True
+        payload["staff_use_trial_password"] = True
+        payload["owner_uses_app_secrets"] = True
     return payload
 
 
@@ -474,7 +491,18 @@ def portal_parent_page():
 
 
 @app.get("/portal-owner.html")
-def portal_owner_page():
+def portal_owner_page(request: Request):
+    """صفحة المالك — جلسة منسوب مطلوبة على مستوى المعالج أيضاً (لا تعتمد على الوسيط وحده)."""
+    token = _session_token_from_request(request)
+    if not token:
+        return _staff_static_denied(request)
+    try:
+        from .access import session_user
+
+        if not session_user(token):
+            return _staff_static_denied(request)
+    except Exception:
+        return _staff_static_denied(request)
     return FileResponse(CANVAS_DIR / "portal-owner.html")
 
 

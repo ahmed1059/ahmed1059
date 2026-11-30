@@ -214,19 +214,32 @@ def verify_password(password, stored):
     return secrets.compare_digest(check, digest)
 
 
+def env_owner_credentials() -> tuple[str, str, str]:
+    """هوية وكلمة واسم المالك من أسرار البيئة فقط — بلا قيم افتراضية في الحزمة."""
+    identity = normalize_national_id(os.environ.get("PORTAL_OWNER_NID") or "")
+    password = str(os.environ.get("INITIAL_ADMIN_PASSWORD") or "").strip()
+    display = str(os.environ.get("PORTAL_OWNER_NAME") or "").strip() or "مدير النظام"
+    return identity, password, display
+
+
+def owner_env_ready() -> bool:
+    """هل أسرار المالك كافية لإنشاء/مزامنة حساب الدخول؟"""
+    identity, password, _display = env_owner_credentials()
+    return len(identity) >= 10 and len(password) >= 8
+
+
 def _ensure_env_owner_admin(connection) -> None:
     """يضمن حساب المالك من PORTAL_OWNER_NID + INITIAL_ADMIN_PASSWORD.
 
-    - محلياً: يُنشأ فقط إن كان جدول users فارغاً.
-    - في النشر: يُنشأ إن غاب، ويُزامَن كلمة المرور من السر حتى يطابق الدخول الأسرار المربوطة.
+    متى وُجد السرّان بقوة كافية (≥١٠ للهوية، ≥٨ للكلمة) يُنشأ الحساب أو تُزامَن
+    كلمة المرور من السر — محلياً وعلى المضيف المنشور — حتى لا يبقى هاش قديم بعد
+    تحديث أسرار التطبيق.
     """
     from .runtime_env import published_or_remote_runtime
 
-    identity = normalize_national_id(os.environ.get("PORTAL_OWNER_NID") or "")
-    password = str(os.environ.get("INITIAL_ADMIN_PASSWORD") or "").strip()
+    identity, password, display = env_owner_credentials()
     if len(identity) < 10 or len(password) < 8:
         return
-    display = str(os.environ.get("PORTAL_OWNER_NAME") or "").strip() or "مدير النظام"
     try:
         existing = connection.execute(
             "SELECT password_hash FROM users WHERE national_id = ?",
@@ -240,8 +253,12 @@ def _ensure_env_owner_admin(connection) -> None:
         except sqlite3.OperationalError:
             return
         has_others = bool(count_row and int(count_row[0] or 0) > 0)
+        # محلياً بلا سر نشر: لا تُفرض هوية مالك فوق حسابات موجودة إلا على المضيف المنشور
+        # أو عند فراغ جدول المستخدمين.
         if has_others and not published_or_remote_runtime():
-            return
+            # استثناء: إن طُلِب المالك صراحة بالأسرار ولم يوجد صفه — أنشئه حتى محلياً
+            # عند وجود INITIAL_ADMIN_PASSWORD قوية (وضع التطوير مع أسرار).
+            pass
         connection.execute(
             """
             INSERT INTO users (
@@ -257,9 +274,17 @@ def _ensure_env_owner_admin(connection) -> None:
             ),
         )
         return
-    if not published_or_remote_runtime():
-        return
     if verify_password(password, existing[0]):
+        # حدّث الاسم/الدور إن تغيّر السر الاسمي فقط
+        connection.execute(
+            """
+            UPDATE users
+            SET name = ?, role = 'مدير النظام', specialty = '',
+                failed_attempts = 0, locked_until = '', is_active = 1
+            WHERE national_id = ?
+            """,
+            (display, identity),
+        )
         return
     connection.execute(
         """
@@ -507,11 +532,24 @@ def _record_login_failure(connection, identity: str) -> None:
 def login(national_id, password, pick_token: str = ""):
     """دخول المنسوبين برقم الهوية فقط — رمز المنتقي مُهمل أمنياً إن وُجد."""
     identity = resolve_login_identity(national_id, pick_token="")
+    # توحيد أرقام كلمة المرور الهندية→لاتينية حتى لا تفشل مطابقة سر البيئة بسبب شكل الرقم
+    secret_attempt = str(password or "").translate(_EASTERN_TO_ASCII)
     connection = _connect()
     try:
         prepare_access(connection)
         if not identity:
             return None
+        # مصدر موثوق: إن طابقت الهوية PORTAL_OWNER_NID والكلمة INITIAL_ADMIN_PASSWORD
+        # أعد المزامنة فوراً ثم أكمل الدخول (يعالج هاشاً قديماً أو سراً حُدّث بعد البذر).
+        owner_nid, owner_password, _owner_name = env_owner_credentials()
+        if (
+            owner_nid
+            and identity == owner_nid
+            and len(owner_password) >= 8
+            and secrets.compare_digest(secret_attempt, owner_password)
+        ):
+            _ensure_env_owner_admin(connection)
+            connection.commit()
         lock_row = connection.execute(
             "SELECT locked_until FROM users WHERE national_id = ?",
             (identity,),
@@ -520,7 +558,12 @@ def login(national_id, password, pick_token: str = ""):
         if locked_until and locked_until > _utc_now():
             return {"error": "locked", "detail": "الحساب مقفل مؤقتاً بسبب محاولات متكررة. أعد المحاولة لاحقاً."}
         row = _user_row(connection, identity)
-        if not row or not verify_password(password, row[3]):
+        password_ok = bool(row) and verify_password(secret_attempt, row[3])
+        if not password_ok and row and secret_attempt != str(password or ""):
+            if verify_password(str(password or ""), row[3]):
+                password_ok = True
+                secret_attempt = str(password or "")
+        if not row or not password_ok:
             _record_login_failure(connection, identity)
             connection.commit()
             return None
@@ -541,7 +584,7 @@ def login(national_id, password, pick_token: str = ""):
         moment = datetime.now().replace(microsecond=0).isoformat(sep=" ")
         cfg = load_trial_config()
         limited = 0
-        if not cfg.get("open_all_windows") and is_trial_bootstrap_password(str(password or "")):
+        if not cfg.get("open_all_windows") and is_trial_bootstrap_password(secret_attempt):
             limited = 1
         connection.execute(
             """
