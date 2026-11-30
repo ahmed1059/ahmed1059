@@ -274,6 +274,18 @@ _ROOT_FALLBACK_HTML = (
 
 
 @app.middleware("http")
+async def note_publish_host(request: Request, call_next):
+    """يميز مضيف Cursor Apps (.apps.grok.bot) حتى تُفرض قيود النشر بلا اعتماد على CURSOR_APP_URL وحده."""
+    from .runtime_env import clear_request_host_hint, note_request_host
+
+    try:
+        note_request_host(request.url.hostname or request.headers.get("host"))
+        return await call_next(request)
+    finally:
+        clear_request_host_hint()
+
+
+@app.middleware("http")
 async def require_api_identity(request: Request, call_next):
     """بوابة عامة لـ /api: جلسة منسوب أو بطاقة بوابة سارية — تُغلق عند أي خطأ (fail-closed)."""
     path = request.url.path or "/"
@@ -362,18 +374,12 @@ async def hold_shared_password(request: Request, call_next):
 
 @app.get("/health")
 def health():
-    """مسار فحص جاهزية الخدمة — إشارات إعداد المالك بلا كشف قيم الأسرار."""
-    from .access import env_owner_credentials, owner_env_ready, trial_password_for_runtime
+    """مسار فحص جاهزية الخدمة — إشارات إعداد المالك بلا كشف قيم أو أرقام هوية."""
+    from .access import owner_health_flags
 
-    owner_nid, owner_password, _name = env_owner_credentials()
-    return {
-        "status": "ok",
-        "owner_env_ready": owner_env_ready(),
-        "owner_nid_configured": len(owner_nid) >= 10,
-        "owner_password_configured": len(owner_password) >= 8,
-        "owner_nid_tail": owner_nid[-3:] if len(owner_nid) >= 3 else "",
-        "trial_password_configured": bool(trial_password_for_runtime()),
-    }
+    payload = {"status": "ok"}
+    payload.update(owner_health_flags())
+    return payload
 
 
 @app.get("/")

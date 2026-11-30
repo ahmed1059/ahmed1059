@@ -230,20 +230,33 @@ document.getElementById("login-form").addEventListener("submit", function (event
     });
 });
 
-fetch("/api/trial-launch", { cache: "no-store" })
-    .then(function (response) {
+Promise.all([
+    fetch("/api/trial-launch", { cache: "no-store" }).then(function (response) {
         return response.ok ? response.json() : null;
-    })
-    .then(function (trial) {
-        var banner = document.getElementById("trial-banner");
-        if (!banner || !trial || !trial.enabled) {
-            return;
-        }
+    }).catch(function () { return null; }),
+    fetch("/health", { cache: "no-store" }).then(function (response) {
+        return response.ok ? response.json() : null;
+    }).catch(function () { return null; })
+]).then(function (pair) {
+    var trial = pair[0];
+    var health = pair[1] || {};
+    var banner = document.getElementById("trial-banner");
+    if (!banner) {
+        return;
+    }
+    if (health.owner_nid_looks_like_school_code || (trial && trial.enabled && health.owner_env_ready === false)) {
         banner.hidden = false;
         banner.textContent =
-            "وضع التجربة مفعّل. المالك/المدير: ادخل بهويتك وكلمة أسرار التطبيق (INITIAL_ADMIN_PASSWORD) لا كلمة التجربة. المنسوبون: كلمة التجربة من الإدارة ثم غيّرها فوراً إلى ٨ أحرف على الأقل. الطالب وولي الأمر: هوية + جوال.";
-    })
-    .catch(function () {});
+            "أسرار المالك غير جاهزة على التطبيق المنشور: عيّن PORTAL_OWNER_NID = رقم الهوية الوطني كاملاً (١٠ أرقام، وليس رمز ١٠٥٩) و INITIAL_ADMIN_PASSWORD (≥٨) من لوحة Apps → Secrets لهذا التطبيق، لا من بيئة Cloud Agents. المنسوبون: TRIAL_PASSWORD ثم غيّرها. الطالب/ولي الأمر: هوية + جوال.";
+        return;
+    }
+    if (!trial || !trial.enabled) {
+        return;
+    }
+    banner.hidden = false;
+    banner.textContent =
+        "وضع التجربة مفعّل. المالك/المدير: ادخل بهويتك وكلمة أسرار التطبيق (INITIAL_ADMIN_PASSWORD) لا كلمة التجربة. المنسوبون: كلمة التجربة من الإدارة ثم غيّرها فوراً إلى ٨ أحرف على الأقل. الطالب وولي الأمر: هوية + جوال.";
+});
 
 (function () {
     var splash = document.getElementById("opening-splash");

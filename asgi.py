@@ -84,12 +84,22 @@ async def _send_http(
     await send({"type": "http.response.body", "body": body})
 
 
-def _health_payload(host: "_HostASGI") -> bytes:
+def _host_header_from_scope(scope: dict) -> str:
+    for key, value in scope.get("headers") or ():
+        if key == b"host":
+            try:
+                return value.decode("latin-1")
+            except Exception:
+                return ""
+    return ""
+
+
+def _health_payload(host: "_HostASGI", *, request_host: str = "") -> bytes:
     """صحة عامة دائماً.
 
     عند فشل التحميل يُعرض سبب مُعقَّم (بلا مسارات/أسرار) حتى يُشخَّص المضيف.
     ASGI_LOAD_DIAG=1 يُظهر الحقل أيضاً بعد نجاح التحميل (قيمة null).
-    بعد نجاح التحميل: إشارات جاهزية أسرار المالك بلا قيم.
+    بعد نجاح التحميل: إشارات جاهزية أسرار المالك بلا قيم ولا أرقام هوية.
     """
     payload: dict[str, Any] = {
         "status": "ok",
@@ -101,14 +111,14 @@ def _health_payload(host: "_HostASGI") -> bytes:
         payload["load_error"] = host._load_error
     if host._app is not None:
         try:
-            from Core_Engine.access import env_owner_credentials, owner_env_ready, trial_password_for_runtime
+            from Core_Engine.access import owner_health_flags
+            from Core_Engine.runtime_env import clear_request_host_hint, note_request_host
 
-            owner_nid, owner_password, _name = env_owner_credentials()
-            payload["owner_env_ready"] = owner_env_ready()
-            payload["owner_nid_configured"] = len(owner_nid) >= 10
-            payload["owner_password_configured"] = len(owner_password) >= 8
-            payload["owner_nid_tail"] = owner_nid[-3:] if len(owner_nid) >= 3 else ""
-            payload["trial_password_configured"] = bool(trial_password_for_runtime())
+            note_request_host(request_host)
+            try:
+                payload.update(owner_health_flags())
+            finally:
+                clear_request_host_hint()
         except Exception:
             payload["owner_env_ready"] = False
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -266,7 +276,7 @@ class _HostASGI:
                 await _send_http(
                     send,
                     status=200,
-                    body=_health_payload(self),
+                    body=_health_payload(self, request_host=_host_header_from_scope(scope)),
                     content_type=b"application/json; charset=utf-8",
                 )
                 return
