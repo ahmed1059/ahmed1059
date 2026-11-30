@@ -1,6 +1,8 @@
 """دخول المدير، جلساته، ونسخ قاعدة المدرسة."""
 
+import base64
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -12,6 +14,8 @@ from pathlib import Path
 LOGIN_MAX_FAILURES = 5
 LOGIN_LOCK_MINUTES = 15
 STAFF_PICK_TTL_MINUTES = 20
+SESSION_TOKEN_HOURS = 12
+_SESSION_TOKEN_PREFIX = "s1."
 
 BACKUP_NAME = re.compile(r"^school_1059_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(?:-\d{2})?\.db$")
 # توحيد الأرقام الهندية ٠–٩ إلى ASCII للتخزين والمطابقة (الدخول لا يفشل بسبب شكل الرقم)
@@ -49,7 +53,7 @@ def is_trial_bootstrap_password(password: str) -> bool:
     trial = trial_password_for_runtime()
     if not trial:
         return False
-    return secrets.compare_digest(secret, trial)
+    return _secrets_equal(secret, trial)
 
 
 def initial_admin_password():
@@ -399,8 +403,89 @@ def _ensure_env_owner_admin(connection) -> None:
     )
 
 
+def _secrets_equal(left: str, right: str) -> bool:
+    """compare_digest آمن حتى عند اختلاف الطول."""
+    a = str(left or "")
+    b = str(right or "")
+    if len(a) != len(b):
+        return False
+    try:
+        return secrets.compare_digest(a, b)
+    except (TypeError, ValueError):
+        return False
+
+
+def _session_signing_key() -> bytes:
+    """مفتاح توقيع الجلسة من أسرار التطبيق — يوحّد التحقق عبر نسخ المضيف بلا مشاركة ملف SQLite."""
+    from .app_secrets import HMAC_SECRET_KEYS, OWNER_PASSWORD_KEYS, read_secret
+
+    material = read_secret(*HMAC_SECRET_KEYS) or read_secret(*OWNER_PASSWORD_KEYS) or "local-dev-session-key"
+    return str(material).encode("utf-8")
+
+
+def mint_session_token(national_id: str, *, limited: int = 0) -> str:
+    """يُصدر رمز جلسة موقّعاً يصلح عبر نسخ المضيف حتى لو تبدّل ملف SQLite المؤقت."""
+    nid = normalize_national_id(national_id)
+    created = _utc_now().isoformat()
+    nonce = secrets.token_urlsafe(12)
+    raw = f"{nid}|{created}|{int(bool(limited))}|{nonce}"
+    payload = base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
+    sig = hmac.new(_session_signing_key(), payload.encode("ascii"), hashlib.sha256).hexdigest()[:40]
+    return f"{_SESSION_TOKEN_PREFIX}{payload}.{sig}"
+
+
+def parse_signed_session_token(token: str) -> dict | None:
+    """يفك رمزاً موقّعاً ويتحقق من التوقيع والعمر — بلا اعتماد على صف auth_sessions."""
+    key = str(token or "").strip()
+    if not key.startswith(_SESSION_TOKEN_PREFIX):
+        return None
+    body = key[len(_SESSION_TOKEN_PREFIX) :]
+    if "." not in body:
+        return None
+    payload, sig = body.rsplit(".", 1)
+    expect = hmac.new(_session_signing_key(), payload.encode("ascii"), hashlib.sha256).hexdigest()[:40]
+    if not _secrets_equal(sig, expect):
+        return None
+    try:
+        pad = "=" * (-len(payload) % 4)
+        raw = base64.urlsafe_b64decode(payload + pad).decode("utf-8")
+        nid, created, limited_s, _nonce = raw.split("|", 3)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    created_dt = _parse_lock(created)
+    if not created_dt:
+        return None
+    if created_dt + timedelta(hours=SESSION_TOKEN_HOURS) < _utc_now():
+        return None
+    identity = normalize_national_id(nid)
+    if not identity:
+        return None
+    try:
+        limited = int(limited_s or 0)
+    except (TypeError, ValueError):
+        limited = 0
+    return {"national_id": identity, "limited": 1 if limited else 0, "created_at": created}
+
+
 def prepare_access(connection):
     """جدول الجلسة، ومستخدم المدير مرة واحدة، وإصلاحات البيانات المتفق عليها."""
+    # مهم على المضيف المنشور: init_db يعمل في الخلفية — أول /api/login قد يسبق إنشاء users.
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY,
+            national_id TEXT,
+            name TEXT,
+            role TEXT,
+            specialty TEXT,
+            password_hash TEXT,
+            school_id INTEGER,
+            failed_attempts INTEGER DEFAULT 0,
+            locked_until TEXT,
+            is_active INTEGER NOT NULL DEFAULT 1
+        )
+        """
+    )
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS auth_sessions (
@@ -435,15 +520,19 @@ def prepare_access(connection):
         connection.execute(
             "ALTER TABLE auth_sessions ADD COLUMN chosen_role TEXT NOT NULL DEFAULT ''"
         )
-    principal = connection.execute(
-        """
-        SELECT national_id, name, role, specialty
-        FROM noor_staff
-        WHERE role LIKE 'مدير%'
-        ORDER BY national_id
-        LIMIT 1
-        """
-    ).fetchone()
+    # جداول المنسوبين/البرامج قد لا تكون جاهزة إن سبق /api/login مهام init_db في الخلفية.
+    try:
+        principal = connection.execute(
+            """
+            SELECT national_id, name, role, specialty
+            FROM noor_staff
+            WHERE role LIKE 'مدير%'
+            ORDER BY national_id
+            LIMIT 1
+            """
+        ).fetchone()
+    except sqlite3.OperationalError:
+        principal = None
     if principal and not connection.execute(
         "SELECT id FROM users WHERE national_id = ?",
         (principal[0],),
@@ -464,43 +553,52 @@ def prepare_access(connection):
         )
     # نشر بلا حسابات: مدير واحد من أسرار البيئة فقط (PORTAL_OWNER_* + INITIAL_ADMIN_PASSWORD)
     _ensure_env_owner_admin(connection)
-    for (national_id,) in connection.execute("SELECT national_id FROM noor_students"):
-        text = str(national_id or "").strip()
-        if not text.isdigit() or len(text) >= 10:
-            continue
-        padded = text.zfill(10)
-        if connection.execute(
-            "SELECT 1 FROM noor_students WHERE national_id = ?",
-            (padded,),
-        ).fetchone():
-            continue
-        connection.execute(
-            "UPDATE noor_students SET national_id = ? WHERE national_id = ?",
-            (padded, text),
-        )
-    first = connection.execute(
-        "SELECT id FROM school_programs WHERE id = 2 AND program_name = ?",
-        ("التوجيه المهني والتعليمي",),
-    ).fetchone()
-    second = connection.execute(
-        "SELECT id FROM school_programs WHERE id = 3 AND program_name = ?",
-        ("التوجيه المهني والتعليمي",),
-    ).fetchone()
-    if first and second:
-        connection.execute(
-            "UPDATE school_programs SET is_deleted = 1 WHERE id = 3 AND COALESCE(is_deleted, 0) = 0"
-        )
+    try:
+        for (national_id,) in connection.execute("SELECT national_id FROM noor_students"):
+            text = str(national_id or "").strip()
+            if not text.isdigit() or len(text) >= 10:
+                continue
+            padded = text.zfill(10)
+            if connection.execute(
+                "SELECT 1 FROM noor_students WHERE national_id = ?",
+                (padded,),
+            ).fetchone():
+                continue
+            connection.execute(
+                "UPDATE noor_students SET national_id = ? WHERE national_id = ?",
+                (padded, text),
+            )
+    except sqlite3.OperationalError:
+        pass
+    try:
+        first = connection.execute(
+            "SELECT id FROM school_programs WHERE id = 2 AND program_name = ?",
+            ("التوجيه المهني والتعليمي",),
+        ).fetchone()
+        second = connection.execute(
+            "SELECT id FROM school_programs WHERE id = 3 AND program_name = ?",
+            ("التوجيه المهني والتعليمي",),
+        ).fetchone()
+        if first and second:
+            connection.execute(
+                "UPDATE school_programs SET is_deleted = 1 WHERE id = 3 AND COALESCE(is_deleted, 0) = 0"
+            )
+    except sqlite3.OperationalError:
+        pass
     cfg = load_trial_config()
     # على المضيف العام: لا بذر تلقائي — البذر عبر تصفير الإدارة فقط مع TRIAL_PASSWORD قوية
     if cfg.get("enabled") and cfg.get("seed_accounts") and trial_password_for_runtime():
         from .runtime_env import published_or_remote_runtime
 
         if not published_or_remote_runtime():
-            seed_trial_accounts(
-                connection,
-                password=trial_password_for_runtime(),
-                overwrite=bool(cfg.get("overwrite_passwords")),
-            )
+            try:
+                seed_trial_accounts(
+                    connection,
+                    password=trial_password_for_runtime(),
+                    overwrite=bool(cfg.get("overwrite_passwords")),
+                )
+            except (sqlite3.OperationalError, ValueError):
+                pass
 
 
 def _user_row(connection, national_id):
@@ -631,6 +729,57 @@ def _record_login_failure(connection, identity: str) -> None:
     )
 
 
+def _staff_role_for(connection, identity: str) -> str:
+    try:
+        staff = connection.execute(
+            "SELECT role FROM noor_staff WHERE national_id = ?",
+            (identity,),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return ""
+    return str(staff[0] or "") if staff else ""
+
+
+def _persist_session_row(connection, token: str, identity: str, limited: int = 0) -> None:
+    """أفضل جهد لحفظ صف الجلسة — الرمز الموقّع يكفي إن فشل الملف المؤقت بين النسخ."""
+    moment = _utc_now().isoformat()
+    try:
+        connection.execute(
+            """
+            INSERT OR REPLACE INTO auth_sessions (token, national_id, created_at, limited)
+            VALUES (?, ?, ?, ?)
+            """,
+            (token, identity, moment, int(bool(limited))),
+        )
+    except sqlite3.OperationalError:
+        try:
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO auth_sessions (token, national_id, created_at)
+                VALUES (?, ?, ?)
+                """,
+                (token, identity, moment),
+            )
+        except sqlite3.OperationalError:
+            pass
+
+
+def _user_payload_from_row(connection, identity: str, row, *, limited: int = 0) -> dict:
+    staff_role = _staff_role_for(connection, identity)
+    account_role = row[2] if row else ""
+    name = (row[1] if row else "") or ""
+    roles = entry_roles(account_role, staff_role)
+    role = roles[0] if roles else ""
+    return {
+        "id": identity,
+        "name": name,
+        "role": role,
+        "roles": roles,
+        "token": "",
+        "must_change_password": bool(limited),
+    }
+
+
 def login(national_id, password, pick_token: str = ""):
     """دخول المنسوبين برقم الهوية فقط — رمز المنتقي مُهمل أمنياً إن وُجد."""
     identity = resolve_login_identity(national_id, pick_token="")
@@ -641,17 +790,38 @@ def login(national_id, password, pick_token: str = ""):
         prepare_access(connection)
         if not identity:
             return None
-        # مصدر موثوق: إن طابقت الهوية PORTAL_OWNER_NID والكلمة INITIAL_ADMIN_PASSWORD
-        # أعد المزامنة فوراً ثم أكمل الدخول (يعالج هاشاً قديماً أو سراً حُدّث بعد البذر).
-        owner_nid, owner_password, _owner_name = env_owner_credentials()
-        if (
+        owner_nid, owner_password, owner_name = env_owner_credentials()
+        owner_env_match = bool(
             owner_nid_valid(owner_nid)
             and identity == owner_nid
             and len(owner_password) >= 8
-            and secrets.compare_digest(secret_attempt, owner_password)
-        ):
+            and _secrets_equal(secret_attempt, owner_password)
+        )
+        # مسار المالك: مزامنة ثم نجاح فوري برمز موقّع — بلا إعادة تحقق من هاش قد يفشل بعد إعادة النشر.
+        if owner_env_match:
             _ensure_env_owner_admin(connection)
+            connection.execute(
+                "UPDATE users SET failed_attempts = 0, locked_until = '', is_active = 1 WHERE national_id = ?",
+                (identity,),
+            )
+            row = _user_row(connection, identity)
+            if not row:
+                connection.commit()
+                return None
+            token = mint_session_token(identity, limited=0)
+            _persist_session_row(connection, token, identity, limited=0)
             connection.commit()
+            payload = _user_payload_from_row(connection, identity, row, limited=0)
+            payload["token"] = token
+            if not payload["name"]:
+                payload["name"] = owner_name or "مدير النظام"
+            if not payload["roles"]:
+                payload["roles"] = ["مدير النظام"]
+                payload["role"] = "مدير النظام"
+            # مالك البيئة لا يُقيَّد أبداً حتى لو طابقت كلمته كلمة التجربة.
+            payload["must_change_password"] = False
+            return payload
+
         lock_row = connection.execute(
             "SELECT locked_until FROM users WHERE national_id = ?",
             (identity,),
@@ -682,35 +852,16 @@ def login(national_id, password, pick_token: str = ""):
             "UPDATE users SET failed_attempts = 0, locked_until = '' WHERE national_id = ?",
             (identity,),
         )
-        token = secrets.token_urlsafe(32)
-        moment = datetime.now().replace(microsecond=0).isoformat(sep=" ")
         cfg = load_trial_config()
         limited = 0
         if not cfg.get("open_all_windows") and is_trial_bootstrap_password(secret_attempt):
             limited = 1
-        connection.execute(
-            """
-            INSERT INTO auth_sessions (token, national_id, created_at, limited)
-            VALUES (?, ?, ?, ?)
-            """,
-            (token, identity, moment, limited),
-        )
+        token = mint_session_token(identity, limited=limited)
+        _persist_session_row(connection, token, identity, limited=limited)
         connection.commit()
-        staff = connection.execute(
-            "SELECT role FROM noor_staff WHERE national_id = ?",
-            (identity,),
-        ).fetchone()
-        staff_role = staff[0] if staff else ""
-        roles = entry_roles(row[2], staff_role)
-        role = roles[0] if roles else ""
-        return {
-            "id": row[0],
-            "name": row[1] or "",
-            "role": role,
-            "roles": roles,
-            "token": token,
-            "must_change_password": bool(limited),
-        }
+        payload = _user_payload_from_row(connection, identity, row, limited=limited)
+        payload["token"] = token
+        return payload
     finally:
         connection.close()
 
@@ -721,6 +872,9 @@ def session_is_limited(token):
     key = str(token or "").strip()
     if not key:
         return False
+    signed = parse_signed_session_token(key)
+    if signed is not None:
+        return bool(signed.get("limited"))
     connection = _connect()
     try:
         row = connection.execute(
@@ -743,10 +897,57 @@ def session_user(token):
     key = str(token or "").strip()
     if not key:
         return None
+    signed = parse_signed_session_token(key)
     connection = _connect()
     try:
         prepare_access(connection)
         connection.commit()
+        if signed is not None:
+            identity = signed["national_id"]
+            # أعِد مزامنة المالك إن كان الرمز لهوية السر — يغطي نسخة بلا صف users.
+            owner_nid, _owner_password, owner_name = env_owner_credentials()
+            if owner_nid_valid(owner_nid) and identity == owner_nid:
+                _ensure_env_owner_admin(connection)
+                connection.commit()
+            row = _user_row(connection, identity)
+            if not row:
+                return None
+            try:
+                flag = connection.execute(
+                    "SELECT COALESCE(is_active, 1) FROM users WHERE national_id = ?",
+                    (identity,),
+                ).fetchone()
+            except sqlite3.OperationalError:
+                flag = (1,)
+            if flag and int(flag[0] or 0) != 1:
+                return None
+            limited = bool(signed.get("limited"))
+            if load_trial_config().get("open_all_windows"):
+                limited = False
+            # مالك البيئة: لا must_change حتى لو وُسم الرمز قديماً
+            if owner_nid_valid(owner_nid) and identity == owner_nid:
+                limited = False
+            chosen = ""
+            try:
+                chosen_row = connection.execute(
+                    "SELECT COALESCE(chosen_role, '') FROM auth_sessions WHERE token = ?",
+                    (key,),
+                ).fetchone()
+                chosen = str(chosen_row[0] or "").strip() if chosen_row else ""
+            except sqlite3.OperationalError:
+                chosen = ""
+            staff_role = _staff_role_for(connection, identity)
+            roles = entry_roles(row[2], staff_role)
+            role = chosen if chosen in roles else (roles[0] if roles else "")
+            name = row[1] or (owner_name if identity == owner_nid else "") or ""
+            return {
+                "id": identity,
+                "name": name,
+                "role": role,
+                "roles": roles,
+                "must_change_password": limited,
+            }
+
         row = connection.execute(
             """
             SELECT users.national_id, users.name, users.role, noor_staff.role,
@@ -797,25 +998,45 @@ def set_session_role(token, role):
         raise ValueError("الدور مطلوب")
     connection = _connect()
     try:
-        row = connection.execute(
-            """
-            SELECT users.role, noor_staff.role
-            FROM auth_sessions
-            JOIN users ON users.national_id = auth_sessions.national_id
-            LEFT JOIN noor_staff ON noor_staff.national_id = users.national_id
-            WHERE auth_sessions.token = ?
-            """,
-            (key,),
-        ).fetchone()
-        if not row:
-            raise PermissionError("لا جلسة")
-        allowed = entry_roles(row[0], row[1])
+        prepare_access(connection)
+        signed = parse_signed_session_token(key)
+        identity = ""
+        if signed is not None:
+            identity = signed["national_id"]
+            _persist_session_row(connection, key, identity, limited=int(signed.get("limited") or 0))
+            connection.commit()
+            account = connection.execute(
+                "SELECT role FROM users WHERE national_id = ?",
+                (identity,),
+            ).fetchone()
+            staff_role = _staff_role_for(connection, identity)
+            if not account:
+                raise PermissionError("لا جلسة")
+            allowed = entry_roles(account[0], staff_role)
+        else:
+            row = connection.execute(
+                """
+                SELECT users.role, noor_staff.role, users.national_id
+                FROM auth_sessions
+                JOIN users ON users.national_id = auth_sessions.national_id
+                LEFT JOIN noor_staff ON noor_staff.national_id = users.national_id
+                WHERE auth_sessions.token = ?
+                """,
+                (key,),
+            ).fetchone()
+            if not row:
+                raise PermissionError("لا جلسة")
+            allowed = entry_roles(row[0], row[1])
+            identity = str(row[2] or "")
         if wanted not in allowed:
             raise ValueError("هذا الدور غير متاح لهذا الحساب")
-        connection.execute(
-            "UPDATE auth_sessions SET chosen_role = ? WHERE token = ?",
-            (wanted, key),
-        )
+        try:
+            connection.execute(
+                "UPDATE auth_sessions SET chosen_role = ? WHERE token = ?",
+                (wanted, key),
+            )
+        except sqlite3.OperationalError:
+            pass
         connection.commit()
     finally:
         connection.close()
