@@ -99,3 +99,7 @@ sample_assets/
 tools/
 docs/
 *.xlsx
+
+# سجلات محادثة مطوّر — لا تُشحن مع الحزمة
+Core_Engine/9999.TXT
+**/9999.TXT

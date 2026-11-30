@@ -415,35 +415,87 @@ def _secrets_equal(left: str, right: str) -> bool:
         return False
 
 
-def _session_signing_key() -> bytes:
-    """مفتاح توقيع الجلسة من أسرار التطبيق — يوحّد التحقق عبر نسخ المضيف بلا مشاركة ملف SQLite."""
-    from .app_secrets import HMAC_SECRET_KEYS, OWNER_PASSWORD_KEYS, read_secret
+# مفاتيح ضعيفة/معروفة تُرفض كمادة توقيع جلسات — بلا مفتاح ثابت في المصدر.
+_WEAK_SESSION_HMAC_DEFAULTS = frozenset(
+    {
+        "",
+        "change-me",
+        "secret",
+        "password",
+        "portal",
+        "local-dev-session-key",
+        "hmac-secret",
+        "test",
+        "dev",
+    }
+)
+_local_ephemeral_session_hmac: bytes | None = None
+_SESSION_KEY_CONTEXT = b"saad-staff-session-v1"
 
-    material = read_secret(*HMAC_SECRET_KEYS) or read_secret(*OWNER_PASSWORD_KEYS) or "local-dev-session-key"
-    return str(material).encode("utf-8")
+
+def _session_hmac_material() -> str:
+    """PORTAL_HMAC_SECRET فقط — لا كلمة مالك ولا مفتاح ثابت في الحزمة."""
+    from .app_secrets import HMAC_SECRET_KEYS, read_secret
+
+    return str(read_secret(*HMAC_SECRET_KEYS) or "").strip()
+
+
+def _derive_session_signing_key(material: str) -> bytes:
+    """اشتقاق آمن من سر الإنتاج — لا يُستخدم السر الخام مباشرة في التوقيع."""
+    return hmac.new(
+        _SESSION_KEY_CONTEXT,
+        str(material).encode("utf-8"),
+        hashlib.sha256,
+    ).digest()
+
+
+def _session_signing_key() -> bytes | None:
+    """مفتاح توقيع الجلسة للإنتاج من PORTAL_HMAC_SECRET؛ يرفض الافتراضات الثابتة.
+
+    على المضيف المنشور: بلا سر إنتاج صالح → None (تُرفض رموز s1.*).
+    محلياً فقط: مفتاح عشوائي لعملية التشغيل إن غاب السر (ليس ثابتاً في المصدر).
+    """
+    from .runtime_env import published_or_remote_runtime
+
+    global _local_ephemeral_session_hmac
+    material = _session_hmac_material()
+    if material and material not in _WEAK_SESSION_HMAC_DEFAULTS and len(material) >= 16:
+        return _derive_session_signing_key(material)
+    if published_or_remote_runtime():
+        return None
+    if _local_ephemeral_session_hmac is None:
+        _local_ephemeral_session_hmac = secrets.token_bytes(32)
+    return _local_ephemeral_session_hmac
 
 
 def mint_session_token(national_id: str, *, limited: int = 0) -> str:
-    """يُصدر رمز جلسة موقّعاً يصلح عبر نسخ المضيف حتى لو تبدّل ملف SQLite المؤقت."""
+    """يُصدر رمز جلسة موقّعاً عند توفر مفتاح إنتاج؛ وإلا رمزاً عشوائياً يعتمد على auth_sessions."""
+    signing_key = _session_signing_key()
+    if signing_key is None:
+        # نشر بلا PORTAL_HMAC_SECRET: لا s1 مزوّر — جلسة قاعدة فقط.
+        return secrets.token_urlsafe(32)
     nid = normalize_national_id(national_id)
     created = _utc_now().isoformat()
     nonce = secrets.token_urlsafe(12)
     raw = f"{nid}|{created}|{int(bool(limited))}|{nonce}"
     payload = base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
-    sig = hmac.new(_session_signing_key(), payload.encode("ascii"), hashlib.sha256).hexdigest()[:40]
+    sig = hmac.new(signing_key, payload.encode("ascii"), hashlib.sha256).hexdigest()[:40]
     return f"{_SESSION_TOKEN_PREFIX}{payload}.{sig}"
 
 
 def parse_signed_session_token(token: str) -> dict | None:
-    """يفك رمزاً موقّعاً ويتحقق من التوقيع والعمر — بلا اعتماد على صف auth_sessions."""
+    """يفك رمزاً موقّعاً ويتحقق من التوقيع والعمر — يرفض s1 إن غاب مفتاح الإنتاج."""
     key = str(token or "").strip()
     if not key.startswith(_SESSION_TOKEN_PREFIX):
+        return None
+    signing_key = _session_signing_key()
+    if signing_key is None:
         return None
     body = key[len(_SESSION_TOKEN_PREFIX) :]
     if "." not in body:
         return None
     payload, sig = body.rsplit(".", 1)
-    expect = hmac.new(_session_signing_key(), payload.encode("ascii"), hashlib.sha256).hexdigest()[:40]
+    expect = hmac.new(signing_key, payload.encode("ascii"), hashlib.sha256).hexdigest()[:40]
     if not _secrets_equal(sig, expect):
         return None
     try:
