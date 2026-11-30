@@ -244,10 +244,21 @@ Promise.all([
     if (!banner) {
         return;
     }
-    if (health.owner_nid_looks_like_school_code || (trial && trial.enabled && health.owner_env_ready === false)) {
+    if (health.owner_env_ready === false) {
+        banner.hidden = false;
+        if (health.owner_password_configured === false) {
+            banner.textContent =
+                "كلمة المالك غير جاهزة: عيّن INITIAL_ADMIN_PASSWORD (≥٨ أحرف) في Apps → saad-school-trial → Secrets (وليس بيئة Cloud Agents)، ثم أعد النشر. الهوية المعتمدة للمنظومة جاهزة من الإعداد. المنسوبون: TRIAL_PASSWORD. الطالب/ولي الأمر: هوية + جوال.";
+        } else {
+            banner.textContent =
+                "أسرار المالك غير مكتملة على التطبيق المنشور. راجع Apps → Secrets: INITIAL_ADMIN_PASSWORD وPORTAL_OWNER_NID (١٠ أرقام وليست ١٠٥٩).";
+        }
+        return;
+    }
+    if (health.owner_nid_looks_like_school_code) {
         banner.hidden = false;
         banner.textContent =
-            "أسرار المالك غير جاهزة على التطبيق المنشور: عيّن PORTAL_OWNER_NID = رقم الهوية الوطني كاملاً (١٠ أرقام، وليس رمز ١٠٥٩) و INITIAL_ADMIN_PASSWORD (≥٨) من لوحة Apps → Secrets لهذا التطبيق، لا من بيئة Cloud Agents. المنسوبون: TRIAL_PASSWORD ثم غيّرها. الطالب/ولي الأمر: هوية + جوال.";
+            "تنبيه: قيمة PORTAL_OWNER_NID في الأسرار تبدو رمز منظومة (١٠٥٩). المنظومة تستخدم الهوية الوطنية المعتمدة. المالك: INITIAL_ADMIN_PASSWORD. المنسوبون: TRIAL_PASSWORD ثم غيّرها. الطالب/ولي الأمر: هوية + جوال.";
         return;
     }
     if (!trial || !trial.enabled) {

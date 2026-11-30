@@ -42,19 +42,29 @@ def main() -> int:
         published_or_remote_runtime,
     )
 
+    from Core_Engine.access import env_owner_credentials, owner_nid_source
+
     os.environ["PORTAL_OWNER_NID"] = "1059"
     os.environ["INITIAL_ADMIN_PASSWORD"] = "StrongPass99"
     if owner_nid_valid("1059"):
         errors.append("1059 must not be a valid owner NID")
     if not owner_nid_looks_like_school_code("1059"):
         errors.append("1059 must flag as school code")
-    if owner_env_ready():
-        errors.append("owner_env_ready must be false when NID is school code 1059")
+    # عند فساد السر (1059) تُستخدم الهوية المعتمدة من config/owner_identity.json
+    if not owner_env_ready():
+        errors.append("owner_env_ready must recover via canonical NID when env is school code")
+    recovered_nid, _pwd, _name = env_owner_credentials()
+    if recovered_nid != "1008379958":
+        errors.append("canonical owner NID must be 1008379958 when env is 1059")
+    if owner_nid_source() != "canonical":
+        errors.append("owner_nid_source must be canonical when env NID is rejected")
     flags = owner_health_flags()
     if flags.get("owner_nid_tail") is not None:
         errors.append("health flags must not expose owner_nid_tail")
     if not flags.get("owner_nid_looks_like_school_code"):
-        errors.append("health must flag school-code NID")
+        errors.append("health must flag school-code NID in env")
+    if flags.get("owner_nid_source") != "canonical":
+        errors.append("health must report canonical nid source")
     if "059" in json.dumps(flags, ensure_ascii=False):
         errors.append("health payload must not echo NID digits/tail")
 
@@ -63,6 +73,8 @@ def main() -> int:
         errors.append("full owner NID must be valid")
     if not owner_env_ready():
         errors.append("owner_env_ready must be true with full NID + strong password")
+    if owner_nid_source() != "env":
+        errors.append("owner_nid_source must be env when PORTAL_OWNER_NID is valid")
 
     clear_request_host_hint()
     if published_or_remote_runtime():
