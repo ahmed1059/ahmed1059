@@ -82,6 +82,20 @@ def main() -> int:
     if access.parse_signed_session_token(forged) is not None:
         errors.append("published without HMAC must reject all s1 tokens")
 
+    # نشر مع HMAC بطول ٩ (بعد #137): يجب أن يوقّع
+    os.environ["PORTAL_HMAC_SECRET"] = "HmacNine!"
+    for key in list(sys.modules):
+        if key == "Core_Engine" or key.startswith("Core_Engine."):
+            del sys.modules[key]
+    import Core_Engine.access as access_short
+
+    access_short._local_ephemeral_session_hmac = None
+    if access_short._session_signing_key() is None:
+        errors.append("published HMAC length 9 must be accepted for signing")
+    short_tok = access_short.mint_session_token("1008379958", limited=0)
+    if not short_tok.startswith("s1."):
+        errors.append("HMAC length 9 must mint s1 token")
+
     # نشر مع HMAC قوي: s1 يعمل، ولا يكفي OWNER_ADMIN_PASSWORD وحده
     os.environ["PORTAL_HMAC_SECRET"] = "unit-test-portal-hmac-secret-32chars"
     for key in list(sys.modules):
