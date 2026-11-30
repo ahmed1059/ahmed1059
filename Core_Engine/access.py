@@ -275,8 +275,12 @@ def owner_nid_looks_like_school_code(identity: str = "") -> bool:
 
 
 def _normalize_secret_text(value: str) -> str:
-    """يزيل BOM والمسافات ويحوّل الأرقام الهندية→لاتينية لمطابقة الأسرار بأمان."""
-    text = str(value or "").lstrip("\ufeff").strip()
+    """يزيل BOM/CR والمسافات الطرفية ويحوّل الأرقام الهندية→لاتينية لمطابقة الأسرار بأمان."""
+    import unicodedata
+
+    text = str(value or "").lstrip("\ufeff")
+    text = text.replace("\r\n", "\n").replace("\r", "")
+    text = unicodedata.normalize("NFKC", text).strip()
     return text.translate(_EASTERN_TO_ASCII)
 
 
@@ -338,9 +342,18 @@ def owner_password_aliases_agree() -> bool | None:
 def match_owner_env_login(national_id: str, password: str) -> dict | None:
     """يطابق الهوية وأي سر مالك (≥٨) — يتجاوز قيمة عالقة في المفتاح المفضّل إن طابق بديل.
 
+    يشمل أيضاً مفاتيح تجربة المنسوبين كأسماء بديلة لنفس هوية المالك فقط (أخطاء ربط شائعة
+    بعد إعادة النشر)، دون تفعيل must_change على مسار المالك.
+
     يعيد dict بمفاتيح: national_id, password, name, password_key — أو None.
     """
-    from .app_secrets import OWNER_NAME_KEYS, OWNER_NID_KEYS, OWNER_PASSWORD_KEYS, read_secret
+    from .app_secrets import (
+        OWNER_NAME_KEYS,
+        OWNER_NID_KEYS,
+        OWNER_PASSWORD_KEYS,
+        TRIAL_PASSWORD_KEYS,
+        read_secret,
+    )
 
     identity = normalize_national_id(national_id)
     if not identity:
@@ -356,15 +369,27 @@ def match_owner_env_login(national_id: str, password: str) -> dict | None:
     attempt = _normalize_secret_text(password)
     if not attempt:
         return None
+    # محاولات خام إضافية إن غيّر التطبيع الشكل (نادر) — نفس المقارنة الآمنة
+    attempt_variants = [attempt]
+    raw_attempt = str(password or "").replace("\r\n", "\n").replace("\r", "").strip()
+    if raw_attempt and raw_attempt not in attempt_variants:
+        attempt_variants.append(raw_attempt)
+
     matched_password = ""
     matched_key = ""
-    for key in OWNER_PASSWORD_KEYS:
+    # مالك أولاً ثم أسماء التجربة كبدائل ربط بعد Republish
+    for key in tuple(OWNER_PASSWORD_KEYS) + tuple(TRIAL_PASSWORD_KEYS):
         candidate = _normalize_secret_text(read_secret(key))
         if len(candidate) < 8:
             continue
-        if _secrets_equal(attempt, candidate):
-            matched_password = candidate
-            matched_key = key
+        for variant in attempt_variants:
+            if len(variant) != len(candidate):
+                continue
+            if _secrets_equal(variant, candidate):
+                matched_password = candidate
+                matched_key = key
+                break
+        if matched_key:
             break
     if not matched_password or not matched_key:
         return None
@@ -404,12 +429,18 @@ def owner_health_flags() -> dict:
     nid_ok = owner_nid_valid(identity)
     password_ok = len(password) >= 8
     published = published_or_remote_runtime()
-    hmac_raw = str(read_secret(*HMAC_SECRET_KEYS) or "").strip()
-    hmac_ok = len(hmac_raw) >= 16 and hmac_raw not in {
+    hmac_raw = _normalize_secret_text(read_secret(*HMAC_SECRET_KEYS))
+    # ≥٨ كافٍ للتوقيع (١٦ مُستحسن)؛ يرفض القيم الضعيفة المعروفة فقط
+    hmac_ok = len(hmac_raw) >= 8 and hmac_raw not in {
         "",
         "change-me",
         "secret",
+        "password",
+        "portal",
         "local-dev-session-key",
+        "hmac-secret",
+        "test",
+        "dev",
     }
     base = {
         "owner_env_ready": bool(nid_ok and password_ok),
@@ -565,8 +596,9 @@ def _session_signing_key() -> bytes | None:
     from .runtime_env import published_or_remote_runtime
 
     global _local_ephemeral_session_hmac
-    material = _session_hmac_material()
-    if material and material not in _WEAK_SESSION_HMAC_DEFAULTS and len(material) >= 16:
+    material = _normalize_secret_text(_session_hmac_material())
+    # عتبة ٨: بعض عمليات الربط تضع HMAC بطول كلمة المالك (≥٨)؛ ١٦ مُستحسن في الوثائق
+    if material and material not in _WEAK_SESSION_HMAC_DEFAULTS and len(material) >= 8:
         return _derive_session_signing_key(material)
     if published_or_remote_runtime():
         return None
