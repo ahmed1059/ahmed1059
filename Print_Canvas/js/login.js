@@ -248,13 +248,13 @@ Promise.all([
         banner.hidden = false;
         if (health.owner_nid_looks_like_school_code) {
             banner.textContent =
-                "PORTAL_OWNER_NID في Apps → Secrets مضبوط كرمز منظومة (١٠٥٩). عيّنه برقم الهوية الوطني كاملاً (١٠ أرقام) مع INITIAL_ADMIN_PASSWORD (≥٨)، وليس من بيئة Cloud Agents. المنسوبون: TRIAL_PASSWORD. الطالب/ولي الأمر: هوية + جوال.";
+                "قيمة هوية المالك في الأسرار تبدو رمز منظومة (١٠٥٩). عيّن OWNER_NATIONAL_ID = الهوية الوطنية كاملة (١٠ أرقام) و OWNER_ADMIN_PASSWORD (≥٨) في Apps → Secrets، ثم Publish. المنسوبون: SAAD_TRIAL_PASSWORD أو TRIAL_PASSWORD.";
         } else if (health.owner_password_configured === false) {
             banner.textContent =
-                "أسرار المالك غير جاهزة: عيّن PORTAL_OWNER_NID (١٠ أرقام) و INITIAL_ADMIN_PASSWORD (≥٨) في Apps → Secrets لهذا التطبيق، ثم أعد النشر. المنسوبون: TRIAL_PASSWORD. الطالب/ولي الأمر: هوية + جوال.";
+                "أسرار المالك غير جاهزة: عيّن OWNER_NATIONAL_ID و OWNER_ADMIN_PASSWORD (≥٨) في Apps → Secrets ثم Publish (تتجاوز الأسماء القديمة العالقة). المنسوبون: SAAD_TRIAL_PASSWORD.";
         } else {
             banner.textContent =
-                "أسرار المالك غير مكتملة. راجع Apps → Secrets: PORTAL_OWNER_NID (١٠ أرقام وليست ١٠٥٩) و INITIAL_ADMIN_PASSWORD.";
+                "أسرار المالك غير مكتملة. راجع Apps → Secrets: OWNER_NATIONAL_ID و OWNER_ADMIN_PASSWORD.";
         }
         return;
     }

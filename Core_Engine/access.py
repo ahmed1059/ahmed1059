@@ -25,8 +25,10 @@ def normalize_national_id(value: str) -> str:
 
 
 def trial_password_from_env():
-    """كلمة التجربة من سر البيئة TRIAL_PASSWORD فقط — لا قيمة افتراضية في الحزمة."""
-    return str(os.environ.get("TRIAL_PASSWORD") or "").strip()
+    """كلمة التجربة من أسرار التطبيق (SAAD_TRIAL_PASSWORD أو TRIAL_PASSWORD) — بلا قيمة في الحزمة."""
+    from .app_secrets import TRIAL_PASSWORD_KEYS, read_secret
+
+    return read_secret(*TRIAL_PASSWORD_KEYS)
 
 
 def trial_password_for_runtime():
@@ -51,8 +53,10 @@ def is_trial_bootstrap_password(password: str) -> bool:
 
 
 def initial_admin_password():
-    """كلمة المدير الأول من البيئة، أو عشوائية تُحفظ محلياً مرة واحدة خارج الحزمة."""
-    configured = str(os.environ.get("INITIAL_ADMIN_PASSWORD") or "").strip()
+    """كلمة المدير الأول من أسرار التطبيق، أو عشوائية تُحفظ محلياً مرة واحدة خارج الحزمة."""
+    from .app_secrets import OWNER_PASSWORD_KEYS, read_secret
+
+    configured = read_secret(*OWNER_PASSWORD_KEYS)
     if configured:
         return configured
     marker = _db_path().parent / ".initial_admin_password"
@@ -123,7 +127,7 @@ def seed_trial_accounts(connection=None, password=None, overwrite=False):
             if published_or_remote_runtime():
                 raise ValueError("على المضيف العام يجب أن تكون TRIAL_PASSWORD ٨ أحرف على الأقل")
         stored = hash_password(secret)
-        owner_nid = normalize_national_id(os.environ.get("PORTAL_OWNER_NID") or "")
+        owner_nid, _owner_password, _owner_name = env_owner_credentials()
         rows = connection.execute(
             """
             SELECT national_id, name, role, specialty
@@ -229,40 +233,67 @@ def owner_nid_valid(identity: str) -> bool:
 
 
 def _raw_env_owner_nid() -> str:
-    """قيمة PORTAL_OWNER_NID كما وصلت من بيئة التشغيل (بعد توحيد الأرقام فقط)."""
-    return normalize_national_id(os.environ.get("PORTAL_OWNER_NID") or "")
+    """أفضل هوية مالك من الأسماء المدعومة (OWNER_NATIONAL_ID ثم PORTAL_OWNER_NID) بعد التطبيع."""
+    from .app_secrets import OWNER_NID_KEYS, read_secret
+
+    # فضّل أول قيمة صالحة؛ إن لم توجد أعد أول رقم خام (للتشخيص: رمز مدرسة).
+    raw_candidates: list[str] = []
+    for key in OWNER_NID_KEYS:
+        raw = normalize_national_id(read_secret(key))
+        if not raw:
+            continue
+        raw_candidates.append(raw)
+        if owner_nid_valid(raw):
+            return raw
+    return raw_candidates[0] if raw_candidates else ""
 
 
 def owner_nid_looks_like_school_code(identity: str = "") -> bool:
-    """هل قيمة PORTAL_OWNER_NID في البيئة تبدو رمز مدرسة/منظومة بدل هوية وطنية؟"""
-    nid = normalize_national_id(identity) if identity else _raw_env_owner_nid()
-    if not nid:
-        return False
-    if nid in _REJECTED_OWNER_NIDS:
-        return True
-    # مثل «1059» → ذيل 059 وطول < ١٠ (شُخّص على المضيف الحي سابقاً)
-    if len(nid) < 10 and nid.endswith("059"):
-        return True
+    """هل أي قيمة هوية خام من الأسرار تبدو رمز مدرسة/منظومة؟"""
+    if identity:
+        nid = normalize_national_id(identity)
+        if not nid:
+            return False
+        if nid in _REJECTED_OWNER_NIDS:
+            return True
+        return len(nid) < 10 and nid.endswith("059")
+    from .app_secrets import OWNER_NID_KEYS, read_secret
+
+    for key in OWNER_NID_KEYS:
+        nid = normalize_national_id(read_secret(key))
+        if not nid:
+            continue
+        if nid in _REJECTED_OWNER_NIDS:
+            return True
+        if len(nid) < 10 and nid.endswith("059"):
+            return True
     return False
 
 
 def env_owner_credentials() -> tuple[str, str, str]:
-    """هوية وكلمة واسم المالك من أسرار بيئة التشغيل فقط — بلا ملف هوية في الحزمة.
+    """هوية وكلمة واسم المالك من أسرار التطبيق فقط — بلا ملف PII في الحزمة.
 
-    - PORTAL_OWNER_NID صالحة (≥١٠ وليست رمز منظومة).
-    - INITIAL_ADMIN_PASSWORD ≥٨.
-    - PORTAL_OWNER_NAME اختياري للعرض.
+    الأسماء الجديدة (OWNER_NATIONAL_ID / OWNER_ADMIN_PASSWORD) تُفضَّل لكسر القيم العالقة
+    مثل PORTAL_OWNER_NID=1059 على بعض منصّات الحقن.
     """
+    from .app_secrets import OWNER_NAME_KEYS, OWNER_PASSWORD_KEYS, read_secret
+
     env_nid = _raw_env_owner_nid()
-    password = str(os.environ.get("INITIAL_ADMIN_PASSWORD") or "").strip()
-    display = str(os.environ.get("PORTAL_OWNER_NAME") or "").strip() or "مدير النظام"
+    password = read_secret(*OWNER_PASSWORD_KEYS)
+    display = read_secret(*OWNER_NAME_KEYS) or "مدير النظام"
     identity = env_nid if owner_nid_valid(env_nid) else ""
     return identity, password, display
 
 
 def owner_nid_source() -> str:
-    """مصدر الهوية الفعّالة: env | none (لا يُشحن PII في الحزمة)."""
-    return "env" if owner_nid_valid(_raw_env_owner_nid()) else "none"
+    """مصدر الهوية الفعّالة: اسم المفتاح المستخدم أو none."""
+    from .app_secrets import OWNER_NID_KEYS, read_secret
+
+    for key in OWNER_NID_KEYS:
+        raw = normalize_national_id(read_secret(key))
+        if owner_nid_valid(raw):
+            return key
+    return "none"
 
 
 def owner_env_ready() -> bool:
@@ -273,11 +304,20 @@ def owner_env_ready() -> bool:
 
 def owner_health_flags() -> dict:
     """إشارات جاهزية أسرار المالك لـ /health — بلا أرقام هوية ولا قيم أسرار."""
+    from .app_secrets import (
+        OWNER_NID_KEYS,
+        OWNER_PASSWORD_KEYS,
+        TRIAL_PASSWORD_KEYS,
+        secret_keys_present,
+    )
     from .runtime_env import published_or_remote_runtime
 
     identity, password, _display = env_owner_credentials()
     nid_ok = owner_nid_valid(identity)
     password_ok = len(password) >= 8
+    present = secret_keys_present(
+        list(OWNER_NID_KEYS) + list(OWNER_PASSWORD_KEYS) + list(TRIAL_PASSWORD_KEYS)
+    )
     return {
         "owner_env_ready": bool(nid_ok and password_ok),
         "owner_nid_configured": nid_ok,
@@ -286,6 +326,7 @@ def owner_health_flags() -> dict:
         "owner_nid_source": owner_nid_source(),
         "trial_password_configured": bool(trial_password_for_runtime()),
         "published_runtime": bool(published_or_remote_runtime()),
+        "secret_keys_present": present,
     }
 
 

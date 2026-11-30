@@ -78,8 +78,22 @@ def main() -> int:
         errors.append("full owner NID must be valid")
     if not owner_env_ready():
         errors.append("owner_env_ready must be true with full NID + strong password")
-    if owner_nid_source() != "env":
-        errors.append("owner_nid_source must be env when PORTAL_OWNER_NID is valid")
+    if owner_nid_source() != "PORTAL_OWNER_NID":
+        errors.append("owner_nid_source must name PORTAL_OWNER_NID when that key is valid")
+
+    # الاسم الجديد يتجاوز القيمة العالقة 1059
+    os.environ["PORTAL_OWNER_NID"] = "1059"
+    os.environ["OWNER_NATIONAL_ID"] = "1008379958"
+    os.environ["OWNER_ADMIN_PASSWORD"] = "FreshAdminPass99"
+    if not owner_env_ready():
+        errors.append("OWNER_NATIONAL_ID must override stale PORTAL_OWNER_NID=1059")
+    if owner_nid_source() != "OWNER_NATIONAL_ID":
+        errors.append("owner_nid_source must prefer OWNER_NATIONAL_ID")
+    flags = owner_health_flags()
+    if not flags.get("secret_keys_present", {}).get("OWNER_NATIONAL_ID"):
+        errors.append("secret_keys_present must flag OWNER_NATIONAL_ID")
+    os.environ.pop("OWNER_NATIONAL_ID", None)
+    os.environ.pop("OWNER_ADMIN_PASSWORD", None)
 
     clear_request_host_hint()
     if published_or_remote_runtime():

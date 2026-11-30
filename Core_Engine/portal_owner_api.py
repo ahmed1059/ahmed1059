@@ -21,11 +21,14 @@ _OWNER_OVERLAY = Path(__file__).resolve().parents[1] / "School_Data" / "private"
 
 
 def _owner_identity() -> tuple[str, str]:
-    """هوية المالك من البيئة أو overlay محلي — الحزمة العامة بلا رقم/اسم ثابت."""
-    nid = "".join(ch for ch in str(os.environ.get("PORTAL_OWNER_NID") or "") if ch.isdigit())
-    name = str(os.environ.get("PORTAL_OWNER_NAME") or "").strip()
-    if nid or name:
-        return nid, name
+    """هوية المالك من أسرار التطبيق أو overlay محلي — الحزمة العامة بلا رقم/اسم ثابت."""
+    from .access import env_owner_credentials, owner_nid_valid
+    from .app_secrets import OWNER_NAME_KEYS, read_secret
+
+    nid, _password, _display = env_owner_credentials()
+    name = read_secret(*OWNER_NAME_KEYS).strip()
+    if owner_nid_valid(nid) or name:
+        return (nid if owner_nid_valid(nid) else ""), name
     from .runtime_env import published_or_remote_runtime
 
     if published_or_remote_runtime():
