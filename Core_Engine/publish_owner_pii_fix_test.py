@@ -52,6 +52,12 @@ def main() -> int:
     access_src = (ROOT / "Core_Engine" / "access.py").read_text(encoding="utf-8")
     if "len(secret) < 8" not in access_src:
         errors.append("password minimum must be 8")
+    if "owner_identity.json" in access_src:
+        errors.append("access.py must not load a shipped owner_identity.json")
+
+    identity_path = ROOT / "config" / "owner_identity.json"
+    if identity_path.is_file():
+        errors.append("config/owner_identity.json must not ship (owner PII is env-only)")
 
     app_src = (ROOT / "Core_Engine" / "app.py").read_text(encoding="utf-8")
     backups = app_src[app_src.index("def backups_api") : app_src.index("def backups_api") + 350]
