@@ -55,7 +55,22 @@ function readNationalId() {
 })();
 
 function cleanId(value) {
-    return String(value || "").replace(/\D/g, "");
+    if (window.NationalIdMask && typeof window.NationalIdMask.digitsOnly === "function") {
+        return window.NationalIdMask.digitsOnly(value);
+    }
+    var EASTERN = "٠١٢٣٤٥٦٧٨٩";
+    var text = String(value || "");
+    var out = "";
+    for (var i = 0; i < text.length; i += 1) {
+        var ch = text.charAt(i);
+        var east = EASTERN.indexOf(ch);
+        if (east >= 0) {
+            out += String(east);
+        } else if (ch >= "0" && ch <= "9") {
+            out += ch;
+        }
+    }
+    return out;
 }
 
 function showPasswordChange(person) {
