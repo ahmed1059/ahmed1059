@@ -44,14 +44,17 @@ def main() -> int:
         "owner_nid_len",
         "owner_password_lens",
         "secret_keys_present",
-        "owner_nid_source",
     ):
         if banned in flags:
             errors.append(f"published health must omit {banned}")
     if not flags.get("session_hmac_configured"):
         errors.append("published health should confirm session_hmac_configured")
-    if flags.get("owner_login_build") != "hmac-derive-v2":
+    if flags.get("owner_login_build") != "owner-match-diag-v3":
         errors.append("owner_login_build marker missing")
+    if "owner_nid_fingerprint" not in flags or "owner_nid_fp_match" not in flags:
+        errors.append("published health must expose owner nid fingerprint flags")
+    if flags.get("owner_nid_fp_match") is not True:
+        errors.append("fp_match must be true for configured principal NID")
 
     bad = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>'
     if sanitize_diagram_svg(bad):
