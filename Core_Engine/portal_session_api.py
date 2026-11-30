@@ -187,19 +187,21 @@ def _portal_login_enabled() -> bool:
 
 
 def _secret() -> str:
-    """مفتاح توقيع بطاقة QR — من الأسرار فقط؛ يفشل في النشر إن غاب، بلا قيمة افتراضية ثابتة."""
+    """مفتاح توقيع بطاقة QR — من PORTAL_HMAC_SECRET فقط على النشر؛ بلا مشاركة كلمة المدير."""
     import os
 
     global _local_ephemeral_secret
-    configured = str(
-        os.environ.get("PORTAL_HMAC_SECRET") or os.environ.get("INITIAL_ADMIN_PASSWORD") or ""
-    ).strip()
-    if configured and configured not in _WEAK_PORTAL_DEFAULTS:
-        return configured
-    if configured in _WEAK_PORTAL_DEFAULTS - {""}:
+    hmac_secret = str(os.environ.get("PORTAL_HMAC_SECRET") or "").strip()
+    if hmac_secret and hmac_secret not in _WEAK_PORTAL_DEFAULTS:
+        return hmac_secret
+    if hmac_secret in _WEAK_PORTAL_DEFAULTS - {""}:
         raise RuntimeError("مفتاح بوابة الطالب الافتراضي مرفوض. عيّن PORTAL_HMAC_SECRET.")
     if _published_or_remote_runtime():
         raise RuntimeError("PORTAL_HMAC_SECRET مطلوب في بيئة النشر.")
+    # محلياً فقط: إن غاب HMAC يُسمح بكلمة المدير للاختبار، وإلا مفتاح عشوائي للجلسة.
+    local_fallback = str(os.environ.get("INITIAL_ADMIN_PASSWORD") or "").strip()
+    if local_fallback and local_fallback not in _WEAK_PORTAL_DEFAULTS:
+        return local_fallback
     if _local_ephemeral_secret is None:
         _local_ephemeral_secret = secrets.token_urlsafe(32)
     return _local_ephemeral_secret
