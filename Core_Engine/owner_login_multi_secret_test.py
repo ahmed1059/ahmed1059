@@ -47,7 +47,7 @@ def main() -> int:
         errors.append("public health must not expose nid_tail or password_lens")
     if flags.get("owner_password_aliases_agree") is not False:
         errors.append("aliases_agree must be false when passwords differ (local diagnostics)")
-    if flags.get("owner_login_build") != "multi-secret-match-v1":
+    if flags.get("owner_login_build") != "hmac-derive-v2":
         errors.append("owner_login_build marker missing")
     if not flags.get("owner_env_ready"):
         errors.append("owner_env_ready should be true")
