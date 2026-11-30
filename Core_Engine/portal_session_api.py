@@ -296,6 +296,7 @@ class ParentLoginBody(BaseModel):
     phone: str = ""
     student_national_id: str = ""
     student_nid_tail: str = ""
+    family_pin: str = ""
 
 
 class StartChallengeBody(BaseModel):
@@ -673,8 +674,15 @@ def _public_question(q: dict) -> dict:
         "passage_text": q.get("passage_text") or "",
     }
     if q.get("diagram_svg"):
-        out["diagram_svg"] = q.get("diagram_svg")
-        out["diagram_alt"] = q.get("diagram_alt") or "شكل توضيحي للسؤال"
+        try:
+            from .nafs_visual_integrity import sanitize_diagram_svg
+
+            safe_svg = sanitize_diagram_svg(q.get("diagram_svg") or "")
+        except Exception:
+            safe_svg = ""
+        if safe_svg:
+            out["diagram_svg"] = safe_svg
+            out["diagram_alt"] = q.get("diagram_alt") or "شكل توضيحي للسؤال"
     if q.get("grade_root"):
         out["grade_root"] = q.get("grade_root")
     if q.get("rescue"):
@@ -748,19 +756,13 @@ def portal_login_student(body: StudentLoginBody):
 
         student = None
         if qr:
+            # فهرس QR فقط — بلا مسح جدول الطلاب كاملاً (منع استنزاف الموارد بـ QR مزوّر)
             row = connection.execute(
                 "SELECT student_nid FROM portal_qr_passes WHERE UPPER(pass_code) = ? LIMIT 1",
                 (qr,),
             ).fetchone()
             if row:
                 student = find_student(connection, row[0])
-            else:
-                for cand in connection.execute(
-                    "SELECT national_id FROM noor_students WHERE COALESCE(is_deleted,0)=0"
-                ):
-                    if _qr_code_for(cand[0]) == qr:
-                        student = find_student(connection, cand[0])
-                        break
             if student and nid and western_digits(student["national_id"]) != nid:
                 student = None
         elif nid:
@@ -832,9 +834,34 @@ def portal_login_student(body: StudentLoginBody):
         connection.close()
 
 
+def _family_pin_ok(presented: str) -> bool:
+    """على النشر العام يلزم PORTAL_FAMILY_PIN (≥٦)؛ محلياً يُقبل غيابه."""
+    from .app_secrets import FAMILY_PIN_KEYS, read_secret
+
+    expected = str(read_secret(*FAMILY_PIN_KEYS) or "").strip()
+    attempt = str(presented or "").strip()
+    if _published_or_remote_runtime():
+        if len(expected) < 6:
+            return False
+        if len(attempt) != len(expected):
+            return False
+        try:
+            return secrets.compare_digest(attempt, expected)
+        except (TypeError, ValueError):
+            return False
+    if not expected:
+        return True
+    if len(attempt) != len(expected):
+        return False
+    try:
+        return secrets.compare_digest(attempt, expected)
+    except (TypeError, ValueError):
+        return False
+
+
 @router.post("/api/portal/login/parent")
 def portal_login_parent(body: ParentLoginBody):
-    """دخول ولي الأمر: جوال + هوية ابن + تأكيد آخر ٤ من هوية الابن."""
+    """دخول ولي الأمر: جوال + هوية ابن كاملة (≥١٠) + رمز أسرة على النشر العام."""
     if not _portal_login_enabled():
         raise HTTPException(
             status_code=403,
@@ -849,10 +876,19 @@ def portal_login_parent(body: ParentLoginBody):
         throttle_key = f"parent:{phone_norm or child_nid or 'anon'}"
         _portal_throttle_guard(connection, throttle_key)
 
+        if not _family_pin_ok(body.family_pin):
+            _portal_throttle_fail(connection, throttle_key)
+            connection.commit()
+            raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة.")
+
         kids = children_by_phone(connection, body.phone)
         matched = [kid for kid in kids if western_digits(kid.get("national_id") or "") == child_nid]
-        tail_ok = len(nid_tail) == 4 and child_nid.endswith(nid_tail)
-        if not phone_norm or not child_nid or not matched or not tail_ok:
+        # هوية الابن ≥١٠؛ آخر ٤ اختيارية للتأكيد فقط ولا تكفي وحدها
+        nid_ok = len(child_nid) >= 10
+        tail_ok = True
+        if nid_tail:
+            tail_ok = len(nid_tail) == 4 and child_nid.endswith(nid_tail)
+        if not phone_norm or not nid_ok or not matched or not tail_ok:
             _portal_throttle_fail(connection, throttle_key)
             connection.commit()
             raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة.")

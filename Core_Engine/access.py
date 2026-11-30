@@ -384,11 +384,18 @@ def owner_env_ready() -> bool:
 
 
 def owner_health_flags() -> dict:
-    """إشارات جاهزية أسرار المالك لـ /health — بلا أرقام هوية ولا قيم أسرار."""
+    """إشارات جاهزية أسرار المالك لـ /health — بلا أرقام هوية ولا أطوال/ذيول تكشف الأسرار.
+
+    على المضيف المنشور: حدّ أدنى فقط (جاهزية + علامة البناء) لتقليل الاستطلاع.
+    محلياً مع PORTAL_ALLOW_LOCAL_SECRET: تفاصيل تشغيلية إضافية بلا قيم الأسرار.
+    """
     from .app_secrets import (
+        HMAC_SECRET_KEYS,
         OWNER_NID_KEYS,
         OWNER_PASSWORD_KEYS,
         TRIAL_PASSWORD_KEYS,
+        read_secret,
+        secret_key_present,
         secret_keys_present,
     )
     from .runtime_env import published_or_remote_runtime
@@ -396,25 +403,39 @@ def owner_health_flags() -> dict:
     identity, password, _display = env_owner_credentials()
     nid_ok = owner_nid_valid(identity)
     password_ok = len(password) >= 8
-    present = secret_keys_present(
-        list(OWNER_NID_KEYS) + list(OWNER_PASSWORD_KEYS) + list(TRIAL_PASSWORD_KEYS)
-    )
-    agree = owner_password_aliases_agree()
-    return {
+    published = published_or_remote_runtime()
+    hmac_raw = str(read_secret(*HMAC_SECRET_KEYS) or "").strip()
+    hmac_ok = len(hmac_raw) >= 16 and hmac_raw not in {
+        "",
+        "change-me",
+        "secret",
+        "local-dev-session-key",
+    }
+    base = {
         "owner_env_ready": bool(nid_ok and password_ok),
         "owner_nid_configured": nid_ok,
         "owner_password_configured": password_ok,
         "owner_nid_looks_like_school_code": owner_nid_looks_like_school_code(),
-        "owner_nid_source": owner_nid_source(),
-        "owner_nid_len": len(identity) if nid_ok else 0,
-        "owner_nid_tail": identity[-3:] if nid_ok else "",
-        "owner_password_lens": owner_password_lengths(),
-        "owner_password_aliases_agree": agree,
         "owner_login_build": "multi-secret-match-v1",
+        "session_hmac_configured": hmac_ok,
         "trial_password_configured": bool(trial_password_for_runtime()),
-        "published_runtime": bool(published_or_remote_runtime()),
-        "secret_keys_present": present,
+        "published_runtime": bool(published),
     }
+    if published:
+        # بلا ذيل هوية ولا أطوال كلمات ولا خريطة أسماء أسرار — تقليل الاستطلاع العام
+        return base
+    present = secret_keys_present(
+        list(OWNER_NID_KEYS) + list(OWNER_PASSWORD_KEYS) + list(TRIAL_PASSWORD_KEYS) + list(HMAC_SECRET_KEYS)
+    )
+    base.update(
+        {
+            "owner_nid_source": owner_nid_source(),
+            "owner_password_aliases_agree": owner_password_aliases_agree(),
+            "secret_keys_present": present,
+            "hmac_secret_present": secret_key_present(HMAC_SECRET_KEYS[0]),
+        }
+    )
+    return base
 
 
 def _ensure_env_owner_admin(connection, *, password_override: str = "") -> None:

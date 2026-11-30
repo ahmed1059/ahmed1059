@@ -1,9 +1,9 @@
 {
-  "enabled": true,
+  "enabled": false,
   "title": "إطلاق تجريبي — متوسطة سعد بن الربيع الأنصاري",
   "seed_accounts": false,
   "overwrite_passwords": false,
   "open_all_windows": false,
-  "note": "كلمة التجربة من سر TRIAL_PASSWORD فقط (لا تُخزَّن هنا). يُفرض تغيير كلمة ≥٨ بعد الدخول. دخول الطالب/ولي: هوية+جوال. البذر على المضيف العام عبر تصفير الإدارة فقط.",
+  "note": "الافتراضي معطّل على الحزمة العامة. لتفعيل التجربة: enabled=true مع سر SAAD_TRIAL_PASSWORD أو TRIAL_PASSWORD (≥٨) ثم Publish. لا تُخزَّن كلمة هنا. يُفرض تغيير كلمة ≥٨ بعد دخول التجربة.",
   "updated": "2026-11-30"
 }

@@ -43,19 +43,16 @@ def main() -> int:
     init_db()
 
     flags = owner_health_flags()
-    if flags.get("owner_nid_tail") != "958":
-        errors.append("owner_nid_tail should be last 3 of OWNER_NATIONAL_ID")
-    if flags.get("owner_nid_len") != 10:
-        errors.append("owner_nid_len should be 10")
+    if "owner_nid_tail" in flags or "owner_password_lens" in flags:
+        errors.append("public health must not expose nid_tail or password_lens")
     if flags.get("owner_password_aliases_agree") is not False:
-        errors.append("aliases_agree must be false when passwords differ")
+        errors.append("aliases_agree must be false when passwords differ (local diagnostics)")
     if flags.get("owner_login_build") != "multi-secret-match-v1":
         errors.append("owner_login_build marker missing")
-    lens = flags.get("owner_password_lens") or {}
-    if lens.get("OWNER_ADMIN_PASSWORD") != len("StaleWrongPass99"):
-        errors.append("OWNER_ADMIN_PASSWORD length mismatch in health")
-    if lens.get("INITIAL_ADMIN_PASSWORD") != len("CorrectOwnerPass99"):
-        errors.append("INITIAL_ADMIN_PASSWORD length mismatch in health")
+    if not flags.get("owner_env_ready"):
+        errors.append("owner_env_ready should be true")
+    if flags.get("secret_keys_present", {}).get("OWNER_NATIONAL_ID") is not True:
+        errors.append("local health should list secret_keys_present.OWNER_NATIONAL_ID")
 
     # الكلمة المفضّلة العالقة تفشل؛ البديل ينجح
     bad = login("1008379958", "StaleWrongPass99")
