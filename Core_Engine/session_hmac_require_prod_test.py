@@ -62,7 +62,7 @@ def main() -> int:
     if not parse_signed_session_token(tok):
         errors.append("local signed token must parse with ephemeral key")
 
-    # نشر بلا HMAC: لا مفتاح — ارفض s1
+    # نشر بلا HMAC محقون لكن أسرار مالك جاهزة → اشتقاق آمن (hmac-derive-v2)
     for key in list(sys.modules):
         if key == "Core_Engine" or key.startswith("Core_Engine."):
             del sys.modules[key]
@@ -72,15 +72,41 @@ def main() -> int:
     import Core_Engine.access as access
 
     access._local_ephemeral_session_hmac = None
-    if access._session_signing_key() is not None:
-        errors.append("published runtime without PORTAL_HMAC_SECRET must return None signing key")
-    opaque = access.mint_session_token("1008379958", limited=0)
+    if access._session_signing_key() is None:
+        errors.append("published without injected HMAC but owner-ready must derive signing key")
+    derived_tok = access.mint_session_token("1008379958", limited=0)
+    if not derived_tok.startswith("s1."):
+        errors.append("derived_owner path must mint s1 tokens on published host")
+    if not access.parse_signed_session_token(derived_tok):
+        errors.append("derived_owner s1 token must parse")
+    flags = access.owner_health_flags()
+    if not flags.get("session_hmac_configured"):
+        errors.append("health must report session_hmac_configured with derived_owner")
+    if flags.get("session_hmac_source") != "derived_owner":
+        errors.append("session_hmac_source must be derived_owner when HMAC env missing")
+
+    # نشر بلا HMAC وبلا أسرار مالك → لا مفتاح
+    for key in list(sys.modules):
+        if key == "Core_Engine" or key.startswith("Core_Engine."):
+            del sys.modules[key]
+    os.environ.pop("OWNER_NATIONAL_ID", None)
+    os.environ.pop("OWNER_ADMIN_PASSWORD", None)
+    os.environ.pop("PORTAL_HMAC_SECRET", None)
+    import Core_Engine.access as access_bare
+
+    access_bare._local_ephemeral_session_hmac = None
+    if access_bare._session_signing_key() is not None:
+        errors.append("published without HMAC and without owner secrets must return None")
+    opaque = access_bare.mint_session_token("1008379958", limited=0)
     if opaque.startswith("s1."):
-        errors.append("published without HMAC must not mint s1 tokens")
-    # رمز s1 قديم بمفتاح معروف يجب أن يُرفض
+        errors.append("published without material must not mint s1 tokens")
     forged = "s1." + "AAAA" + "." + ("0" * 40)
-    if access.parse_signed_session_token(forged) is not None:
-        errors.append("published without HMAC must reject all s1 tokens")
+    if access_bare.parse_signed_session_token(forged) is not None:
+        errors.append("published without material must reject all s1 tokens")
+
+    # أعد أسرار المالك للمسارات التالية
+    os.environ["OWNER_NATIONAL_ID"] = "1008379958"
+    os.environ["OWNER_ADMIN_PASSWORD"] = "OwnerSecret99xx"
 
     # نشر مع HMAC بطول ٩ (بعد #137): يجب أن يوقّع
     os.environ["PORTAL_HMAC_SECRET"] = "HmacNine!"
@@ -96,7 +122,7 @@ def main() -> int:
     if not short_tok.startswith("s1."):
         errors.append("HMAC length 9 must mint s1 token")
 
-    # نشر مع HMAC قوي: s1 يعمل، ولا يكفي OWNER_ADMIN_PASSWORD وحده
+    # نشر مع HMAC قوي: s1 يعمل من السر المحقون
     os.environ["PORTAL_HMAC_SECRET"] = "unit-test-portal-hmac-secret-32chars"
     for key in list(sys.modules):
         if key == "Core_Engine" or key.startswith("Core_Engine."):
@@ -111,8 +137,10 @@ def main() -> int:
         errors.append("published with HMAC must mint s1 token")
     if not access2.parse_signed_session_token(good):
         errors.append("published HMAC token must parse")
+    if access2.owner_health_flags().get("session_hmac_source") != "PORTAL_HMAC_SECRET":
+        errors.append("strong PORTAL_HMAC_SECRET must be health source")
 
-    # ضعف السر
+    # ضعف السر المحقون → يسقط للاشتقاق من المالك (لا ثابت ضعيف)
     os.environ["PORTAL_HMAC_SECRET"] = "local-dev-session-key"
     for key in list(sys.modules):
         if key == "Core_Engine" or key.startswith("Core_Engine."):
@@ -120,8 +148,10 @@ def main() -> int:
     import Core_Engine.access as access3
 
     access3._local_ephemeral_session_hmac = None
-    if access3._session_signing_key() is not None:
-        errors.append("weak/default HMAC material must be rejected on published runtime")
+    if access3._session_signing_key() is None:
+        errors.append("weak injected HMAC must fall back to derived_owner when owner ready")
+    if access3.owner_health_flags().get("session_hmac_source") != "derived_owner":
+        errors.append("weak HMAC health source must be derived_owner")
 
     # دخول المالك ما زال ينجح مع HMAC
     os.environ["PORTAL_HMAC_SECRET"] = "unit-test-portal-hmac-secret-32chars"

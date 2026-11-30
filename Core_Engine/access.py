@@ -408,30 +408,11 @@ def owner_env_ready() -> bool:
     return owner_nid_valid(identity) and len(password) >= 8
 
 
-def owner_health_flags() -> dict:
-    """إشارات جاهزية أسرار المالك لـ /health — بلا أرقام هوية ولا أطوال/ذيول تكشف الأسرار.
+def _session_hmac_status() -> dict:
+    """تشخيص مادة توقيع الجلسة بلا كشف القيم: مصدر + جاهزية + سبب الفشل."""
+    from .app_secrets import HMAC_SECRET_KEYS, read_secret, secret_key_present
 
-    على المضيف المنشور: حدّ أدنى فقط (جاهزية + علامة البناء) لتقليل الاستطلاع.
-    محلياً مع PORTAL_ALLOW_LOCAL_SECRET: تفاصيل تشغيلية إضافية بلا قيم الأسرار.
-    """
-    from .app_secrets import (
-        HMAC_SECRET_KEYS,
-        OWNER_NID_KEYS,
-        OWNER_PASSWORD_KEYS,
-        TRIAL_PASSWORD_KEYS,
-        read_secret,
-        secret_key_present,
-        secret_keys_present,
-    )
-    from .runtime_env import published_or_remote_runtime
-
-    identity, password, _display = env_owner_credentials()
-    nid_ok = owner_nid_valid(identity)
-    password_ok = len(password) >= 8
-    published = published_or_remote_runtime()
-    hmac_raw = _normalize_secret_text(read_secret(*HMAC_SECRET_KEYS))
-    # ≥٨ كافٍ للتوقيع (١٦ مُستحسن)؛ يرفض القيم الضعيفة المعروفة فقط
-    hmac_ok = len(hmac_raw) >= 8 and hmac_raw not in {
+    weak = {
         "",
         "change-me",
         "secret",
@@ -442,18 +423,76 @@ def owner_health_flags() -> dict:
         "test",
         "dev",
     }
+    any_key_present = False
+    source = "none"
+    fail_reason = "missing"
+    for key in HMAC_SECRET_KEYS:
+        if secret_key_present(key):
+            any_key_present = True
+        raw = _normalize_secret_text(read_secret(key))
+        if not raw:
+            continue
+        if raw in weak:
+            fail_reason = "weak_default"
+            continue
+        if len(raw) < 8:
+            fail_reason = "too_short"
+            continue
+        source = key
+        fail_reason = "ok"
+        break
+    if fail_reason != "ok":
+        # اشتقاق آمن من أسرار المالك عند غياب HMAC المحقون (موافقة: safe derived secret)
+        derived = _derived_owner_session_material()
+        if derived:
+            source = "derived_owner"
+            fail_reason = "ok"
+        elif not any_key_present and fail_reason == "missing":
+            fail_reason = "missing"
+    return {
+        "session_hmac_configured": fail_reason == "ok",
+        "session_hmac_source": source,
+        "session_hmac_key_present": any_key_present,
+        "session_hmac_fail_reason": fail_reason,
+    }
+
+
+def owner_health_flags() -> dict:
+    """إشارات جاهزية أسرار المالك لـ /health — بلا أرقام هوية ولا أطوال/ذيول تكشف الأسرار.
+
+    على المضيف المنشور: حدّ أدنى + تشخيص HMAC (مصدر/سبب بلا قيم).
+    محلياً: تفاصيل تشغيلية إضافية بلا قيم الأسرار.
+    """
+    from .app_secrets import (
+        HMAC_SECRET_KEYS,
+        OWNER_NID_KEYS,
+        OWNER_PASSWORD_KEYS,
+        TRIAL_PASSWORD_KEYS,
+        secret_key_present,
+        secret_keys_present,
+    )
+    from .runtime_env import published_or_remote_runtime
+
+    identity, password, _display = env_owner_credentials()
+    nid_ok = owner_nid_valid(identity)
+    password_ok = len(password) >= 8
+    published = published_or_remote_runtime()
+    hmac_status = _session_hmac_status()
     base = {
         "owner_env_ready": bool(nid_ok and password_ok),
         "owner_nid_configured": nid_ok,
         "owner_password_configured": password_ok,
         "owner_nid_looks_like_school_code": owner_nid_looks_like_school_code(),
-        "owner_login_build": "multi-secret-match-v1",
-        "session_hmac_configured": hmac_ok,
+        "owner_login_build": "hmac-derive-v2",
+        "session_hmac_configured": hmac_status["session_hmac_configured"],
+        "session_hmac_source": hmac_status["session_hmac_source"],
+        "session_hmac_fail_reason": hmac_status["session_hmac_fail_reason"],
         "trial_password_configured": bool(trial_password_for_runtime()),
         "published_runtime": bool(published),
     }
     if published:
-        # بلا ذيل هوية ولا أطوال كلمات ولا خريطة أسماء أسرار — تقليل الاستطلاع العام
+        # تشخيص HMAC فقط (أسماء/أسباب) — بلا أطوال كلمات أو ذيول هوية
+        base["session_hmac_key_present"] = hmac_status["session_hmac_key_present"]
         return base
     present = secret_keys_present(
         list(OWNER_NID_KEYS) + list(OWNER_PASSWORD_KEYS) + list(TRIAL_PASSWORD_KEYS) + list(HMAC_SECRET_KEYS)
@@ -463,7 +502,8 @@ def owner_health_flags() -> dict:
             "owner_nid_source": owner_nid_source(),
             "owner_password_aliases_agree": owner_password_aliases_agree(),
             "secret_keys_present": present,
-            "hmac_secret_present": secret_key_present(HMAC_SECRET_KEYS[0]),
+            "hmac_secret_present": any(secret_key_present(k) for k in HMAC_SECRET_KEYS),
+            "session_hmac_key_present": hmac_status["session_hmac_key_present"],
         }
     )
     return base
@@ -571,11 +611,31 @@ _local_ephemeral_session_hmac: bytes | None = None
 _SESSION_KEY_CONTEXT = b"saad-staff-session-v1"
 
 
+def _derived_owner_session_material() -> str:
+    """اشتقاق آمن من هوية+كلمة المالك عندما لا يُحقن PORTAL_HMAC_SECRET في بيئة المضيف.
+
+    ليس مفتاحاً ثابتاً في المصدر — مادة ٦٤ hex من HMAC-SHA256. يفعّل جلسات s1.*
+    متى كان owner_env_ready دون الاعتماد على حقن HMAC المنفصل.
+    """
+    identity, password, _display = env_owner_credentials()
+    if not owner_nid_valid(identity) or len(password) < 8:
+        return ""
+    return hmac.new(
+        b"saad-session-hmac-derive-v1",
+        f"{identity}\n{password}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
 def _session_hmac_material() -> str:
-    """PORTAL_HMAC_SECRET فقط — لا كلمة مالك ولا مفتاح ثابت في الحزمة."""
+    """أفضل مادة توقيع: مفاتيح HMAC المحقونة ثم اشتقاق من أسرار المالك — بلا ثابت في الحزمة."""
     from .app_secrets import HMAC_SECRET_KEYS, read_secret
 
-    return str(read_secret(*HMAC_SECRET_KEYS) or "").strip()
+    for key in HMAC_SECRET_KEYS:
+        raw = _normalize_secret_text(read_secret(key))
+        if raw and raw not in _WEAK_SESSION_HMAC_DEFAULTS and len(raw) >= 8:
+            return raw
+    return _derived_owner_session_material()
 
 
 def _derive_session_signing_key(material: str) -> bytes:
@@ -588,16 +648,15 @@ def _derive_session_signing_key(material: str) -> bytes:
 
 
 def _session_signing_key() -> bytes | None:
-    """مفتاح توقيع الجلسة للإنتاج من PORTAL_HMAC_SECRET؛ يرفض الافتراضات الثابتة.
+    """مفتاح توقيع الجلسة: HMAC محقون أو مشتق من المالك؛ يرفض الافتراضات الثابتة.
 
-    على المضيف المنشور: بلا سر إنتاج صالح → None (تُرفض رموز s1.*).
-    محلياً فقط: مفتاح عشوائي لعملية التشغيل إن غاب السر (ليس ثابتاً في المصدر).
+    على المضيف المنشور: بلا مادة صالحة → None (تُرفض رموز s1.*؛ الدخول يصدر رمزاً عشوائياً).
+    محلياً فقط: مفتاح عشوائي لعملية التشغيل إن غابت المادة.
     """
     from .runtime_env import published_or_remote_runtime
 
     global _local_ephemeral_session_hmac
-    material = _normalize_secret_text(_session_hmac_material())
-    # عتبة ٨: بعض عمليات الربط تضع HMAC بطول كلمة المالك (≥٨)؛ ١٦ مُستحسن في الوثائق
+    material = _session_hmac_material()
     if material and material not in _WEAK_SESSION_HMAC_DEFAULTS and len(material) >= 8:
         return _derive_session_signing_key(material)
     if published_or_remote_runtime():
@@ -611,7 +670,7 @@ def mint_session_token(national_id: str, *, limited: int = 0) -> str:
     """يُصدر رمز جلسة موقّعاً عند توفر مفتاح إنتاج؛ وإلا رمزاً عشوائياً يعتمد على auth_sessions."""
     signing_key = _session_signing_key()
     if signing_key is None:
-        # نشر بلا PORTAL_HMAC_SECRET: لا s1 مزوّر — جلسة قاعدة فقط.
+        # نشر بلا مادة توقيع (لا HMAC محقون ولا اشتقاق مالك): جلسة قاعدة فقط.
         return secrets.token_urlsafe(32)
     nid = normalize_national_id(national_id)
     created = _utc_now().isoformat()

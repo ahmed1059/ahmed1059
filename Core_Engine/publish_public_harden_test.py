@@ -50,7 +50,7 @@ def main() -> int:
             errors.append(f"published health must omit {banned}")
     if not flags.get("session_hmac_configured"):
         errors.append("published health should confirm session_hmac_configured")
-    if flags.get("owner_login_build") != "multi-secret-match-v1":
+    if flags.get("owner_login_build") != "hmac-derive-v2":
         errors.append("owner_login_build marker missing")
 
     bad = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>'
