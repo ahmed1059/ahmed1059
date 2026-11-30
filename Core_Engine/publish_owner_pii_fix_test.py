@@ -40,10 +40,13 @@ def main() -> int:
     owner_src = (ROOT / "Core_Engine" / "portal_owner_api.py").read_text(encoding="utf-8")
     if "def _owner_identity" not in owner_src:
         errors.append("portal_owner_api must load owner from env/overlay")
-    if "PORTAL_OWNER_NID" not in owner_src:
-        errors.append("PORTAL_OWNER_NID env expected")
+    if "env_owner_credentials" not in owner_src and "OWNER_NATIONAL_ID" not in owner_src:
+        errors.append("portal_owner_api must resolve owner via env_owner_credentials/app secrets")
     if "owner_nid TEXT NOT NULL DEFAULT ''" not in owner_src:
         errors.append("schema default owner_nid must be empty")
+    secrets_src = (ROOT / "Core_Engine" / "app_secrets.py").read_text(encoding="utf-8")
+    if "OWNER_NATIONAL_ID" not in secrets_src or "PORTAL_OWNER_NID" not in secrets_src:
+        errors.append("app_secrets must list OWNER_NATIONAL_ID and PORTAL_OWNER_NID")
 
     db_src = (ROOT / "Core_Engine" / "database.py").read_text(encoding="utf-8")
     if 'OFFICIAL_PRINCIPAL_NAME = ""' not in db_src and "OFFICIAL_PRINCIPAL_NAME = ''" not in db_src:
