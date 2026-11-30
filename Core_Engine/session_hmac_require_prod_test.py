@@ -82,8 +82,10 @@ def main() -> int:
     flags = access.owner_health_flags()
     if not flags.get("session_hmac_configured"):
         errors.append("health must report session_hmac_configured with derived_owner")
-    if flags.get("session_hmac_source") != "derived_owner":
-        errors.append("session_hmac_source must be derived_owner when HMAC env missing")
+    if "session_hmac_source" in flags:
+        errors.append("published health must omit session_hmac_source")
+    if access._session_hmac_status().get("session_hmac_source") != "derived_owner":
+        errors.append("internal status source must be derived_owner when HMAC env missing")
 
     # نشر بلا HMAC وبلا أسرار مالك → لا مفتاح
     for key in list(sys.modules):
@@ -137,8 +139,8 @@ def main() -> int:
         errors.append("published with HMAC must mint s1 token")
     if not access2.parse_signed_session_token(good):
         errors.append("published HMAC token must parse")
-    if access2.owner_health_flags().get("session_hmac_source") != "PORTAL_HMAC_SECRET":
-        errors.append("strong PORTAL_HMAC_SECRET must be health source")
+    if access2._session_hmac_status().get("session_hmac_source") != "PORTAL_HMAC_SECRET":
+        errors.append("strong PORTAL_HMAC_SECRET must be internal status source")
 
     # ضعف السر المحقون → يسقط للاشتقاق من المالك (لا ثابت ضعيف)
     os.environ["PORTAL_HMAC_SECRET"] = "local-dev-session-key"
@@ -150,8 +152,8 @@ def main() -> int:
     access3._local_ephemeral_session_hmac = None
     if access3._session_signing_key() is None:
         errors.append("weak injected HMAC must fall back to derived_owner when owner ready")
-    if access3.owner_health_flags().get("session_hmac_source") != "derived_owner":
-        errors.append("weak HMAC health source must be derived_owner")
+    if access3._session_hmac_status().get("session_hmac_source") != "derived_owner":
+        errors.append("weak HMAC internal status source must be derived_owner")
 
     # دخول المالك ما زال ينجح مع HMAC
     os.environ["PORTAL_HMAC_SECRET"] = "unit-test-portal-hmac-secret-32chars"

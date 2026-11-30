@@ -1,5 +1,4 @@
 var pendingPerson = null;
-var cachedOwnerHealth = null;
 
 function armMaskedSecret(input) {
     if (!input) {
@@ -200,17 +199,6 @@ function showRoles(person) {
     panel.hidden = false;
 }
 
-function ownerLoginHint(detail) {
-    var health = cachedOwnerHealth || {};
-    if (health.owner_nid_fp_match === false && health.owner_env_ready) {
-        return "رقم الهوية في الأسرار (OWNER_NATIONAL_ID) لا يطابق هوية مالك المنظومة. صحّح القيمة في Apps → Secrets ثم Publish.";
-    }
-    if (health.owner_nid_fp_match === true && health.owner_password_configured) {
-        return "كلمة المرور لا تطابق OWNER_ADMIN_PASSWORD أو INITIAL_ADMIN_PASSWORD المحفوظة (≥٨). راجع Apps → Secrets ثم Publish.";
-    }
-    return detail || "رقم الهوية أو كلمة المرور غير صحيحة";
-}
-
 document.getElementById("login-form").addEventListener("submit", function (event) {
     event.preventDefault();
     var message = document.getElementById("login-message");
@@ -232,11 +220,7 @@ document.getElementById("login-form").addEventListener("submit", function (event
     }).then(function (response) {
         return response.json().then(function (payload) {
             if (!response.ok) {
-                var detail = payload.detail || "تعذر الدخول";
-                if (response.status === 401) {
-                    throw new Error(ownerLoginHint(detail));
-                }
-                throw new Error(detail);
+                throw new Error(payload.detail || "تعذر الدخول");
             }
             return payload;
         });
@@ -271,29 +255,20 @@ Promise.all([
 ]).then(function (pair) {
     var trial = pair[0];
     var health = pair[1] || {};
-    cachedOwnerHealth = health;
     var banner = document.getElementById("trial-banner");
     if (!banner) {
         return;
     }
     if (health.owner_env_ready === false) {
         banner.hidden = false;
-        if (health.owner_nid_looks_like_school_code) {
-            banner.textContent =
-                "قيمة هوية المالك في الأسرار تبدو رمز منظومة (١٠٥٩). عيّن OWNER_NATIONAL_ID = الهوية الوطنية كاملة (١٠ أرقام) و OWNER_ADMIN_PASSWORD (≥٨) في Apps → Secrets، ثم Publish. المنسوبون: SAAD_TRIAL_PASSWORD أو TRIAL_PASSWORD.";
-        } else if (health.owner_password_configured === false) {
-            banner.textContent =
-                "أسرار المالك غير جاهزة: عيّن OWNER_NATIONAL_ID و OWNER_ADMIN_PASSWORD (≥٨) في Apps → Secrets ثم Publish (تتجاوز الأسماء القديمة العالقة). المنسوبون: SAAD_TRIAL_PASSWORD.";
-        } else {
-            banner.textContent =
-                "أسرار المالك غير مكتملة. راجع Apps → Secrets: OWNER_NATIONAL_ID و OWNER_ADMIN_PASSWORD.";
-        }
+        banner.textContent =
+            "أسرار المالك غير جاهزة على المضيف. عيّن OWNER_NATIONAL_ID (١٠ أرقام) و OWNER_ADMIN_PASSWORD (≥٨) في Apps → Secrets ثم Publish. المنسوبون: SAAD_TRIAL_PASSWORD.";
         return;
     }
-    if (health.owner_nid_fp_match === false) {
+    if (health.session_hmac_configured === false) {
         banner.hidden = false;
         banner.textContent =
-            "OWNER_NATIONAL_ID المحقون لا يطابق هوية مالك المنظومة. حدّث السر في Apps → Secrets إلى الهوية الوطنية الكاملة ثم Publish. PORTAL_OWNER_NID=١٠٥٩ يُتجاهل إن وُجدت هوية صالحة أخرى.";
+            "توقيع الجلسة غير جاهز. عيّن PORTAL_HMAC_SECRET (≥٨) في Apps → Secrets أو تأكد من أسرار المالك ثم Publish.";
         return;
     }
     if (!trial || !trial.enabled) {

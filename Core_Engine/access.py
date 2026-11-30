@@ -291,20 +291,6 @@ def _normalize_secret_text(value: str) -> str:
     return text.translate(_EASTERN_TO_ASCII)
 
 
-# بصمة sha256[:12] لهوية مالك المنظومة المعتمدة — بلا تضمين رقم الهوية في المصدر.
-_OWNER_NID_FP_EXPECTED = "b89972e05a95"
-
-
-def _owner_nid_fingerprint(identity: str = "") -> str:
-    """بصمة قصيرة للهوية الفعّالة (أو المعطاة) للتشخيص بلا كشف الرقم."""
-    nid = normalize_national_id(identity) if identity else ""
-    if not nid:
-        nid = normalize_national_id(_raw_env_owner_nid())
-    if not nid:
-        return ""
-    return hashlib.sha256(nid.encode("utf-8")).hexdigest()[:12]
-
-
 def env_owner_credentials() -> tuple[str, str, str]:
     """هوية وكلمة واسم المالك من أسرار التطبيق فقط — بلا ملف PII في الحزمة.
 
@@ -385,14 +371,6 @@ def match_owner_env_login(national_id: str, password: str) -> dict | None:
         if owner_nid_valid(raw) and raw == identity:
             nid_ok = True
             break
-    if not nid_ok:
-        # استرداد: OWNER_NATIONAL_ID قد يكون قيمة صالحة لكنها خاطئة بينما
-        # المتصل يدخل بهوية مالك المنظومة ذات البصمة المعتمدة + كلمة سر المالك.
-        if (
-            _owner_nid_fingerprint(identity) == _OWNER_NID_FP_EXPECTED
-            and owner_env_ready()
-        ):
-            nid_ok = True
     if not nid_ok:
         return None
     attempt = _normalize_secret_text(password)
@@ -495,7 +473,7 @@ def _session_hmac_status() -> dict:
 def owner_health_flags() -> dict:
     """إشارات جاهزية أسرار المالك لـ /health — بلا أرقام هوية ولا أطوال/ذيول تكشف الأسرار.
 
-    على المضيف المنشور: حدّ أدنى + تشخيص HMAC (مصدر/سبب بلا قيم).
+    على المضيف المنشور: حدّ أدنى عام فقط (جاهزية + HMAC مكوّن) بلا مصادر/أسباب/بصمات.
     محلياً: تفاصيل تشغيلية إضافية بلا قيم الأسرار.
     """
     from .app_secrets import (
@@ -503,7 +481,6 @@ def owner_health_flags() -> dict:
         OWNER_NID_KEYS,
         OWNER_PASSWORD_KEYS,
         TRIAL_PASSWORD_KEYS,
-        read_secret,
         secret_key_present,
         secret_keys_present,
     )
@@ -514,43 +491,34 @@ def owner_health_flags() -> dict:
     password_ok = len(password) >= 8
     published = published_or_remote_runtime()
     hmac_status = _session_hmac_status()
-    fp = _owner_nid_fingerprint(identity) if nid_ok else ""
-    ready_passwords = 0
-    for key in tuple(OWNER_PASSWORD_KEYS) + tuple(TRIAL_PASSWORD_KEYS):
-        if len(_normalize_secret_text(read_secret(key))) >= 8:
-            ready_passwords += 1
-    base = {
+    if published:
+        return {
+            "owner_env_ready": bool(nid_ok and password_ok),
+            "session_hmac_configured": bool(hmac_status["session_hmac_configured"]),
+            "published_runtime": True,
+            "owner_login_build": "secure-health-v4",
+        }
+    present = secret_keys_present(
+        list(OWNER_NID_KEYS) + list(OWNER_PASSWORD_KEYS) + list(TRIAL_PASSWORD_KEYS) + list(HMAC_SECRET_KEYS)
+    )
+    return {
         "owner_env_ready": bool(nid_ok and password_ok),
         "owner_nid_configured": nid_ok,
         "owner_password_configured": password_ok,
         "owner_nid_looks_like_school_code": owner_nid_looks_like_school_code(),
         "owner_nid_source": owner_nid_source(),
-        "owner_nid_fingerprint": fp,
-        "owner_nid_fp_match": bool(fp and fp == _OWNER_NID_FP_EXPECTED),
-        "owner_password_ready_count": ready_passwords,
         "owner_password_aliases_agree": owner_password_aliases_agree(),
-        "owner_login_build": "owner-match-diag-v3",
+        "owner_login_build": "secure-health-v4",
         "session_hmac_configured": hmac_status["session_hmac_configured"],
         "session_hmac_source": hmac_status["session_hmac_source"],
         "session_hmac_fail_reason": hmac_status["session_hmac_fail_reason"],
         "session_hmac_env_fail_reason": hmac_status["session_hmac_env_fail_reason"],
         "trial_password_configured": bool(trial_password_for_runtime()),
-        "published_runtime": bool(published),
+        "published_runtime": False,
         "session_hmac_key_present": hmac_status["session_hmac_key_present"],
+        "secret_keys_present": present,
+        "hmac_secret_present": any(secret_key_present(k) for k in HMAC_SECRET_KEYS),
     }
-    if published:
-        # تشخيص بلا أطوال كلمات صريحة ولا ذيول هوية — بصمة + مصدر فقط
-        return base
-    present = secret_keys_present(
-        list(OWNER_NID_KEYS) + list(OWNER_PASSWORD_KEYS) + list(TRIAL_PASSWORD_KEYS) + list(HMAC_SECRET_KEYS)
-    )
-    base.update(
-        {
-            "secret_keys_present": present,
-            "hmac_secret_present": any(secret_key_present(k) for k in HMAC_SECRET_KEYS),
-        }
-    )
-    return base
 
 
 def _ensure_env_owner_admin(connection, *, password_override: str = "") -> None:
