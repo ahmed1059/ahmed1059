@@ -551,7 +551,7 @@ def owner_health_flags() -> dict:
             "owner_env_ready": bool(nid_ok and password_ok),
             "session_hmac_configured": bool(hmac_status["session_hmac_configured"]),
             "published_runtime": True,
-            "owner_login_build": "owner-bootstrap-v1",
+            "owner_login_build": "owner-session-reissue-v1",
         }
     present = secret_keys_present(
         list(OWNER_NID_KEYS) + list(OWNER_PASSWORD_KEYS) + list(TRIAL_PASSWORD_KEYS) + list(HMAC_SECRET_KEYS)
@@ -563,7 +563,7 @@ def owner_health_flags() -> dict:
         "owner_nid_looks_like_school_code": owner_nid_looks_like_school_code(),
         "owner_nid_source": owner_nid_source(),
         "owner_password_aliases_agree": owner_password_aliases_agree(),
-        "owner_login_build": "owner-bootstrap-v1",
+        "owner_login_build": "owner-session-reissue-v1",
         "session_hmac_configured": hmac_status["session_hmac_configured"],
         "session_hmac_source": hmac_status["session_hmac_source"],
         "session_hmac_fail_reason": hmac_status["session_hmac_fail_reason"],
@@ -1488,19 +1488,42 @@ def change_own_password(
             "UPDATE users SET password_hash = ? WHERE national_id = ?",
             (hash_password(secret), identity),
         )
-        # ارفع القيد عن جلسة الطلب فقط — لا تُفتح كل جلسات الهوية دفعة واحدة
+        # أعد إصدار رمزاً غير محدود — لا تعتمد على s1.* القديم الذي يحمل limited=1 في التوقيع
         tok = str(session_token or "").strip()
+        chosen = ""
         if tok:
-            connection.execute(
-                "UPDATE auth_sessions SET limited = 0 WHERE token = ?",
-                (tok,),
-            )
+            try:
+                prev = connection.execute(
+                    "SELECT COALESCE(chosen_role, '') FROM auth_sessions WHERE token = ?",
+                    (tok,),
+                ).fetchone()
+                chosen = str(prev[0] or "").strip() if prev else ""
+            except sqlite3.OperationalError:
+                chosen = ""
+            try:
+                connection.execute("DELETE FROM auth_sessions WHERE token = ?", (tok,))
+            except sqlite3.OperationalError:
+                pass
         else:
-            connection.execute(
-                "UPDATE auth_sessions SET limited = 0 WHERE national_id = ?",
-                (identity,),
-            )
+            try:
+                connection.execute(
+                    "UPDATE auth_sessions SET limited = 0 WHERE national_id = ?",
+                    (identity,),
+                )
+            except sqlite3.OperationalError:
+                pass
+        new_token = mint_session_token(identity, limited=0)
+        _persist_session_row(connection, new_token, identity, limited=0)
+        if chosen:
+            try:
+                connection.execute(
+                    "UPDATE auth_sessions SET chosen_role = ? WHERE token = ?",
+                    (chosen, new_token),
+                )
+            except sqlite3.OperationalError:
+                pass
         connection.commit()
+        return new_token
     finally:
         connection.close()
 

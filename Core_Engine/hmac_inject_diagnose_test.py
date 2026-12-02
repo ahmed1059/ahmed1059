@@ -55,8 +55,8 @@ def main() -> int:
     flags = owner_health_flags()
     if not flags.get("session_hmac_configured"):
         errors.append("published health must report session_hmac_configured")
-    if flags.get("owner_login_build") != "owner-bootstrap-v1":
-        errors.append("owner_login_build marker must be owner-bootstrap-v1")
+    if flags.get("owner_login_build") != "owner-session-reissue-v1":
+        errors.append("owner_login_build marker must be owner-session-reissue-v1")
     for banned in (
         "session_hmac_source",
         "session_hmac_fail_reason",
@@ -109,8 +109,8 @@ def main() -> int:
     if status3().get("session_hmac_source") != "PORTAL_HMAC_SECRET":
         errors.append("PORTAL_HMAC_SECRET must win over aliases")
     f3 = flags3()
-    if f3.get("owner_login_build") != "owner-bootstrap-v1":
-        errors.append("owner_login_build marker must be owner-bootstrap-v1")
+    if f3.get("owner_login_build") != "owner-session-reissue-v1":
+        errors.append("owner_login_build marker must be owner-session-reissue-v1")
     if "session_hmac_source" in f3:
         errors.append("published health must omit session_hmac_source")
 
