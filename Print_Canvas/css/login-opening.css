@@ -212,6 +212,79 @@ body.login-opening .login-card .btn-unified-primary:hover {
     box-shadow: none;
 }
 
+body.login-opening .login-card .btn-unified-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background: #7a9e9a;
+}
+
+/* لوحة تغيير كلمة المرور: بطاقة واحدة واضحة بدل تكديس تحت نموذج الدخول */
+body.login-opening.is-password-change .opening-panel {
+    align-items: center;
+    justify-content: center;
+    padding: 24px clamp(16px, 4vw, 40px);
+}
+
+body.login-opening #password-change.password-change-card {
+    width: min(520px, 100%);
+    max-height: min(90vh, 760px);
+    overflow: auto;
+    padding: 28px 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+body.login-opening #password-change .password-change-who {
+    margin: 0 0 10px;
+    color: #0b5e56;
+    font-size: 15px;
+    font-weight: 700;
+    text-align: center;
+}
+
+body.login-opening #password-change .password-change-help {
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: #f3f8f7;
+    border: 1px solid #d7e6e3;
+    color: #3f4f4c;
+    font-size: 13px;
+    line-height: 1.75;
+    text-align: right;
+}
+
+body.login-opening #password-change .password-change-fields {
+    display: grid;
+    gap: 14px;
+    margin: 4px 0 8px;
+}
+
+body.login-opening #password-change .password-change-field {
+    display: grid;
+    gap: 6px;
+}
+
+body.login-opening #password-change .password-change-field label {
+    margin: 0;
+}
+
+body.login-opening #password-change .password-match-hint {
+    min-height: 1.4em;
+    margin: 4px 0 8px;
+    font-weight: 700;
+    text-align: right;
+}
+
+body.login-opening #password-change .login-actions {
+    margin-top: 8px;
+    position: sticky;
+    bottom: 0;
+    padding-top: 8px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0), #ffffff 35%);
+}
+
 .opening-or {
     display: flex;
     align-items: center;
@@ -401,6 +474,17 @@ body.login-opening .login-message {
 
     .opening-panel {
         padding: 20px 16px 32px;
+    }
+
+    body.login-opening #password-change.password-change-card {
+        width: min(100%, 520px);
+        max-height: none;
+        padding: 22px 18px 20px;
+    }
+
+    body.login-opening #password-change .password-change-help {
+        font-size: 12.5px;
+        line-height: 1.7;
     }
 }
 

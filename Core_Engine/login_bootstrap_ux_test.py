@@ -35,6 +35,14 @@ def main() -> int:
         errors.append("help text must warn against using NID after change")
     if "للإقلاع المؤقت" not in login_html and "للإقلاع المؤقت" not in login_js:
         errors.append("bootstrap banner/help must remain")
+    if "is-password-change" not in login_js:
+        errors.append("password-change mode must toggle body.is-password-change")
+    if 'gate.hidden = true' not in login_js and 'gate.hidden=true' not in login_js:
+        errors.append("showPasswordChange must hide .portal-gate to avoid cramped stack")
+    if "password-change-card" not in login_html:
+        errors.append("login.html must use password-change-card layout")
+    if "password-change-fields" not in login_html:
+        errors.append("login.html must group password fields")
 
     for banned in ("erp-nav.js", "erp-suite.js", "dashboard.html"):
         # sanity: this test file does not instruct editing fortified paths

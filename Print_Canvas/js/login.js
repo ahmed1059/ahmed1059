@@ -166,15 +166,15 @@ function updatePasswordMatchHint() {
 function showPasswordChange(person) {
     pendingPerson = person;
     var panel = document.getElementById("password-change");
+    var gate = document.querySelector(".portal-gate");
     var name = document.getElementById("password-change-name");
     var message = document.getElementById("password-change-message");
-    var hint = document.getElementById("password-match-hint");
     if (name) {
         name.textContent = person.name || "";
     }
     if (message) {
         message.textContent =
-            "الكلمة الحالية الآن هي كلمة الإقلاع (غالباً رقم الهوية). بعد الحفظ لن يعمل الدخول برقم الهوية — استخدم الكلمة الجديدة فقط.";
+            "الكلمة الحالية = كلمة الإقلاع (غالباً رقم الهوية). بعد الحفظ استخدم الكلمة الجديدة فقط.";
         message.style.color = "#0b5e56";
     }
     ["current-key", "new-key", "new-key-again"].forEach(function (id) {
@@ -183,14 +183,25 @@ function showPasswordChange(person) {
             node.value = "";
         }
     });
+    if (gate) {
+        gate.hidden = true;
+    }
+    document.body.classList.add("is-password-change");
     if (panel) {
         panel.hidden = false;
-    }
-    var form = document.getElementById("login-form");
-    if (form) {
-        form.hidden = true;
+        try {
+            panel.scrollIntoView({ block: "center", behavior: "smooth" });
+        } catch (ignore) {
+            /* ignore */
+        }
     }
     updatePasswordMatchHint();
+    window.setTimeout(function () {
+        var currentEl = document.getElementById("current-key");
+        if (currentEl) {
+            currentEl.focus();
+        }
+    }, 80);
 }
 
 function saveOwnPassword() {
@@ -260,8 +271,19 @@ function saveOwnPassword() {
             "تم حفظ الكلمة الجديدة. أي دخول لاحق يكون بالكلمة الجديدة فقط — وليس برقم الهوية.";
         window.setTimeout(function () {
             if (person.roles && person.roles.length > 1) {
-                document.getElementById("password-change").hidden = true;
-                document.getElementById("login-form").hidden = false;
+                var pwdPanel = document.getElementById("password-change");
+                if (pwdPanel) {
+                    pwdPanel.hidden = true;
+                }
+                document.body.classList.remove("is-password-change");
+                var gate = document.querySelector(".portal-gate");
+                if (gate) {
+                    gate.hidden = false;
+                }
+                var form = document.getElementById("login-form");
+                if (form) {
+                    form.hidden = false;
+                }
                 showRoles(person);
                 return;
             }

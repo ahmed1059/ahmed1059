@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="css/fonts.css?v=font1">
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme-core.css?v=space2">
-    <link rel="stylesheet" href="css/login-opening.css?v=open4">
+    <link rel="stylesheet" href="css/login-opening.css?v=open5">
     <link rel="stylesheet" href="css/page-nav.css?v=nav2">
 </head>
 <body class="login-page login-opening">
@@ -99,18 +99,26 @@
                         <p id="parent-login-message" class="login-message"></p>
                     </form>
                 </div>
-                <section id="password-change" class="login-card" hidden>
-                    <h2>كلمة مرور خاصة</h2>
-                    <p id="password-change-name"></p>
-                    <p id="password-change-help">إن دخلت بإقلاع مؤقت (كلمة = رقم الهوية)، أكّدها هنا ثم عيّن كلمة خاصة (≥٨) تختلف عن الهوية. بعد الحفظ استخدم الكلمة الجديدة في أي دخول لاحق — وليس رقم الهوية.</p>
+                <section id="password-change" class="login-card password-change-card" hidden>
+                    <h2>تعيين كلمة مرور خاصة</h2>
+                    <p id="password-change-name" class="password-change-who"></p>
+                    <p id="password-change-help" class="password-change-help">أكّد كلمة الإقلاع الحالية (غالباً رقم الهوية)، ثم عيّن كلمة جديدة ≥٨ أحرف تختلف عن الهوية. بعد الحفظ استخدم الكلمة الجديدة فقط.</p>
                     <p id="password-change-message" class="login-message"></p>
-                    <label for="current-key">كلمة المرور الحالية</label>
-                    <input id="current-key" class="password-masked" type="text" autocomplete="current-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
-                    <label for="new-key">كلمة المرور الجديدة</label>
-                    <input id="new-key" class="password-masked" type="text" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
-                    <label for="new-key-again">تأكيد كلمة المرور</label>
-                    <input id="new-key-again" class="password-masked" type="text" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
-                    <p id="password-match-hint" class="login-message" aria-live="polite"></p>
+                    <div class="password-change-fields">
+                        <div class="password-change-field">
+                            <label for="current-key">كلمة المرور الحالية</label>
+                            <input id="current-key" class="password-masked" type="text" autocomplete="current-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
+                        </div>
+                        <div class="password-change-field">
+                            <label for="new-key">كلمة المرور الجديدة</label>
+                            <input id="new-key" class="password-masked" type="text" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
+                        </div>
+                        <div class="password-change-field">
+                            <label for="new-key-again">تأكيد كلمة المرور</label>
+                            <input id="new-key-again" class="password-masked" type="text" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
+                        </div>
+                    </div>
+                    <p id="password-match-hint" class="login-message password-match-hint" aria-live="polite"></p>
                     <div class="login-actions">
                         <button id="password-change-save" class="btn-unified-primary" type="button">حفظ كلمة المرور والدخول</button>
                     </div>
