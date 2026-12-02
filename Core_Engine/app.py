@@ -646,7 +646,7 @@ def change_own_password_api(
     if str(body.password or "") != str(body.confirm or ""):
         raise HTTPException(status_code=400, detail="كلمتا المرور غير متطابقتين")
     try:
-        change_own_password(
+        new_token = change_own_password(
             user["id"],
             body.password,
             current_password=str(body.current_password or ""),
@@ -654,7 +654,15 @@ def change_own_password_api(
         )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
-    return {"ok": True}
+    payload = {
+        "ok": True,
+        "token": str(new_token or ""),
+        "must_change_password": False,
+    }
+    response = JSONResponse(content=payload)
+    if payload["token"]:
+        return _attach_session_cookie(response, request, payload["token"])
+    return response
 
 
 def _include_optional_router(module_name: str) -> None:

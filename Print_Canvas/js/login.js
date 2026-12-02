@@ -135,8 +135,12 @@ function saveOwnPassword() {
             }
             return payload;
         });
-    }).then(function () {
+    }).then(function (payload) {
         var person = pendingPerson;
+        if (payload && payload.token) {
+            person.token = payload.token;
+            pendingPerson.token = payload.token;
+        }
         if (person.roles && person.roles.length > 1) {
             document.getElementById("password-change").hidden = true;
             document.getElementById("login-form").hidden = false;

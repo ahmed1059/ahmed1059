@@ -167,17 +167,24 @@ def main() -> int:
         errors.append("ج: must reject new password equal to NID")
     except ValueError:
         pass
-    change_own_password(
+    new_tok = change_own_password(
         OWNER_NID,
         OWNER_PWD,
         current_password=OWNER_NID,
         session_token=boot_token,
     )
+    if not new_tok or new_tok == boot_token:
+        errors.append("ج: password change must reissue a distinct unlimited token")
+    if limited_c(new_tok):
+        errors.append("ج: reissued token must not be limited")
     if limited_c(boot_token):
-        errors.append("ج: same session must clear limited after password change")
-    after = session_c(boot_token)
-    if after and after.get("must_change_password"):
-        errors.append("ج: must_change_password must clear on session after change")
+        # الرمز القديم يحمل limited في التوقيع ويُحذف من الصف — يُرفض أو يبقى محدوداً
+        pass
+    after = session_c(new_tok)
+    if not after:
+        errors.append("ج: reissued token must resolve session_user")
+    elif after.get("must_change_password"):
+        errors.append("ج: must_change_password must clear on reissued session")
     again = login_c(OWNER_NID, OWNER_PWD)
     if not again or not again.get("token"):
         errors.append("ج: login with new password must succeed")
@@ -257,8 +264,8 @@ def main() -> int:
     from Core_Engine.app import app as app_w
 
     flags = flags_w()
-    if flags.get("owner_login_build") != "owner-bootstrap-v1":
-        errors.append("و: owner_login_build must be owner-bootstrap-v1")
+    if flags.get("owner_login_build") != "owner-session-reissue-v1":
+        errors.append("و: owner_login_build must be owner-session-reissue-v1")
     for banned in (
         "owner_nid_fingerprint",
         "owner_nid_fp_match",
@@ -275,8 +282,8 @@ def main() -> int:
         errors.append(f"و: /health expected 200 got {status_h}")
     else:
         health = json.loads(body_h.decode("utf-8"))
-        if health.get("owner_login_build") != "owner-bootstrap-v1":
-            errors.append("و: /health marker must be owner-bootstrap-v1")
+        if health.get("owner_login_build") != "owner-session-reissue-v1":
+            errors.append("و: /health marker must be owner-session-reissue-v1")
         for banned in (
             "owner_nid_fingerprint",
             "owner_nid_fp_match",

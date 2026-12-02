@@ -73,7 +73,7 @@ def main() -> int:
         errors.append("published health should confirm session_hmac_configured")
     if not flags.get("owner_env_ready"):
         errors.append("published health should confirm owner_env_ready")
-    if flags.get("owner_login_build") != "owner-bootstrap-v1":
+    if flags.get("owner_login_build") != "owner-session-reissue-v1":
         errors.append("owner_login_build marker missing")
 
     access_src = (ROOT / "Core_Engine" / "access.py").read_text(encoding="utf-8")
