@@ -102,7 +102,7 @@
                 <section id="password-change" class="login-card" hidden>
                     <h2>كلمة مرور خاصة</h2>
                     <p id="password-change-name"></p>
-                    <p>إن دخلت بكلمة مؤقتة من الإدارة، أكّدها ثم عيّن كلمة خاصة بك (٨ أحرف على الأقل) قبل المتابعة ولا تشاركها.</p>
+                    <p id="password-change-help">إن دخلت بإقلاع مؤقت (كلمة = رقم الهوية)، أكّدها هنا ثم عيّن كلمة خاصة (≥٨) تختلف عن الهوية. بعد الحفظ استخدم الكلمة الجديدة في أي دخول لاحق — وليس رقم الهوية.</p>
                     <p id="password-change-message" class="login-message"></p>
                     <label for="current-key">كلمة المرور الحالية</label>
                     <input id="current-key" class="password-masked" type="text" autocomplete="current-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
@@ -110,6 +110,7 @@
                     <input id="new-key" class="password-masked" type="text" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
                     <label for="new-key-again">تأكيد كلمة المرور</label>
                     <input id="new-key-again" class="password-masked" type="text" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
+                    <p id="password-match-hint" class="login-message" aria-live="polite"></p>
                     <div class="login-actions">
                         <button id="password-change-save" class="btn-unified-primary" type="button">حفظ كلمة المرور والدخول</button>
                     </div>
