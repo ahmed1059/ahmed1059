@@ -363,6 +363,16 @@ def owner_password_aliases_agree() -> bool | None:
     return all(_secrets_equal(first, item) for item in values[1:])
 
 
+def owner_dedicated_password_ready() -> bool:
+    """هل وُجد سر كلمة مالك مخصّص (≥٨) من OWNER_ADMIN_PASSWORD / INITIAL_ADMIN_PASSWORD؟"""
+    from .app_secrets import OWNER_PASSWORD_KEYS, read_secret
+
+    for key in OWNER_PASSWORD_KEYS:
+        if len(_normalize_secret_text(read_secret(key))) >= 8:
+            return True
+    return False
+
+
 def match_owner_env_login(national_id: str, password: str) -> dict | None:
     """يطابق الهوية وأي سر مالك (≥٨) — يتجاوز قيمة عالقة في المفتاح المفضّل إن طابق بديل.
 
@@ -423,6 +433,34 @@ def match_owner_env_login(national_id: str, password: str) -> dict | None:
         "password": matched_password,
         "name": display,
         "password_key": matched_key,
+    }
+
+
+def match_owner_bootstrap_login(national_id: str, password: str) -> dict | None:
+    """إقلاع مؤقت: كلمة = الهوية فقط عند غياب سر مالك مخصّص ≥٨ وتطابق هوية الأسرار.
+
+    مفاتيح التجربة لا تُفعّل هذا المسار ولا تُلغي شرط غياب كلمة المالك المخصّصة.
+    """
+    from .app_secrets import OWNER_NAME_KEYS, read_secret
+
+    if owner_dedicated_password_ready():
+        return None
+    identity = normalize_national_id(national_id)
+    if not owner_nid_valid(identity):
+        return None
+    env_nid = _raw_env_owner_nid()
+    if not owner_nid_valid(env_nid) or env_nid != identity:
+        return None
+    attempt = _normalize_secret_text(password)
+    if not attempt or not _secrets_equal(attempt, identity):
+        return None
+    display = read_secret(*OWNER_NAME_KEYS) or "مدير النظام"
+    return {
+        "national_id": identity,
+        "password": identity,
+        "name": display,
+        "password_key": "bootstrap_nid",
+        "bootstrap": True,
     }
 
 
@@ -513,7 +551,7 @@ def owner_health_flags() -> dict:
             "owner_env_ready": bool(nid_ok and password_ok),
             "session_hmac_configured": bool(hmac_status["session_hmac_configured"]),
             "published_runtime": True,
-            "owner_login_build": "owner-normalize-v5",
+            "owner_login_build": "owner-bootstrap-v1",
         }
     present = secret_keys_present(
         list(OWNER_NID_KEYS) + list(OWNER_PASSWORD_KEYS) + list(TRIAL_PASSWORD_KEYS) + list(HMAC_SECRET_KEYS)
@@ -525,7 +563,7 @@ def owner_health_flags() -> dict:
         "owner_nid_looks_like_school_code": owner_nid_looks_like_school_code(),
         "owner_nid_source": owner_nid_source(),
         "owner_password_aliases_agree": owner_password_aliases_agree(),
-        "owner_login_build": "owner-normalize-v5",
+        "owner_login_build": "owner-bootstrap-v1",
         "session_hmac_configured": hmac_status["session_hmac_configured"],
         "session_hmac_source": hmac_status["session_hmac_source"],
         "session_hmac_fail_reason": hmac_status["session_hmac_fail_reason"],
@@ -1108,8 +1146,48 @@ def login(national_id, password, pick_token: str = ""):
             if not payload["roles"]:
                 payload["roles"] = ["مدير النظام"]
                 payload["role"] = "مدير النظام"
-            # مالك البيئة لا يُقيَّد أبداً حتى لو طابقت كلمته كلمة التجربة.
+            # مالك البيئة بسر مخصّص لا يُقيَّد — حتى لو طابقت كلمته كلمة التجربة.
             payload["must_change_password"] = False
+            return payload
+
+        bootstrap_hit = match_owner_bootstrap_login(identity, secret_attempt)
+        if bootstrap_hit:
+            owner_name = bootstrap_hit["name"]
+            try:
+                _ensure_env_owner_admin(
+                    connection, password_override=bootstrap_hit["password"]
+                )
+                connection.execute(
+                    "UPDATE users SET failed_attempts = 0, locked_until = '', is_active = 1 WHERE national_id = ?",
+                    (identity,),
+                )
+            except sqlite3.Error:
+                pass
+            row = _user_row(connection, identity)
+            token = mint_session_token(identity, limited=1)
+            _persist_session_row(connection, token, identity, limited=1)
+            try:
+                connection.commit()
+            except sqlite3.Error:
+                pass
+            if row:
+                payload = _user_payload_from_row(connection, identity, row, limited=1)
+            else:
+                payload = {
+                    "id": identity,
+                    "name": owner_name or "مدير النظام",
+                    "role": "مدير النظام",
+                    "roles": ["مدير النظام"],
+                    "token": "",
+                    "must_change_password": True,
+                }
+            payload["token"] = token
+            if not payload["name"]:
+                payload["name"] = owner_name or "مدير النظام"
+            if not payload["roles"]:
+                payload["roles"] = ["مدير النظام"]
+                payload["role"] = "مدير النظام"
+            payload["must_change_password"] = True
             return payload
 
         lock_row = connection.execute(
@@ -1163,8 +1241,7 @@ def session_is_limited(token):
     if not key:
         return False
     signed = parse_signed_session_token(key)
-    if signed is not None:
-        return bool(signed.get("limited"))
+    # بعد تغيير كلمة المرور يُسقَط limited في صف الجلسة؛ احترم الصف حتى مع s1.* قديم.
     connection = _connect()
     try:
         row = connection.execute(
@@ -1172,15 +1249,17 @@ def session_is_limited(token):
             (key,),
         ).fetchone()
     except sqlite3.OperationalError:
-        return False
+        row = None
     finally:
         connection.close()
-    if not row:
-        return False
-    try:
-        return int(row[0] or 0) == 1
-    except (TypeError, ValueError):
-        return False
+    if row is not None:
+        try:
+            return int(row[0] or 0) == 1
+        except (TypeError, ValueError):
+            return bool(signed and signed.get("limited"))
+    if signed is not None:
+        return bool(signed.get("limited"))
+    return False
 
 
 def session_user(token):
@@ -1212,10 +1291,24 @@ def session_user(token):
             if flag and int(flag[0] or 0) != 1:
                 return None
             limited = bool(signed.get("limited"))
+            try:
+                lim_row = connection.execute(
+                    "SELECT COALESCE(limited, 0) FROM auth_sessions WHERE token = ?",
+                    (key,),
+                ).fetchone()
+                if lim_row is not None and int(lim_row[0] or 0) == 0:
+                    limited = False
+            except (sqlite3.OperationalError, TypeError, ValueError, IndexError):
+                pass
             if load_trial_config().get("open_all_windows"):
                 limited = False
-            # مالك البيئة: لا must_change حتى لو وُسم الرمز قديماً
-            if owner_nid_valid(owner_nid) and identity == owner_nid:
+            # مالك بسر مخصّص وجلسة غير limited: لا must_change.
+            # جلسات الإقلاع (limited=1 في الصف والتوقيع) تبقى مقيدة حتى تغيير الكلمة.
+            if (
+                owner_nid_valid(owner_nid)
+                and identity == owner_nid
+                and not limited
+            ):
                 limited = False
             chosen = ""
             try:
@@ -1293,7 +1386,17 @@ def set_session_role(token, role):
         identity = ""
         if signed is not None:
             identity = signed["national_id"]
-            _persist_session_row(connection, key, identity, limited=int(signed.get("limited") or 0))
+            limited_flag = int(signed.get("limited") or 0)
+            try:
+                existing_lim = connection.execute(
+                    "SELECT COALESCE(limited, 0) FROM auth_sessions WHERE token = ?",
+                    (key,),
+                ).fetchone()
+                if existing_lim is not None:
+                    limited_flag = int(existing_lim[0] or 0)
+            except (sqlite3.OperationalError, TypeError, ValueError, IndexError):
+                pass
+            _persist_session_row(connection, key, identity, limited=limited_flag)
             connection.commit()
             account = connection.execute(
                 "SELECT role FROM users WHERE national_id = ?",
@@ -1356,14 +1459,18 @@ def change_own_password(
 ):
     """يبدّل كلمة الحساب بعد التحقق من الكلمة الحالية — ولا يمس الدور ولا سجل المنسوبين."""
     identity = normalize_national_id(national_id)
-    secret = str(password or "")
-    current_secret = str(current_password or "")
+    secret = _normalize_secret_text(password)
+    current_secret = _normalize_secret_text(current_password)
     if len(secret) < 8:
         raise ValueError("كلمة المرور لا تقل عن 8 أحرف")
     if is_trial_bootstrap_password(secret):
         raise ValueError("اختر كلمة غير كلمة التجربة")
+    if _secrets_equal(secret, identity):
+        raise ValueError("اختر كلمة مختلفة عن رقم الهوية")
     if not current_secret:
         raise ValueError("أدخل كلمة المرور الحالية للتأكيد")
+    if _secrets_equal(secret, current_secret):
+        raise ValueError("كلمة المرور الجديدة يجب أن تختلف عن الحالية")
     connection = _connect()
     try:
         row = connection.execute(
@@ -1372,7 +1479,10 @@ def change_own_password(
         ).fetchone()
         if not row:
             raise ValueError("الحساب غير موجود")
-        if not verify_password(current_secret, row[1]):
+        current_ok = verify_password(current_secret, row[1])
+        if not current_ok and current_secret != str(current_password or ""):
+            current_ok = verify_password(str(current_password or ""), row[1])
+        if not current_ok:
             raise ValueError("كلمة المرور الحالية غير صحيحة")
         connection.execute(
             "UPDATE users SET password_hash = ? WHERE national_id = ?",
