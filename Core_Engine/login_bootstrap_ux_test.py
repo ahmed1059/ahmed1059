@@ -19,14 +19,22 @@ def main() -> int:
         errors.append("old misleading owner_env_ready banner must be removed")
     if "updatePasswordMatchHint" not in login_js:
         errors.append("live password match hint helper missing")
+    if "passwordChangeIsReady" not in login_js or "setPasswordSaveEnabled" not in login_js:
+        errors.append("save gate helpers missing (ready check + disable button)")
+    if "button.disabled = !enabled" not in login_js:
+        errors.append("save button must be disabled until passwords are valid")
     if "الكلمتان متطابقتان" not in login_js or "الكلمتان غير متطابقتين" not in login_js:
         errors.append("match/mismatch Arabic hints missing")
+    if "لا يجوز أن تساوي رقم الهوية" not in login_js:
+        errors.append("must reject new password equal to national id in UI")
     if "تم حفظ الكلمة الجديدة" not in login_js:
         errors.append("post-save notice about using new password missing")
     if "password-match-hint" not in login_html:
         errors.append("login.html must include password-match-hint")
     if "وليس رقم الهوية" not in login_html and "وليس برقم الهوية" not in login_js:
         errors.append("help text must warn against using NID after change")
+    if "للإقلاع المؤقت" not in login_html and "للإقلاع المؤقت" not in login_js:
+        errors.append("bootstrap banner/help must remain")
 
     for banned in ("erp-nav.js", "erp-suite.js", "dashboard.html"):
         # sanity: this test file does not instruct editing fortified paths

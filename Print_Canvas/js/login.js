@@ -77,22 +77,75 @@ function cleanId(value) {
     return out;
 }
 
+function ownerIdentityDigits() {
+    if (pendingPerson && pendingPerson.id) {
+        return cleanId(pendingPerson.id);
+    }
+    return cleanId(readNationalId());
+}
+
+function setPasswordSaveEnabled(enabled) {
+    var button = document.getElementById("password-change-save");
+    if (!button) {
+        return;
+    }
+    button.disabled = !enabled;
+    button.setAttribute("aria-disabled", enabled ? "false" : "true");
+}
+
+function passwordChangeIsReady(next, again, current) {
+    var identity = ownerIdentityDigits();
+    var nextDigits = cleanId(next);
+    if (!next || next.length < 8) {
+        return false;
+    }
+    if (!again || next !== again) {
+        return false;
+    }
+    if (current && next === current) {
+        return false;
+    }
+    if (identity && (next === identity || nextDigits === identity)) {
+        return false;
+    }
+    return true;
+}
+
 function updatePasswordMatchHint() {
     var hint = document.getElementById("password-match-hint");
     var nextEl = document.getElementById("new-key");
     var againEl = document.getElementById("new-key-again");
-    if (!hint || !nextEl || !againEl) {
+    var currentEl = document.getElementById("current-key");
+    if (!nextEl || !againEl) {
         return;
     }
     var next = String(nextEl.value || "");
     var again = String(againEl.value || "");
+    var current = currentEl ? String(currentEl.value || "") : "";
+    var identity = ownerIdentityDigits();
+    var nextDigits = cleanId(next);
+    var ready = passwordChangeIsReady(next, again, current);
+    setPasswordSaveEnabled(ready);
+    if (!hint) {
+        return;
+    }
     if (!next && !again) {
-        hint.textContent = "";
-        hint.style.color = "";
+        hint.textContent = "أدخل كلمة جديدة (≥٨) ثم أكّدها — يجب أن تختلفا عن رقم الهوية.";
+        hint.style.color = "#5c675f";
         return;
     }
     if (next.length > 0 && next.length < 8) {
         hint.textContent = "كلمة المرور الجديدة أقصر من ٨ أحرف.";
+        hint.style.color = "#8a1f1f";
+        return;
+    }
+    if (identity && (next === identity || nextDigits === identity)) {
+        hint.textContent = "الكلمة الجديدة لا يجوز أن تساوي رقم الهوية.";
+        hint.style.color = "#8a1f1f";
+        return;
+    }
+    if (current && next === current) {
+        hint.textContent = "الكلمة الجديدة يجب أن تختلف عن الحالية.";
         hint.style.color = "#8a1f1f";
         return;
     }
@@ -124,10 +177,6 @@ function showPasswordChange(person) {
             "الكلمة الحالية الآن هي كلمة الإقلاع (غالباً رقم الهوية). بعد الحفظ لن يعمل الدخول برقم الهوية — استخدم الكلمة الجديدة فقط.";
         message.style.color = "#0b5e56";
     }
-    if (hint) {
-        hint.textContent = "";
-        hint.style.color = "";
-    }
     ["current-key", "new-key", "new-key-again"].forEach(function (id) {
         var node = document.getElementById(id);
         if (node) {
@@ -141,6 +190,7 @@ function showPasswordChange(person) {
     if (form) {
         form.hidden = true;
     }
+    updatePasswordMatchHint();
 }
 
 function saveOwnPassword() {
@@ -171,13 +221,15 @@ function saveOwnPassword() {
         updatePasswordMatchHint();
         return;
     }
-    if (next === current) {
-        message.textContent = "الكلمة الجديدة يجب أن تختلف عن الحالية (ولا تساوِ رقم الهوية).";
+    if (!passwordChangeIsReady(next, again, current)) {
+        message.textContent = "أكمل التأكيد: الكلمتان متطابقتان، ≥٨ أحرف، ومختلفتان عن الهوية والحالية.";
         message.style.color = "#8a1f1f";
+        updatePasswordMatchHint();
         return;
     }
     message.textContent = "جارٍ حفظ كلمة المرور...";
     message.style.color = "#0b5e56";
+    setPasswordSaveEnabled(false);
     fetch("/api/session/password", {
         method: "POST",
         headers: {
@@ -218,6 +270,7 @@ function saveOwnPassword() {
     }).catch(function (error) {
         message.style.color = "#8a1f1f";
         message.textContent = error.message || "تعذر حفظ كلمة المرور";
+        updatePasswordMatchHint();
     });
 }
 
@@ -414,7 +467,7 @@ Promise.all([
 })();
 
 document.getElementById("password-change-save").addEventListener("click", saveOwnPassword);
-["new-key", "new-key-again"].forEach(function (id) {
+["current-key", "new-key", "new-key-again"].forEach(function (id) {
     var node = document.getElementById(id);
     if (!node) {
         return;
@@ -422,6 +475,7 @@ document.getElementById("password-change-save").addEventListener("click", saveOw
     node.addEventListener("input", updatePasswordMatchHint);
     node.addEventListener("keyup", updatePasswordMatchHint);
 });
+setPasswordSaveEnabled(false);
 
 (function () {
     var params = new URLSearchParams(window.location.search);
