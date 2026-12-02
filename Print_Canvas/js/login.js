@@ -77,13 +77,63 @@ function cleanId(value) {
     return out;
 }
 
+function updatePasswordMatchHint() {
+    var hint = document.getElementById("password-match-hint");
+    var nextEl = document.getElementById("new-key");
+    var againEl = document.getElementById("new-key-again");
+    if (!hint || !nextEl || !againEl) {
+        return;
+    }
+    var next = String(nextEl.value || "");
+    var again = String(againEl.value || "");
+    if (!next && !again) {
+        hint.textContent = "";
+        hint.style.color = "";
+        return;
+    }
+    if (next.length > 0 && next.length < 8) {
+        hint.textContent = "كلمة المرور الجديدة أقصر من ٨ أحرف.";
+        hint.style.color = "#8a1f1f";
+        return;
+    }
+    if (!again) {
+        hint.textContent = "أعد كتابة الكلمة الجديدة للتأكيد.";
+        hint.style.color = "#5c675f";
+        return;
+    }
+    if (next === again) {
+        hint.textContent = "الكلمتان متطابقتان.";
+        hint.style.color = "#0b5e56";
+        return;
+    }
+    hint.textContent = "الكلمتان غير متطابقتين.";
+    hint.style.color = "#8a1f1f";
+}
+
 function showPasswordChange(person) {
     pendingPerson = person;
     var panel = document.getElementById("password-change");
     var name = document.getElementById("password-change-name");
+    var message = document.getElementById("password-change-message");
+    var hint = document.getElementById("password-match-hint");
     if (name) {
         name.textContent = person.name || "";
     }
+    if (message) {
+        message.textContent =
+            "الكلمة الحالية الآن هي كلمة الإقلاع (غالباً رقم الهوية). بعد الحفظ لن يعمل الدخول برقم الهوية — استخدم الكلمة الجديدة فقط.";
+        message.style.color = "#0b5e56";
+    }
+    if (hint) {
+        hint.textContent = "";
+        hint.style.color = "";
+    }
+    ["current-key", "new-key", "new-key-again"].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (node) {
+            node.value = "";
+        }
+    });
     if (panel) {
         panel.hidden = false;
     }
@@ -101,21 +151,33 @@ function saveOwnPassword() {
     var again = document.getElementById("new-key-again").value;
     if (!pendingPerson || !pendingPerson.token) {
         message.textContent = "أعد الدخول ثم عيّن كلمة المرور.";
+        message.style.color = "#8a1f1f";
         return;
     }
     if (!current) {
         message.textContent = "أدخل كلمة المرور الحالية للتأكيد.";
+        message.style.color = "#8a1f1f";
         return;
     }
     if (next.length < 8) {
         message.textContent = "كلمة المرور لا تقل عن ٨ أحرف.";
+        message.style.color = "#8a1f1f";
+        updatePasswordMatchHint();
         return;
     }
     if (next !== again) {
-        message.textContent = "كلمتا المرور غير متطابقتين.";
+        message.textContent = "كلمتا المرور غير متطابقتين — صحّح التأكيد قبل الحفظ.";
+        message.style.color = "#8a1f1f";
+        updatePasswordMatchHint();
         return;
     }
-    message.textContent = "";
+    if (next === current) {
+        message.textContent = "الكلمة الجديدة يجب أن تختلف عن الحالية (ولا تساوِ رقم الهوية).";
+        message.style.color = "#8a1f1f";
+        return;
+    }
+    message.textContent = "جارٍ حفظ كلمة المرور...";
+    message.style.color = "#0b5e56";
     fetch("/api/session/password", {
         method: "POST",
         headers: {
@@ -141,14 +203,20 @@ function saveOwnPassword() {
             person.token = payload.token;
             pendingPerson.token = payload.token;
         }
-        if (person.roles && person.roles.length > 1) {
-            document.getElementById("password-change").hidden = true;
-            document.getElementById("login-form").hidden = false;
-            showRoles(person);
-            return;
-        }
-        enterSession(person, (person.roles && person.roles[0]) || person.role || "منسوب");
+        message.style.color = "#0b5e56";
+        message.textContent =
+            "تم حفظ الكلمة الجديدة. أي دخول لاحق يكون بالكلمة الجديدة فقط — وليس برقم الهوية.";
+        window.setTimeout(function () {
+            if (person.roles && person.roles.length > 1) {
+                document.getElementById("password-change").hidden = true;
+                document.getElementById("login-form").hidden = false;
+                showRoles(person);
+                return;
+            }
+            enterSession(person, (person.roles && person.roles[0]) || person.role || "منسوب");
+        }, 1400);
     }).catch(function (error) {
+        message.style.color = "#8a1f1f";
         message.textContent = error.message || "تعذر حفظ كلمة المرور";
     });
 }
@@ -270,7 +338,7 @@ Promise.all([
     if (health.owner_env_ready === false) {
         banner.hidden = false;
         banner.textContent =
-            "أسرار المالك غير جاهزة على المضيف. عيّن OWNER_NATIONAL_ID (١٠ أرقام) و OWNER_ADMIN_PASSWORD (≥٨) في Apps → Secrets ثم Publish. المنسوبون: SAAD_TRIAL_PASSWORD.";
+            "كلمة المالك المخصّصة غير مربوطة بعد. للإقلاع المؤقت: ادخل برقم الهوية ككلمة مرور ثم غيّرها فوراً — وأي دخول لاحق يكون بالكلمة الجديدة. للتثبيت: اربط OWNER_ADMIN_PASSWORD (≥٨) مع OWNER_NATIONAL_ID ثم Publish. المنسوبون: SAAD_TRIAL_PASSWORD.";
         return;
     }
     if (health.session_hmac_configured === false) {
@@ -346,6 +414,14 @@ Promise.all([
 })();
 
 document.getElementById("password-change-save").addEventListener("click", saveOwnPassword);
+["new-key", "new-key-again"].forEach(function (id) {
+    var node = document.getElementById(id);
+    if (!node) {
+        return;
+    }
+    node.addEventListener("input", updatePasswordMatchHint);
+    node.addEventListener("keyup", updatePasswordMatchHint);
+});
 
 (function () {
     var params = new URLSearchParams(window.location.search);
