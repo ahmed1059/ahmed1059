@@ -58,8 +58,8 @@ def main() -> int:
         errors.append("quoted eastern OWNER_NATIONAL_ID must make owner_env_ready")
 
     flags = owner_health_flags()
-    if flags.get("owner_login_build") != "owner-normalize-v5":
-        errors.append("published build marker must be owner-normalize-v5")
+    if flags.get("owner_login_build") != "owner-bootstrap-v1":
+        errors.append("published build marker must be owner-bootstrap-v1")
     for banned in (
         "owner_nid_fingerprint",
         "owner_nid_fp_match",

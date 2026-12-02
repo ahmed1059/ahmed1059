@@ -47,7 +47,7 @@ def main() -> int:
         errors.append("public health must not expose nid_tail or password_lens")
     if flags.get("owner_password_aliases_agree") is not False:
         errors.append("aliases_agree must be false when passwords differ (local diagnostics)")
-    if flags.get("owner_login_build") != "owner-normalize-v5":
+    if flags.get("owner_login_build") != "owner-bootstrap-v1":
         errors.append("owner_login_build marker missing")
     if flags.get("published_runtime"):
         errors.append("local multi-secret test must not mark published_runtime")
