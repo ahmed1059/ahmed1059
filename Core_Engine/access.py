@@ -440,9 +440,13 @@ def match_owner_bootstrap_login(national_id: str, password: str) -> dict | None:
     """إقلاع مؤقت: كلمة = الهوية فقط عند غياب سر مالك مخصّص ≥٨ وتطابق هوية الأسرار.
 
     مفاتيح التجربة لا تُفعّل هذا المسار ولا تُلغي شرط غياب كلمة المالك المخصّصة.
+    على المضيف المنشور/العام: مُعطّل دائماً — رقم الهوية يظهر للمنسوبين عبر القوائم.
     """
     from .app_secrets import OWNER_NAME_KEYS, read_secret
+    from .runtime_env import published_or_remote_runtime
 
+    if published_or_remote_runtime():
+        return None
     if owner_dedicated_password_ready():
         return None
     identity = normalize_national_id(national_id)
@@ -1245,7 +1249,7 @@ def session_is_limited(token):
     connection = _connect()
     try:
         row = connection.execute(
-            "SELECT COALESCE(limited, 0) FROM auth_sessions WHERE token = ?",
+            "SELECT COALESCE(limited, 0), created_at FROM auth_sessions WHERE token = ?",
             (key,),
         ).fetchone()
     except sqlite3.OperationalError:
@@ -1253,6 +1257,9 @@ def session_is_limited(token):
     finally:
         connection.close()
     if row is not None:
+        created_dt = _parse_lock(str(row[1] or "") if len(row) > 1 else "")
+        if not created_dt or created_dt + timedelta(hours=SESSION_TOKEN_HOURS) < _utc_now():
+            return False
         try:
             return int(row[0] or 0) == 1
         except (TypeError, ValueError):
@@ -1336,7 +1343,8 @@ def session_user(token):
             SELECT users.national_id, users.name, users.role, noor_staff.role,
                    COALESCE(users.is_active, 1),
                    COALESCE(auth_sessions.limited, 0),
-                   COALESCE(auth_sessions.chosen_role, '')
+                   COALESCE(auth_sessions.chosen_role, ''),
+                   auth_sessions.created_at
             FROM auth_sessions
             JOIN users ON users.national_id = auth_sessions.national_id
             LEFT JOIN noor_staff ON noor_staff.national_id = users.national_id
@@ -1349,6 +1357,19 @@ def session_user(token):
     finally:
         connection.close()
     if not row:
+        return None
+    created_raw = str(row[7] or "") if len(row) > 7 else ""
+    created_dt = _parse_lock(created_raw)
+    if not created_dt or created_dt + timedelta(hours=SESSION_TOKEN_HOURS) < _utc_now():
+        try:
+            connection = _connect()
+            try:
+                connection.execute("DELETE FROM auth_sessions WHERE token = ?", (key,))
+                connection.commit()
+            finally:
+                connection.close()
+        except sqlite3.Error:
+            pass
         return None
     try:
         if int(row[4] or 0) != 1:

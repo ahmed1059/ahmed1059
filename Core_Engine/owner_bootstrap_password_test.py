@@ -251,7 +251,7 @@ def main() -> int:
     elif east.get("id") != OWNER_NID:
         errors.append("هـ: payload id must be ASCII NID")
 
-    # —— و) /health منشور بلا حقول أسرار ولا بصمة في المصدر ——
+    # —— و) نشر عام: إقلاع الهوية=كلمة معطّل + /health بلا حقول أسرار ——
     _reload_modules()
     os.environ["DATABASE_PATH"] = str(tmp_e / "school_1059.db")
     os.environ["PORTAL_HMAC_SECRET"] = HMAC
@@ -260,9 +260,14 @@ def main() -> int:
     os.environ["PORTAL_REQUIRE_SECRET"] = "1"
     os.environ["CURSOR_APP_URL"] = "https://saad-school-trial.apps.grok.bot"
     os.environ.pop("PORTAL_ALLOW_LOCAL_SECRET", None)
-    from Core_Engine.access import owner_health_flags as flags_w
+    from Core_Engine.access import (
+        match_owner_bootstrap_login as match_w,
+        owner_health_flags as flags_w,
+    )
     from Core_Engine.app import app as app_w
 
+    if match_w(OWNER_NID, OWNER_NID) is not None:
+        errors.append("و: published runtime must refuse NID=password bootstrap")
     flags = flags_w()
     if flags.get("owner_login_build") != "owner-session-kick-fix-v1":
         errors.append("و: owner_login_build must be owner-session-kick-fix-v1")
