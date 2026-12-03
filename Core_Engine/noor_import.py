@@ -882,6 +882,103 @@ def _keep_identified(parsed: dict) -> dict:
     return parsed
 
 
+def _parse_alshamil_teacher_matrix(path: Path) -> dict | None:
+    """جدول نور الشامل حسب المعلمين: صفوف معلمين × أعمدة (يوم×حصة)، الاسم في العمود الأخير."""
+    try:
+        workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    except Exception:
+        return None
+    try:
+        sheet = workbook[workbook.sheetnames[0]]
+        rows = [tuple(row) for row in sheet.iter_rows(values_only=True)]
+    finally:
+        workbook.close()
+    if len(rows) < 16:
+        return None
+    day_row = None
+    period_row = None
+    for index, row in enumerate(rows[:40]):
+        texts = [_clean(cell) for cell in row]
+        joined = " ".join(texts)
+        if "اليوم" in texts and any(day in joined for day in ("الأحد", "الاحد", "الخميس")):
+            day_row = index
+        if any(text.startswith("الحصة") for text in texts if text):
+            period_row = index
+            break
+    if day_row is None or period_row is None or period_row != day_row + 1:
+        return None
+    days = [_clean(cell) for cell in rows[day_row]]
+    periods = [_clean(cell) for cell in rows[period_row]]
+    # عبّئ اليوم المدمج عبر الأعمدة (خلية اليوم فوق مجموعة الحصص)
+    filled_days: list[str] = []
+    current = ""
+    for cell in days:
+        if cell and cell != "اليوم":
+            current = cell
+        filled_days.append(current)
+    records: list[dict] = []
+    skipped = 0
+    for row in rows[period_row + 1 :]:
+        cells = list(row)
+        if not cells:
+            continue
+        teacher = _clean(cells[-1]) if cells else ""
+        if not teacher or teacher in {"اليوم", "المعلم"}:
+            continue
+        width = max(len(cells), len(periods), len(filled_days))
+        for col in range(width - 1):
+            raw = _clean(cells[col]) if col < len(cells) else ""
+            if not raw or raw.isspace():
+                continue
+            if "تطوير مهني" in raw.replace("\xa0", " "):
+                skipped += 1
+                continue
+            day = filled_days[col] if col < len(filled_days) else ""
+            period = periods[col] if col < len(periods) else ""
+            if not day or not period or not period.startswith("الحصة"):
+                skipped += 1
+                continue
+            # الخلية: «الصف الفصل  المادة»
+            text = raw.replace("\xa0", " ").strip()
+            parts = [part for part in re.split(r"\s{2,}|\s/\s", text) if part.strip()]
+            classroom = ""
+            subject = text
+            if len(parts) >= 2:
+                classroom = parts[0].strip()
+                subject = " ".join(parts[1:]).strip()
+            else:
+                # نمط شائع: «الثالث المتوسط 4  التفكير الناقد»
+                match = re.match(
+                    r"^(الأول|الثاني|الثالث)\s+المتوسط\s+(\d+)\s+(.+)$",
+                    text,
+                )
+                if match:
+                    classroom = f"{match.group(1)} المتوسط {match.group(2)}"
+                    subject = match.group(3).strip()
+            if not subject:
+                skipped += 1
+                continue
+            records.append(
+                {
+                    "day": day,
+                    "period": period,
+                    "subject": subject,
+                    "teacher": teacher,
+                    "classroom": classroom,
+                }
+            )
+    if not records:
+        return None
+    return {
+        "records": records,
+        "read": len(records),
+        "skipped": skipped,
+        "missing": [],
+        "warnings": ["قُرئ كجدول شامل حسب المعلمين (مصفوفة نور)."],
+        "format": "alshamil_teacher_matrix",
+    }
+
+
 def parse_timetable(path: Path) -> dict:
     """يقرأ جدول واضح أو إكسل فيه اليوم والحصة والمادة."""
     if is_wadeh_backup(path.name):
@@ -893,9 +990,16 @@ def parse_timetable(path: Path) -> dict:
         if not records:
             notice = "ملف الجدول قُرئ، وليس فيه حصص محفوظة."
         return {"records": records, "read": len(records), "skipped": 0, "missing": [], "warnings": [notice] if notice else []}
+    matrix = _parse_alshamil_teacher_matrix(path)
+    if matrix and matrix.get("records"):
+        return matrix
     parsed = _sheet_records(path, _TIMETABLE_REQUIRED, (), ("day", "period", "subject", "teacher", "classroom"))
+    if not parsed.get("records"):
+        # محاولة أخيرة بعد فشل الأعمدة المسطّحة
+        matrix = _parse_alshamil_teacher_matrix(path)
+        if matrix and matrix.get("records"):
+            return matrix
     return parsed
-
 
 def _json_lessons(payload) -> list[dict]:
     if isinstance(payload, list):

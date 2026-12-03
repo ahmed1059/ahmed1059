@@ -222,6 +222,11 @@ _PUBLIC_STATIC_PREFIXES = (
 
 _SESSION_COOKIE = "saad_session"
 
+# رمز الجلسة الذي اجتاز بوابة /api — يتجاوز ترويسة sessionStorage العالقة في _auth_user
+from contextvars import ContextVar
+
+_validated_session_token: ContextVar[str] = ContextVar("saad_validated_session_token", default="")
+
 
 def _session_token_from_request(request: Request) -> str:
     """يقرأ رمز الجلسة من الترويسة أو من كعكة HttpOnly لطلبات الصفحة/البنوك."""
@@ -232,6 +237,64 @@ def _session_token_from_request(request: Request) -> str:
         return str(request.cookies.get(_SESSION_COOKIE) or "").strip()
     except Exception:
         return ""
+
+
+def _session_token_candidates(request: Request, x_session_token: str = "") -> list[str]:
+    """مرشّحو رمز الجلسة: ترويسة صريحة ثم كعكة — بلا تكرار."""
+    out: list[str] = []
+    for raw in (
+        x_session_token,
+        request.headers.get("x-session-token"),
+        request.cookies.get(_SESSION_COOKIE) if hasattr(request, "cookies") else None,
+    ):
+        tok = str(raw or "").strip()
+        if tok and tok not in out:
+            out.append(tok)
+    return out
+
+
+def _first_valid_session_token(request: Request, x_session_token: str = "") -> str:
+    """أول رمز يمرّ على session_user من المرشّحين (ترويسة عالقة لا تحجب كعكة صالحة)."""
+    from .access import session_user
+
+    for tok in _session_token_candidates(request, x_session_token):
+        try:
+            if session_user(tok):
+                return tok
+        except Exception:
+            continue
+    return ""
+
+
+def _patch_request_session_header(request: Request, token: str) -> None:
+    """يعيد كتابة X-Session-Token في نطاق ASGI بعد اختيار الرمز الصالح."""
+    tok = str(token or "").strip()
+    if not tok:
+        return
+    try:
+        headers = list(request.scope.get("headers") or [])
+    except Exception:
+        return
+    encoded = tok.encode("ascii", errors="ignore")
+    if not encoded:
+        return
+    replaced = False
+    new_headers: list[tuple[bytes, bytes]] = []
+    for key, value in headers:
+        if key.lower() == b"x-session-token":
+            new_headers.append((key, encoded))
+            replaced = True
+        else:
+            new_headers.append((key, value))
+    if not replaced:
+        new_headers.append((b"x-session-token", encoded))
+    request.scope["headers"] = new_headers
+    # Starlette يخزّن Headers تحت _headers/_cookies (cached_property)
+    try:
+        for key in ("headers", "cookies", "_headers", "_cookies"):
+            request.__dict__.pop(key, None)
+    except Exception:
+        pass
 
 
 def _session_cookie_secure(request: Request) -> bool:
@@ -301,28 +364,29 @@ async def require_api_identity(request: Request, call_next):
         return await call_next(request)
     denied = JSONResponse(status_code=401, content={"detail": "لا جلسة"})
     try:
-        session_tok = _session_token_from_request(request)
+        session_tok = _first_valid_session_token(request)
         portal_tok = str(request.headers.get("x-portal-token") or "").strip()
-        if session_tok:
-            from .access import session_user
-
-            try:
-                if session_user(session_tok):
-                    return await call_next(request)
-            except Exception:
-                return denied
-        if portal_tok and path.startswith("/api/portal/"):
-            from .portal_session_api import portal_token_active
-
-            try:
-                if portal_token_active(portal_tok):
-                    return await call_next(request)
-            except Exception:
-                return denied
-            return denied
-        return denied
     except Exception:
         return denied
+    if session_tok:
+        # إن نجحت الكعكة بعد فشل ترويسة عالقة: وحّد الترويسة + ContextVar لمسارات Header
+        # لا تُلتَقط استثناءات call_next — وإلا تُقنَّع أخطاء الجداول كـ 401 وتنتهي الجلسة زائفاً
+        _patch_request_session_header(request, session_tok)
+        ctx = _validated_session_token.set(session_tok)
+        try:
+            return await call_next(request)
+        finally:
+            _validated_session_token.reset(ctx)
+    if portal_tok and path.startswith("/api/portal/"):
+        from .portal_session_api import portal_token_active
+
+        try:
+            if portal_token_active(portal_tok):
+                return await call_next(request)
+        except Exception:
+            return denied
+        return denied
+    return denied
 
 
 @app.middleware("http")
@@ -334,15 +398,10 @@ async def protect_sensitive_static(request: Request, call_next):
     if path in _PUBLIC_STATIC_EXACT or any(path.startswith(prefix) for prefix in _PUBLIC_STATIC_PREFIXES):
         return await call_next(request)
     try:
-        token = _session_token_from_request(request)
-        from .access import session_user
-
-        try:
-            ok = bool(token) and bool(session_user(token))
-        except Exception:
-            ok = False
-        if not ok:
+        token = _first_valid_session_token(request)
+        if not token:
             return _staff_static_denied(request)
+        _patch_request_session_header(request, token)
         return await call_next(request)
     except Exception:
         return _staff_static_denied(request)
@@ -350,13 +409,17 @@ async def protect_sensitive_static(request: Request, call_next):
 
 @app.middleware("http")
 async def hold_shared_password(request: Request, call_next):
-    """جلسة كلمة التجربة لا تفتح العمل قبل تعيين كلمة خاصة — خطأ الفحص لا يمرّر الطلب."""
-    try:
-        path = request.url.path or "/"
-        if path in ("/", "/health") or request.method == "OPTIONS":
-            return await call_next(request)
-        if path.startswith("/api/") and path not in _PASSWORD_OPEN:
-            token = _session_token_from_request(request)
+    """جلسة كلمة التجربة لا تفتح العمل قبل تعيين كلمة خاصة.
+
+    مهم: لا تُلتَقط استثناءات call_next هنا — تحويل أي خطأ قاعدة/مسار إلى 401
+    كان يُظهر login.html?reason=expired رغم صلاحية الجلسة (قاعدة مؤقتة بلا جداول).
+    """
+    path = request.url.path or "/"
+    if path in ("/", "/health") or request.method == "OPTIONS":
+        return await call_next(request)
+    if path.startswith("/api/") and path not in _PASSWORD_OPEN:
+        try:
+            token = _first_valid_session_token(request)
             if token:
                 from .access import session_is_limited
 
@@ -370,12 +433,10 @@ async def hold_shared_password(request: Request, call_next):
                         content={"detail": "عيّن كلمة مرور خاصة قبل متابعة العمل."},
                         headers={"X-Password-Change": "1"},
                     )
-        return await call_next(request)
-    except Exception:
-        path = str(getattr(request.url, "path", "") or "/")
-        if path.startswith("/api/") and path not in _PASSWORD_OPEN and path not in _API_ANON_OPEN:
+                _patch_request_session_header(request, token)
+        except Exception:
             return JSONResponse(status_code=401, content={"detail": "لا جلسة"})
-        return await call_next(request)
+    return await call_next(request)
 
 
 @app.get("/health")
@@ -543,6 +604,10 @@ class RestoreBody(BaseModel):
 
 
 def _token(x_session_token: str) -> str:
+    """يفضّل الرمز الذي اجتاز بوابة /api (كعكة صالحة) على ترويسة عالقة."""
+    validated = str(_validated_session_token.get() or "").strip()
+    if validated:
+        return validated
     return str(x_session_token or "").strip()
 
 
@@ -607,12 +672,23 @@ def session_api(request: Request, x_session_token: str = Header(default="")):
     from .access import session_user
     from .session_signature_api import get_user_signature_path
 
-    user = session_user(_token(x_session_token) or _session_token_from_request(request))
+    # جرّب الترويسة ثم الكعكة — ترويسة sessionStorage العالقة لا تُسقط كعكة صالحة
+    user = None
+    good_tok = ""
+    for tok in _session_token_candidates(request, x_session_token):
+        try:
+            user = session_user(tok)
+        except Exception:
+            user = None
+        if user:
+            good_tok = tok
+            break
     if not user:
         raise HTTPException(status_code=401, detail="لا جلسة")
     # استثناء مبرر: حقل nullable واحد لمعرفة وجود توقيع محفوظ
     user["signature_path"] = get_user_signature_path(user.get("id") or "")
-    return user
+    response = JSONResponse(content=user)
+    return _attach_session_cookie(response, request, good_tok)
 
 
 @app.post("/api/session/role")
@@ -2310,6 +2386,9 @@ def _settings_row():
             """
         ).fetchone()
         return row
+    except Exception:
+        # جدول غير جاهز بعد init_db الخلفي على المضيف المنشور — لا تُسقط الجلسة
+        return None
     finally:
         connection.close()
 

@@ -551,7 +551,7 @@ def owner_health_flags() -> dict:
             "owner_env_ready": bool(nid_ok and password_ok),
             "session_hmac_configured": bool(hmac_status["session_hmac_configured"]),
             "published_runtime": True,
-            "owner_login_build": "owner-session-reissue-v1",
+            "owner_login_build": "owner-session-kick-fix-v1",
         }
     present = secret_keys_present(
         list(OWNER_NID_KEYS) + list(OWNER_PASSWORD_KEYS) + list(TRIAL_PASSWORD_KEYS) + list(HMAC_SECRET_KEYS)
@@ -563,7 +563,7 @@ def owner_health_flags() -> dict:
         "owner_nid_looks_like_school_code": owner_nid_looks_like_school_code(),
         "owner_nid_source": owner_nid_source(),
         "owner_password_aliases_agree": owner_password_aliases_agree(),
-        "owner_login_build": "owner-session-reissue-v1",
+        "owner_login_build": "owner-session-kick-fix-v1",
         "session_hmac_configured": hmac_status["session_hmac_configured"],
         "session_hmac_source": hmac_status["session_hmac_source"],
         "session_hmac_fail_reason": hmac_status["session_hmac_fail_reason"],

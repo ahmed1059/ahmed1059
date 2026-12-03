@@ -264,8 +264,8 @@ def main() -> int:
     from Core_Engine.app import app as app_w
 
     flags = flags_w()
-    if flags.get("owner_login_build") != "owner-session-reissue-v1":
-        errors.append("و: owner_login_build must be owner-session-reissue-v1")
+    if flags.get("owner_login_build") != "owner-session-kick-fix-v1":
+        errors.append("و: owner_login_build must be owner-session-kick-fix-v1")
     for banned in (
         "owner_nid_fingerprint",
         "owner_nid_fp_match",
@@ -282,8 +282,8 @@ def main() -> int:
         errors.append(f"و: /health expected 200 got {status_h}")
     else:
         health = json.loads(body_h.decode("utf-8"))
-        if health.get("owner_login_build") != "owner-session-reissue-v1":
-            errors.append("و: /health marker must be owner-session-reissue-v1")
+        if health.get("owner_login_build") != "owner-session-kick-fix-v1":
+            errors.append("و: /health marker must be owner-session-kick-fix-v1")
         for banned in (
             "owner_nid_fingerprint",
             "owner_nid_fp_match",
