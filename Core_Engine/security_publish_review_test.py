@@ -127,11 +127,13 @@ def main() -> int:
     gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     if "School_Data/trial_login_qr.png" not in gitignore:
         errors.append(".gitignore must exclude trial_login_qr.png")
+    if "apps_script_cloud/" not in gitignore:
+        errors.append(".gitignore must exclude apps_script_cloud from publish pack")
+    import subprocess
+
     qr = ROOT / "School_Data" / "trial_login_qr.png"
     if qr.is_file():
         # الملف قد يبقى محلياً؛ المهم ألا يُتتبّع في git
-        import subprocess
-
         tracked = subprocess.run(
             ["git", "-C", str(ROOT), "ls-files", "--error-unmatch", "School_Data/trial_login_qr.png"],
             capture_output=True,
@@ -139,6 +141,21 @@ def main() -> int:
         )
         if tracked.returncode == 0:
             errors.append("trial_login_qr.png must not remain a tracked publish surface file")
+
+    # حزمة Apps Script القديمة تبقى على القرص للتطوير المحلي، ولا تُشحَن مع النشر.
+    gas_tracked = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "apps_script_cloud"],
+        capture_output=True,
+        text=True,
+    )
+    if (gas_tracked.stdout or "").strip():
+        errors.append("apps_script_cloud must not remain tracked for publish packing")
+
+    login_html = (ROOT / "Print_Canvas" / "login.html").read_text(encoding="utf-8")
+    login_js = (ROOT / "Print_Canvas" / "js" / "login.js").read_text(encoding="utf-8")
+    for banned in ("staffList", "staffJson", "allRecords", "getStaffList", "staff-search"):
+        if banned in login_html or banned in login_js:
+            errors.append(f"public login must not embed {banned}")
 
     # الرمز الحيّ للمالك ما زال صالحاً بعد الاختبارات السابقة على القاعدة نفسها
     _reload()
