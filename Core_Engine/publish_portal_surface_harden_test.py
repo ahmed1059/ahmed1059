@@ -35,6 +35,15 @@ def main() -> int:
         errors.append("seed_pilot_data still embeds personal national id")
     if "apps_script_cloud/" not in gitignore or "artifacts/" not in gitignore:
         errors.append(".gitignore must exclude apps_script_cloud and artifacts from publish pack")
+    import subprocess
+
+    gas_tracked = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "apps_script_cloud"],
+        capture_output=True,
+        text=True,
+    )
+    if (gas_tracked.stdout or "").strip():
+        errors.append("apps_script_cloud must be untracked so publish pack cannot ship anonymous webapp")
     for rel in (
         "Print_Canvas/js/app-journey.js",
         "Print_Canvas/js/app-journey-accreditation-self.js",
