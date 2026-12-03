@@ -91,8 +91,8 @@ def main() -> int:
 
     init_db()
     flags = owner_health_flags()
-    if flags.get("owner_login_build") != "owner-session-reissue-v1":
-        errors.append("build marker must be owner-session-reissue-v1")
+    if flags.get("owner_login_build") != "owner-session-kick-fix-v1":
+        errors.append("build marker must be owner-session-kick-fix-v1")
 
     # إقلاع
     boot = login(OWNER_NID, OWNER_NID)

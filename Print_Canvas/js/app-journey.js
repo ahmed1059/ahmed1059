@@ -37,13 +37,39 @@
           sentToken &&
           !sessionRedirected
         ) {
-          sessionRedirected = true;
-          try {
-            sessionStorage.removeItem("sessionUser");
-          } catch (ignore) {
-            /* الجلسة غير متاحة */
-          }
-          window.location.replace("login.html?reason=expired");
+          /* 401 بوابة Cursor Apps (sign_in_required) ليست انتهاء جلسة المدرسة */
+          return response
+            .clone()
+            .json()
+            .then(
+              function (body) {
+                if (
+                  body &&
+                  (body.error === "sign_in_required" ||
+                    body.error === "login_required")
+                ) {
+                  return response;
+                }
+                sessionRedirected = true;
+                try {
+                  sessionStorage.removeItem("sessionUser");
+                } catch (ignore) {
+                  /* الجلسة غير متاحة */
+                }
+                window.location.replace("login.html?reason=expired");
+                return response;
+              },
+              function () {
+                sessionRedirected = true;
+                try {
+                  sessionStorage.removeItem("sessionUser");
+                } catch (ignore2) {
+                  /* الجلسة غير متاحة */
+                }
+                window.location.replace("login.html?reason=expired");
+                return response;
+              }
+            );
         }
         return response;
       });
@@ -11739,14 +11765,31 @@
     return fetch("/api/session", {
       headers: authHeaders(),
       cache: "no-store",
+      credentials: "same-origin",
       signal: controller.signal
     })
       .then(function (response) {
         window.clearTimeout(timer);
         if (response.status === 401) {
-          clearStoredSession();
-          redirectToLogin();
-          return null;
+          return response
+            .clone()
+            .json()
+            .then(
+              function (body) {
+                if (body && (body.error === "sign_in_required" || body.error === "login_required")) {
+                  showAuthGate("افتح التطبيق من حساب Cursor ثم أعد المحاولة.", true);
+                  return null;
+                }
+                clearStoredSession();
+                window.location.replace("login.html?reason=expired");
+                return null;
+              },
+              function () {
+                clearStoredSession();
+                window.location.replace("login.html?reason=expired");
+                return null;
+              }
+            );
         }
         if (!response.ok) {
           throw new Error("server");
@@ -11765,6 +11808,21 @@
           clearStoredSession();
           redirectToLogin();
           return null;
+        }
+        /* مزامنة sessionStorage مع خادم أعاد الكعكة الصالحة */
+        try {
+          var prev = readStoredSession() || {};
+          if (user.id) {
+            prev.id = user.id;
+            prev.name = user.name || prev.name || "";
+            prev.role = user.role || prev.role || "";
+            prev.roles = user.roles || prev.roles || [];
+            if (prev.token) {
+              sessionStorage.setItem(SESSION_KEY, JSON.stringify(prev));
+            }
+          }
+        } catch (ignoreSync) {
+          /* تجاهل */
         }
         revealShell(user);
         var path = String(user.signature_path || "").trim();

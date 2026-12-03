@@ -364,6 +364,7 @@ document.getElementById("login-form").addEventListener("submit", function (event
     fetch("/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json; charset=utf-8" },
+        credentials: "same-origin",
         body: JSON.stringify({
             national_id: identity,
             password: password
