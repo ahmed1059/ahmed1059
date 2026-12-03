@@ -78,6 +78,7 @@ School_Data/.initial_admin_password
 # بيانات شخصية تشغيلية — لا تُشحن في حزمة النشر العام
 data/private/
 School_Data/private/
+School_Data/trial_login_qr.png
 Print_Canvas/banks/private/
 Core_Engine/database/private/
 School_Data/imports/_pending/

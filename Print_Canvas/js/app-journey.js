@@ -491,8 +491,6 @@
   var signatureExtractInFlight = false;
   var signatureInputMode = "draw";
   var uploadedSignatureDataUrl = "";
-  var signExtractModulePromise = null;
-  var SIGNATURE_EXTRACT_CDN = "https://cdn.jsdelivr.net/npm/sign-extract@0.1.0/+esm";
   var ssotLoaded = false;
   var ssotLoading = false;
   var tasksLoaded = false;
@@ -11525,16 +11523,6 @@
     });
   }
 
-  function loadSignExtractModule() {
-    if (!signExtractModulePromise) {
-      signExtractModulePromise = import(SIGNATURE_EXTRACT_CDN).catch(function (error) {
-        signExtractModulePromise = null;
-        throw error;
-      });
-    }
-    return signExtractModulePromise;
-  }
-
   function showUploadedSignaturePreview(dataUrl) {
     uploadedSignatureDataUrl = dataUrl || "";
     if (!uploadedSignatureDataUrl || !signatureUploadPreviewEl) {
@@ -11557,31 +11545,15 @@
     if (signatureUploadBtn) {
       signatureUploadBtn.disabled = true;
     }
-    setSignatureUploadStatus("جاري تنظيف الخلفية واستخراج التوقيع…", false);
+    setSignatureUploadStatus("جاري تحميل صورة التوقيع…", false);
     setHidden(signatureFormErrorEl, true);
-    return loadSignExtractModule()
-      .then(function (mod) {
-        if (!mod || typeof mod.extractSignature !== "function") {
-          throw new Error("تعذر تحميل مكتبة استخراج التوقيع.");
-        }
-        return mod.extractSignature(file, {
-          thresholdAdjust: 10,
-          cleanup: 2,
-          maxWidth: 800
-        });
-      })
-      .then(function (result) {
-        if (!result || !result.blob) {
-          throw new Error("لم يُستخرج توقيع صالح من الصورة.");
-        }
-        return blobToDataUrl(result.blob);
-      })
+    return blobToDataUrl(file)
       .then(function (dataUrl) {
-        if (!dataUrl || dataUrl.indexOf("data:image/png") !== 0) {
-          throw new Error("تعذر تحويل التوقيع المستخرج إلى PNG.");
+        if (!dataUrl || dataUrl.indexOf("data:image/") !== 0) {
+          throw new Error("تعذر قراءة صورة التوقيع.");
         }
         showUploadedSignaturePreview(dataUrl);
-        setSignatureUploadStatus("تمت إزالة الخلفية. راجع المعاينة ثم احفظ.", false);
+        setSignatureUploadStatus("تمت قراءة الصورة. راجع المعاينة ثم احفظ.", false);
         return dataUrl;
       })
       .finally(function () {
