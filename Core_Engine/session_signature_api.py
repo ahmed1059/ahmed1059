@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import base64
+import io
 import re
 import sqlite3
 import tempfile
@@ -23,6 +24,12 @@ PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 MAX_PNG_BYTES = 500 * 1024
 DATA_URL_RE = re.compile(r"^data:image/png;base64,(.+)$", re.IGNORECASE | re.DOTALL)
 _SAVE_FAILURE = {"detail": "تعذر حفظ التوقيع."}
+_INK_BLUE = (0x1A, 0x56, 0xDB, 255)
+_SIGNATURE_DPI = 300
+# 45mm × 16mm عند 300 نقطة في البوصة. اللوحة شفافة والحبر يُلاءَم داخلها بلا مط.
+_CANVAS_W = 531
+_CANVAS_H = 189
+_WORK_MAX = 1200
 
 router = APIRouter(tags=["session-signature"])
 
@@ -161,6 +168,170 @@ def _decode_png_base64(raw: str) -> bytes:
     return binary
 
 
+def _limit_work_size(image):
+    """يصغّر الصورة الكبيرة قبل العزل. BOX يختزل البكسل الموجود ولا يرسم خطًا."""
+    from PIL import Image
+
+    width, height = image.size
+    longest = max(width, height)
+    if longest <= _WORK_MAX:
+        return image
+    scale = _WORK_MAX / longest
+    return image.resize(
+        (max(1, round(width * scale)), max(1, round(height * scale))),
+        Image.Resampling.BOX,
+    )
+
+
+def _paper_color(pixels, width: int, height: int) -> tuple[int, int, int]:
+    """وسيط لون الإطار، مع تجاهل الشفاف. إن خلا الإطار يُفترض ورق أبيض."""
+    margin = max(2, int(0.08 * min(width, height)))
+    margin = min(margin, max(1, width // 3), max(1, height // 3))
+    reds: list[int] = []
+    greens: list[int] = []
+    blues: list[int] = []
+
+    def add(x: int, y: int) -> None:
+        red, green, blue, alpha = pixels[x, y]
+        if alpha < 16:
+            return
+        reds.append(red)
+        greens.append(green)
+        blues.append(blue)
+
+    for y in range(margin):
+        for x in range(width):
+            add(x, y)
+            add(x, height - 1 - y)
+    for y in range(margin, height - margin):
+        for x in range(margin):
+            add(x, y)
+            add(width - 1 - x, y)
+    if not reds:
+        return (255, 255, 255)
+    reds.sort()
+    greens.sort()
+    blues.sort()
+    mid = len(reds) // 2
+    return (reds[mid], greens[mid], blues[mid])
+
+
+def _is_paper(red: int, green: int, blue: int, alpha: int, paper: tuple[int, int, int]) -> bool:
+    """ورق أبيض أو أصفر أو ظل كاميرا رمادي. الحبر الداكن أو الملوّن يبقى كما هو."""
+    if alpha < 16:
+        return True
+    luma = (2126 * red + 7152 * green + 722 * blue) // 10000
+    if luma > 170:
+        return True
+    chroma = max(red, green, blue) - min(red, green, blue)
+    if chroma < 22 and luma > 95:
+        return True
+    pr, pg, pb = paper
+    distance = (red - pr) ** 2 + (green - pg) ** 2 + (blue - pb) ** 2
+    return distance < 42 * 42
+
+
+def _clear_specks(image, mask: bytearray) -> None:
+    """يحذف المكوّنات الصغيرة فقط. أكبر مكوّن يبقى، ولا يُوصل فراغ ولا يُضاف خط."""
+    width, height = image.size
+    seen = bytearray(width * height)
+    pixels = image.load()
+    components: list[list[int]] = []
+    for start, on in enumerate(mask):
+        if not on or seen[start]:
+            continue
+        stack = [start]
+        seen[start] = 1
+        cells: list[int] = []
+        while stack:
+            current = stack.pop()
+            cells.append(current)
+            x = current % width
+            y = current // width
+            if x > 0:
+                neighbor = current - 1
+                if mask[neighbor] and not seen[neighbor]:
+                    seen[neighbor] = 1
+                    stack.append(neighbor)
+            if x + 1 < width:
+                neighbor = current + 1
+                if mask[neighbor] and not seen[neighbor]:
+                    seen[neighbor] = 1
+                    stack.append(neighbor)
+            if y > 0:
+                neighbor = current - width
+                if mask[neighbor] and not seen[neighbor]:
+                    seen[neighbor] = 1
+                    stack.append(neighbor)
+            if y + 1 < height:
+                neighbor = current + width
+                if mask[neighbor] and not seen[neighbor]:
+                    seen[neighbor] = 1
+                    stack.append(neighbor)
+        components.append(cells)
+    if not components:
+        raise ValueError("تعذر حفظ التوقيع")
+    largest = max(len(cells) for cells in components)
+    cutoff = max(12, largest // 100)
+    for cells in components:
+        if len(cells) == largest or len(cells) >= cutoff:
+            continue
+        for current in cells:
+            pixels[current % width, current // width] = (0, 0, 0, 0)
+
+
+def _isolate_ink(image) -> None:
+    """يسقط لون الورق والظل، ويلوّن الحبر الباقي بالأزرق الثابت."""
+    width, height = image.size
+    pixels = image.load()
+    paper = _paper_color(pixels, width, height)
+    mask = bytearray(width * height)
+    for y in range(height):
+        row = y * width
+        for x in range(width):
+            red, green, blue, alpha = pixels[x, y]
+            if _is_paper(red, green, blue, alpha, paper):
+                pixels[x, y] = (0, 0, 0, 0)
+                continue
+            pixels[x, y] = _INK_BLUE
+            mask[row + x] = 1
+    _clear_specks(image, mask)
+
+
+def _fit_signature_canvas(image):
+    """يضع الحبر في لوحة شفافة واحدة 45×16 مم، بملاءمة منتظمة بلا مط."""
+    from PIL import Image
+
+    alpha = image.getchannel("A")
+    bbox = alpha.getbbox()
+    if not bbox:
+        raise ValueError("تعذر حفظ التوقيع")
+    crop = image.crop(bbox)
+    crop_w, crop_h = crop.size
+    scale = min(_CANVAS_W / crop_w, _CANVAS_H / crop_h)
+    fitted_w = max(1, round(crop_w * scale))
+    fitted_h = max(1, round(crop_h * scale))
+    fitted = crop.resize((fitted_w, fitted_h), Image.Resampling.NEAREST)
+    canvas = Image.new("RGBA", (_CANVAS_W, _CANVAS_H), (0, 0, 0, 0))
+    canvas.paste(fitted, ((_CANVAS_W - fitted_w) // 2, (_CANVAS_H - fitted_h) // 2), fitted)
+    return canvas
+
+
+def _prepare_signature_png(binary: bytes) -> bytes:
+    """يعزل الحبر على لوحة 45×16 مم. أي فشل يُترك للمستدعي ليعيد JSON الحفظ."""
+    from PIL import Image
+
+    image = _limit_work_size(Image.open(io.BytesIO(binary)).convert("RGBA"))
+    _isolate_ink(image)
+    canvas = _fit_signature_canvas(image)
+    output = io.BytesIO()
+    canvas.save(output, format="PNG", dpi=(_SIGNATURE_DPI, _SIGNATURE_DPI))
+    prepared = output.getvalue()
+    if len(prepared) < 8 or prepared[:8] != PNG_MAGIC:
+        raise ValueError("تعذر حفظ التوقيع")
+    return prepared
+
+
 def _file_to_data_url(path: Path) -> str:
     if not path.is_file():
         return ""
@@ -187,7 +358,7 @@ def save_user_signature(national_id: str, signature_raw: str) -> dict:
     user_id = str(national_id or "").strip()
     if not user_id:
         raise ValueError("لا جلسة")
-    binary = _decode_png_base64(signature_raw)
+    binary = _prepare_signature_png(_decode_png_base64(signature_raw))
     filename = _safe_filename(user_id)
     directory = writable_signatures_dir()
     target = directory / filename
