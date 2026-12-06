@@ -301,10 +301,9 @@
 #view-nafes .math-atom,
 .aj-nafs-print-page .math-atom,
 .pm-body .math-atom {
-  display: inline-flex;
-  align-items: baseline;
+  display: inline;
   direction: ltr;
-  unicode-bidi: isolate;
+  unicode-bidi: isolate-override;
   white-space: nowrap;
   vertical-align: baseline;
 }
@@ -315,11 +314,16 @@
 #view-nafes .math-atom sup,
 .aj-nafs-print-page .math-atom sup,
 .aj-nafs-print-page sup,
+.pm-body .math-atom sup,
 .pm-body .aj-nafs-print-page .math-atom sup,
 .pm-body .aj-nafs-print-page sup {
+  display: inline;
   font-size: 0.72em;
   line-height: 0;
   vertical-align: super;
+  position: relative;
+  top: -0.55em;
+  white-space: nowrap;
 }
 
 .aj-nafs-init-cell {

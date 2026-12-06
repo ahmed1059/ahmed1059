@@ -554,7 +554,7 @@ def _row_to_question(row) -> dict:
     return q
 
 
-def _pick_questions(connection, mode: str, domain: str, count: int) -> list[dict]:
+def _pick_questions(connection, mode: str, domain: str, count: int, student_nid: str = "") -> list[dict]:
     from .nafs_question_bank_seed import ensure_nafs_question_bank
     from .portal_parametric import generate_parametric_batch
 
@@ -621,13 +621,23 @@ def _pick_questions(connection, mode: str, domain: str, count: int) -> list[dict
         where += " AND domain = ?"
         params.append(domain)
     elif mode == MODE_RESCUE:
-        # أضعف مهارة افتراضياً من بطاقة نافس إن وُجدت
-        weak = connection.execute(
-            "SELECT weakest_skill FROM nafs_cards ORDER BY id LIMIT 1"
-        ).fetchone()
-        skill = (weak[0] if weak else "") or "الجبر"
-        where += " AND (skill LIKE ? OR domain = 'math')"
-        params.append(f"%{skill}%")
+        skill = ""
+        if student_nid:
+            try:
+                saved = connection.execute(
+                    """
+                    SELECT skill FROM teacher_remedial
+                    WHERE student_id = ? AND trim(skill) != ''
+                    ORDER BY id DESC LIMIT 1
+                    """,
+                    (student_nid,),
+                ).fetchone()
+                skill = str(saved[0] or "") if saved else ""
+            except Exception:
+                skill = ""
+        if skill:
+            where += " AND skill LIKE ?"
+            params.append(f"%{skill}%")
     rows = _run_select(
         f"{select_sql} {where} ORDER BY RANDOM() LIMIT ?",
         tuple(params + [bank_n or count]),
@@ -1113,11 +1123,37 @@ def portal_student_home(x_portal_token: str = Header(default="")):
             player = {"nickname": "", "avatar_id": "a1", "theme": "royal", "avatars": []}
         vault = None
         mastery = None
+        history_n = 0
+        finished_n = 0
+        try:
+            history_n = int(
+                connection.execute(
+                    "SELECT COUNT(*) FROM student_question_history WHERE student_nid = ?",
+                    (nid,),
+                ).fetchone()[0]
+                or 0
+            )
+        except Exception:
+            history_n = 0
+        try:
+            finished_n = int(
+                connection.execute(
+                    """
+                    SELECT COUNT(*) FROM portal_challenge_runs
+                    WHERE student_nid = ? AND finished_at != ''
+                    """,
+                    (nid,),
+                ).fetchone()[0]
+                or 0
+            )
+        except Exception:
+            finished_n = 0
         try:
             from .nafs_adaptive_engine import vault_summary, mastery_index
 
             vault = vault_summary(connection, nid)
-            mastery = mastery_index(connection, nid)
+            if history_n or finished_n:
+                mastery = mastery_index(connection, nid)
         except Exception:
             vault = None
             mastery = None
@@ -1206,16 +1242,27 @@ def portal_challenge_start(body: StartChallengeBody, x_portal_token: str = Heade
             from .nafs_adaptive_engine import ensure_on_boot as ensure_adaptive, smart_pick_questions
 
             ensure_adaptive(connection)
+            student_nid = session["student_nid"]
+
+            def _picker(connection, picked_mode, picked_domain, picked_count, _nid=student_nid):
+                return _pick_questions(connection, picked_mode, picked_domain, picked_count, _nid)
+
             questions = smart_pick_questions(
                 connection,
-                session["student_nid"],
+                student_nid,
                 mode,
                 str(body.domain or "").strip().lower(),
                 cfg["count"],
-                _pick_questions,
+                _picker,
             )
         except Exception:
-            questions = _pick_questions(connection, mode, str(body.domain or "").strip().lower(), cfg["count"])
+            questions = _pick_questions(
+                connection,
+                mode,
+                str(body.domain or "").strip().lower(),
+                cfg["count"],
+                session["student_nid"],
+            )
         if not questions:
             raise HTTPException(status_code=404, detail="بنك الأسئلة فارغ.")
         started = _iso()

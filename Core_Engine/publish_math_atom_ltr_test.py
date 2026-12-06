@@ -34,12 +34,13 @@ def main() -> int:
     analytics_js = (ROOT / "Print_Canvas" / "js" / "app-journey-nafs-analytics.js").read_text(
         encoding="utf-8"
     )
+    math_sup = (ROOT / "Print_Canvas" / "js" / "math-sup.js").read_text(encoding="utf-8")
     rtl_atoms = len(re.findall(r'class="math-atom" dir="rtl"', analytics_js))
-    ltr_atoms = len(re.findall(r'class="math-atom" dir="ltr"', analytics_js))
+    ltr_atoms = len(re.findall(r'class="math-atom" dir="ltr"', analytics_js + math_sup))
     if rtl_atoms:
         errors.append(f"app-journey-nafs-analytics.js has {rtl_atoms} math-atom dir=rtl")
-    if ltr_atoms < 1:
-        errors.append("app-journey-nafs-analytics.js must emit math-atom dir=ltr")
+    if "MathSup.apply" not in analytics_js or ltr_atoms < 1:
+        errors.append("app-journey-nafs-analytics.js must emit math-atom dir=ltr via math-sup.js")
 
     # ترتيب DOM: أساس ثم <sup> — نموذج ٣⁵
     sample = '<span class="math-atom" dir="ltr">٣<sup>٥</sup></span>'

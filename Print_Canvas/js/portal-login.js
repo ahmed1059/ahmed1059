@@ -21,18 +21,40 @@
     return out;
   }
 
+  function friendly(text, fallback) {
+    return typeof window.friendlyLoginMessage === "function"
+      ? window.friendlyLoginMessage(text, fallback)
+      : (text || fallback);
+  }
+
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".portal-gate-tab"));
+
   function switchGate(gate) {
-    Array.prototype.forEach.call(document.querySelectorAll(".portal-gate-tab"), function (btn) {
-      btn.classList.toggle("is-active", btn.getAttribute("data-gate") === gate);
+    tabs.forEach(function (btn) {
+      var on = btn.getAttribute("data-gate") === gate;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+      btn.setAttribute("tabindex", on ? "0" : "-1");
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-gate-panel]"), function (panel) {
       panel.classList.toggle("is-active", panel.getAttribute("data-gate-panel") === gate);
     });
   }
 
-  Array.prototype.forEach.call(document.querySelectorAll(".portal-gate-tab"), function (btn) {
+  tabs.forEach(function (btn, index) {
     btn.addEventListener("click", function () {
       switchGate(btn.getAttribute("data-gate"));
+    });
+    // RTL: السهم الأيسر يتقدم إلى التبويب التالي
+    btn.addEventListener("keydown", function (event) {
+      var step = event.key === "ArrowLeft" ? 1 : event.key === "ArrowRight" ? -1 : 0;
+      if (!step) {
+        return;
+      }
+      event.preventDefault();
+      var next = tabs[(index + step + tabs.length) % tabs.length];
+      switchGate(next.getAttribute("data-gate"));
+      next.focus();
     });
   });
 
@@ -78,7 +100,7 @@
         .then(function (response) {
           return response.json().then(function (payload) {
             if (!response.ok) {
-              throw new Error(payload.detail || "تعذر دخول الطالب");
+              throw new Error(friendly(typeof payload.detail === "string" ? payload.detail : "", "تعذر دخول الطالب"));
             }
             return payload;
           });
@@ -130,7 +152,7 @@
         .then(function (response) {
           return response.json().then(function (payload) {
             if (!response.ok) {
-              throw new Error(payload.detail || "تعذر دخول ولي الأمر");
+              throw new Error(friendly(typeof payload.detail === "string" ? payload.detail : "", "تعذر دخول ولي الأمر"));
             }
             return payload;
           });

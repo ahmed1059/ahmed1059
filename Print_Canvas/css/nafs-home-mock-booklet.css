@@ -321,13 +321,17 @@
 .nafs-b-host .math-atom {
   display: inline;
   direction: ltr;
-  unicode-bidi: isolate;
+  unicode-bidi: isolate-override;
   white-space: nowrap;
+  vertical-align: baseline;
 }
 .nafs-b-host .math-atom sup {
-  font-size: 0.75em;
-  vertical-align: super;
+  display: inline;
+  font-size: 0.72em;
   line-height: 0;
+  vertical-align: super;
+  position: relative;
+  top: -0.55em;
 }
 .nafs-b-host .frac {
   display: inline-block;
@@ -673,5 +677,13 @@
   .nafs-b-page.is-flow {
     height: auto;
     min-height: 0;
+  }
+
+  .nafs-b-host .math-atom sup {
+    font-size: 0.65em !important;
+    line-height: 1 !important;
+    vertical-align: 0.65em !important;
+    position: static !important;
+    top: auto !important;
   }
 }

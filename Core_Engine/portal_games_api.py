@@ -361,32 +361,26 @@ def presence_online(x_portal_token: str = Header(default="")):
     connection = connect()
     try:
         ensure_on_boot(connection)
-        since = _iso(_now() - timedelta(seconds=45))
-        rows = connection.execute(
+        row = connection.execute(
             """
-            SELECT student_nid, display_name, grade, section, last_seen
+            SELECT display_name, grade, section, last_seen
             FROM portal_presence
-            WHERE last_seen >= ? AND student_nid != ?
-            ORDER BY last_seen DESC LIMIT 40
+            WHERE student_nid = ?
+            LIMIT 1
             """,
-            (since, session["student_nid"]),
-        ).fetchall()
-        from .portal_owner_api import mask_nid
-
-        return {
-            "ok": True,
-            "online": [
+            (session["student_nid"],),
+        ).fetchone()
+        online = []
+        if row:
+            online.append(
                 {
-                    "national_id": r[0],
-                    "national_id_masked": mask_nid(r[0]),
-                    "name": (r[1] or "").split()[0] if r[1] else "زميل",
-                    "grade": r[2] or "",
-                    "section": r[3] or "",
-                    "last_seen": r[4],
+                    "name": (row[0] or "").split()[0] if row[0] else "",
+                    "grade": row[1] or "",
+                    "section": row[2] or "",
+                    "last_seen": row[3] or "",
                 }
-                for r in rows
-            ],
-        }
+            )
+        return {"ok": True, "online": online}
     finally:
         connection.close()
 
@@ -603,14 +597,26 @@ def live_duel_action(body: DuelActionBody, x_portal_token: str = Header(default=
                 (json.dumps(detail, ensure_ascii=False), body.duel_id),
             )
             connection.commit()
+        mine_prog = (detail.get("progress") or {}).get(session["student_nid"]) or {}
+        winner_flag = ""
+        if status == "finished":
+            if detail.get("winner") == session["student_nid"]:
+                winner_flag = "self"
+            elif detail.get("winner"):
+                winner_flag = "other"
+            else:
+                winner_flag = "draw"
         return {
             "ok": True,
             "status": status,
             "duel_id": body.duel_id,
             "seconds": detail.get("seconds") or 60,
             "questions": public_qs if status in ("active", "finished") else [],
-            "progress": detail.get("progress") or {},
-            "winner": detail.get("winner") or "",
+            "progress": {
+                "answered": int(mine_prog.get("answered") or 0),
+                "correct": int(mine_prog.get("correct") or 0),
+            },
+            "winner": winner_flag,
             "correct_map": detail.get("correct_map") if status == "finished" else {},
             "review": review_items,
             "review_summary": review_summary,
@@ -660,11 +666,21 @@ def live_duel_get(duel_id: str, x_portal_token: str = Header(default="")):
             "duel_id": duel_id,
             "seconds": detail.get("seconds") or 60,
             "questions": public_qs if row[2] in ("active", "finished") else [],
-            "progress": detail.get("progress") or {},
-            "winner": detail.get("winner") or "",
-            "you": session["student_nid"],
-            "challenger": row[0],
-            "opponent": row[1],
+            "progress": {
+                "answered": int(
+                    ((detail.get("progress") or {}).get(session["student_nid"]) or {}).get("answered")
+                    or 0
+                ),
+                "correct": int(
+                    ((detail.get("progress") or {}).get(session["student_nid"]) or {}).get("correct")
+                    or 0
+                ),
+            },
+            "winner": (
+                "self"
+                if detail.get("winner") == session["student_nid"]
+                else ("other" if detail.get("winner") else ("draw" if row[2] == "finished" else ""))
+            ),
         }
     finally:
         connection.close()

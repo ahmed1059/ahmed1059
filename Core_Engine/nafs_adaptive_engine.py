@@ -598,20 +598,88 @@ def assert_block_first_contiguous(items: list[dict]) -> list[str]:
     return errors
 
 
+_PAPER_SELECT = """
+    SELECT id, domain, skill, stem, choice_a, choice_b, choice_c, choice_d,
+           correct, rationale, passage_id, passage_title, passage_text,
+           COALESCE(common_mistake,''), COALESCE(grade_root,''), COALESCE(golden_rule,''),
+           COALESCE(diagram_svg,''), COALESCE(diagram_alt,''), COALESCE(student_ready,1)
+    FROM nafs_question_bank
+    WHERE COALESCE(active,1)=1
+      AND COALESCE(student_ready,1)=1
+      AND domain IN ('math','science','reading')
+    ORDER BY CASE domain WHEN 'math' THEN 0 WHEN 'science' THEN 1 ELSE 2 END,
+             COALESCE(sort_order, 0), id
+"""
+
+
+def saved_paper_questions(
+    connection,
+    per_domain: int | None = None,
+    total: int | None = None,
+) -> list[dict]:
+    """أسئلة الورقة من البنك المحفوظ فقط: ترتيب ثابت، بلا تكرار، وبلا نظائر مولَّدة.
+
+    per_domain يحدد سقف كل مجال (المحاكاة الوطنية ٢٢).
+    total يوزّع بالتناوب ثم يُترك لترتيب الكتل (المنزلي ٢٠).
+    """
+    from .nafs_visual_integrity import student_displayable
+    from .portal_session_api import _row_to_question
+
+    buckets: dict[str, list[dict]] = {"math": [], "science": [], "reading": []}
+    seen: set[int] = set()
+    for row in connection.execute(_PAPER_SELECT):
+        raw_correct = str(row[8] or "").strip().upper()
+        if raw_correct not in {"A", "B", "C", "D"}:
+            continue
+        q = _row_to_question(row)
+        qid = int(q.get("id") or 0)
+        if not qid or qid in seen or q.get("parametric"):
+            continue
+        if not student_displayable(q):
+            continue
+        domain = _home_mock_domain_key(q)
+        if domain not in buckets:
+            continue
+        if per_domain is not None and len(buckets[domain]) >= per_domain:
+            continue
+        seen.add(qid)
+        buckets[domain].append(q)
+        if per_domain is not None and all(len(buckets[k]) >= per_domain for k in buckets):
+            break
+    if per_domain is not None:
+        ordered: list[dict] = []
+        for key in ("math", "science", "reading"):
+            ordered.extend(buckets[key])
+        return ordered
+    if not total:
+        ordered = []
+        for key in ("math", "science", "reading"):
+            ordered.extend(buckets[key])
+        return ordered
+    out: list[dict] = []
+    cursor = {key: 0 for key in buckets}
+    while len(out) < total:
+        moved = False
+        for key in ("math", "science", "reading"):
+            index = cursor[key]
+            if index >= len(buckets[key]):
+                continue
+            out.append(buckets[key][index])
+            cursor[key] = index + 1
+            moved = True
+            if len(out) >= total:
+                break
+        if not moved:
+            break
+    return out
+
+
 def build_home_mock_pack(connection, student_nid: str, count: int = 20) -> dict:
-    from .portal_session_api import _pick_questions, _row_to_question  # noqa: F401
     from .portal_ssot import find_student
 
     ensure_on_boot(connection)
     student = find_student(connection, student_nid) or {}
-    questions = smart_pick_questions(
-        connection,
-        student_nid,
-        "mock",
-        "",
-        count,
-        _pick_questions,
-    )
+    questions = saved_paper_questions(connection, total=count)
     # α: رتّب كتل المجالات قبل إسناد أي رقم عرض
     questions = block_first_order(list(questions or []))
     letters = {"A": "أ", "B": "ب", "C": "ج", "D": "د"}

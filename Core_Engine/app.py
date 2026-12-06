@@ -199,6 +199,9 @@ _API_ANON_OPEN = {
     "/api/trial-launch",
     "/api/portal/login/student",
     "/api/portal/login/parent",
+    "/api/portal/account/claim",
+    "/api/portal/account/mode",
+    "/api/portal/login/password",
     "/api/public/school-identity",
 }
 
@@ -790,10 +793,12 @@ for _router_module in (
     "accreditation_session_api",
     "nafs_session_api",
     "portal_session_api",
+    "portal_directory_api",
     "portal_owner_api",
     "portal_identity_api",
     "portal_radar_api",
     "nafs_misconception_lab",
+    "nafs_remedial_plan",
     "portal_games_api",
     "nafs_unit2_ssot",
     "nafs_adaptive_engine",

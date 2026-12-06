@@ -77,6 +77,21 @@ function cleanId(value) {
     return out;
 }
 
+var LOGIN_TECH_PATTERN = /[A-Z][A-Z0-9]*_[A-Z0-9_]+|Publish|Secrets|HMAC/;
+
+function friendlyLoginMessage(text, fallback) {
+    var value = String(text || "");
+    if (!value) {
+        return fallback || "";
+    }
+    if (LOGIN_TECH_PATTERN.test(value)) {
+        console.warn("[login]", value);
+        return fallback || "الدخول غير متاح حالياً. تواصل مع مدير النظام.";
+    }
+    return value;
+}
+window.friendlyLoginMessage = friendlyLoginMessage;
+
 function ownerIdentityDigits() {
     if (pendingPerson && pendingPerson.id) {
         return cleanId(pendingPerson.id);
@@ -130,8 +145,7 @@ function updatePasswordMatchHint() {
         return;
     }
     if (!next && !again) {
-        hint.textContent = "أدخل كلمة جديدة (≥٨) ثم أكّدها — يجب أن تختلفا عن رقم الهوية.";
-        hint.style.color = "#5c675f";
+        hint.textContent = "";
         return;
     }
     if (next.length > 0 && next.length < 8) {
@@ -173,9 +187,7 @@ function showPasswordChange(person) {
         name.textContent = person.name || "";
     }
     if (message) {
-        message.textContent =
-            "الكلمة الحالية = كلمة الإقلاع (غالباً رقم الهوية). بعد الحفظ استخدم الكلمة الجديدة فقط.";
-        message.style.color = "#0b5e56";
+        message.textContent = "";
     }
     ["current-key", "new-key", "new-key-again"].forEach(function (id) {
         var node = document.getElementById(id);
@@ -256,7 +268,7 @@ function saveOwnPassword() {
         return response.json().then(function (payload) {
             if (!response.ok) {
                 var detail = payload && payload.detail;
-                throw new Error(typeof detail === "string" ? detail : "تعذر حفظ كلمة المرور");
+                throw new Error(friendlyLoginMessage(typeof detail === "string" ? detail : "", "تعذر حفظ كلمة المرور"));
             }
             return payload;
         });
@@ -308,7 +320,7 @@ function chooseRole(person, role) {
         return response.json().then(function (payload) {
             if (!response.ok) {
                 var detail = payload && payload.detail;
-                throw new Error(typeof detail === "string" ? detail : "تعذر تثبيت الدور");
+                throw new Error(friendlyLoginMessage(typeof detail === "string" ? detail : "", "تعذر تثبيت الدور"));
             }
             enterSession(person, role);
         });
@@ -372,7 +384,7 @@ document.getElementById("login-form").addEventListener("submit", function (event
     }).then(function (response) {
         return response.json().then(function (payload) {
             if (!response.ok) {
-                throw new Error(payload.detail || "تعذر الدخول");
+                throw new Error(friendlyLoginMessage(typeof payload.detail === "string" ? payload.detail : "", "تعذر الدخول"));
             }
             return payload;
         });
@@ -412,23 +424,17 @@ Promise.all([
         return;
     }
     if (health.owner_env_ready === false) {
-        banner.hidden = false;
-        banner.textContent =
-            "كلمة المالك المخصّصة غير مربوطة بعد. للإقلاع المؤقت: ادخل برقم الهوية ككلمة مرور ثم غيّرها فوراً — وأي دخول لاحق يكون بالكلمة الجديدة. للتثبيت: اربط OWNER_ADMIN_PASSWORD (≥٨) مع OWNER_NATIONAL_ID ثم Publish. المنسوبون: SAAD_TRIAL_PASSWORD.";
-        return;
+        console.warn("[login] كلمة المالك المخصّصة غير مربوطة بعد. للإقلاع المؤقت: ادخل برقم الهوية ككلمة مرور ثم غيّرها فوراً. للتثبيت: اربط OWNER_ADMIN_PASSWORD (≥٨) مع OWNER_NATIONAL_ID ثم Publish. المنسوبون: SAAD_TRIAL_PASSWORD.");
     }
     if (health.session_hmac_configured === false) {
-        banner.hidden = false;
-        banner.textContent =
-            "توقيع الجلسة غير جاهز. عيّن PORTAL_HMAC_SECRET (≥٨) في Apps → Secrets أو تأكد من أسرار المالك ثم Publish.";
-        return;
+        console.warn("[login] توقيع الجلسة غير جاهز. عيّن PORTAL_HMAC_SECRET (≥٨) في Apps → Secrets أو تأكد من أسرار المالك ثم Publish.");
     }
     if (!trial || !trial.enabled) {
         return;
     }
+    console.warn("[login] وضع التجربة: المالك يدخل بكلمة INITIAL_ADMIN_PASSWORD لا كلمة التجربة.");
     banner.hidden = false;
-    banner.textContent =
-        "وضع التجربة مفعّل. المالك/المدير: ادخل بهويتك وكلمة أسرار التطبيق (INITIAL_ADMIN_PASSWORD) لا كلمة التجربة. المنسوبون: كلمة التجربة من الإدارة ثم غيّرها فوراً إلى ٨ أحرف على الأقل. الطالب وولي الأمر: هوية + جوال.";
+    banner.textContent = "وضع التجربة: بعد أول دخول تُعيَّن كلمة مرور خاصة بك.";
 });
 
 (function () {
@@ -453,7 +459,7 @@ Promise.all([
 
     function arm() {
         window.clearInterval(timer);
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        if (slides.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             return;
         }
         timer = window.setInterval(function () {
@@ -490,6 +496,29 @@ Promise.all([
 })();
 
 document.getElementById("password-change-save").addEventListener("click", saveOwnPassword);
+document.getElementById("password-change-back").addEventListener("click", function () {
+    var panel = document.getElementById("password-change");
+    var gate = document.querySelector(".portal-gate");
+    pendingPerson = null;
+    ["current-key", "new-key", "new-key-again"].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (node) {
+            node.value = "";
+        }
+    });
+    if (panel) {
+        panel.hidden = true;
+    }
+    document.body.classList.remove("is-password-change");
+    if (gate) {
+        gate.hidden = false;
+    }
+    var key = document.getElementById("access-key");
+    if (key) {
+        key.value = "";
+        key.focus();
+    }
+});
 ["current-key", "new-key", "new-key-again"].forEach(function (id) {
     var node = document.getElementById(id);
     if (!node) {

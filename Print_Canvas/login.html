@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="css/fonts.css?v=font1">
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme-core.css?v=space2">
-    <link rel="stylesheet" href="css/login-opening.css?v=open5">
+    <link rel="stylesheet" href="css/login-opening.css?v=open6">
     <link rel="stylesheet" href="css/page-nav.css?v=nav2">
 </head>
 <body class="login-page login-opening">
@@ -21,49 +21,44 @@
     </div>
 
     <div class="opening-stage">
-        <header class="opening-bar">
-            <div class="opening-brand">
-                <img src="/assets/ministry_logo.png" alt="وزارة التعليم">
-                <div>
-                    <a href="dashboard.html#home">متوسطة سعد بن الربيع الأنصاري</a>
-                    <a class="home-caption" href="dashboard.html#home">الصفحة الرئيسية</a>
-                </div>
+        <header class="login-identity">
+            <div class="login-identity-lines">
+                <span>المملكة العربية السعودية</span>
+                <span>وزارة التعليم</span>
+                <span>الإدارة العامة للتعليم بمنطقة المدينة المنورة</span>
+                <span>متوسطة سعد بن الربيع الأنصاري</span>
             </div>
-            <span class="opening-bar-note">تسجيل الدخول</span>
+            <img class="login-identity-logo" src="/assets/ministry_logo.png" alt="وزارة التعليم">
+            <a class="login-identity-home" href="dashboard.html#home">الصفحة الرئيسية</a>
         </header>
-        <nav class="page-nav" aria-label="تعريف المدرسة">
-            <a href="identity.html#about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.5 19c.8-2.8 2.8-4.2 5.5-4.2s4.7 1.4 5.5 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>من نحن</a>
-            <a href="identity.html#vision"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>الرؤية والرسالة</a>
-            <a href="identity.html#goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>أهدافنا</a>
-            <a href="identity.html#partners"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.8 18c.7-2.4 2.4-3.6 4.2-3.6s3.5 1.2 4.2 3.6M12 18c.6-2 2-3.2 3.8-3.2 1.7 0 3.1 1.1 3.8 3.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>شركاؤنا</a>
-            <a href="identity.html#contact"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4 8l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>تواصل معنا</a>
-        </nav>
 
-        <section class="opening-scene" aria-label="افتتاحية الدخول">
-            <div class="opening-panel">
+        <main class="wash-board login-board" style="--wash-image:url('/assets/login/hero-steps.jpg')">
+            <div class="wash-board-art" aria-hidden="true"></div>
+            <div class="wash-board-sheet login-sheet">
                 <div class="login-card portal-gate">
                     <h2>تسجيل الدخول</h2>
                     <div class="portal-gate-tabs" role="tablist" aria-label="نوع الدخول">
-                        <button type="button" class="portal-gate-tab is-active" data-gate="staff">القيادة والمنسوبون</button>
-                        <button type="button" class="portal-gate-tab" data-gate="student">الطالب</button>
-                        <button type="button" class="portal-gate-tab" data-gate="parent">ولي الأمر</button>
+                        <button type="button" id="gate-tab-staff" class="portal-gate-tab is-active" role="tab" aria-selected="true" aria-controls="login-form" data-gate="staff">القيادة والمنسوبون</button>
+                        <button type="button" id="gate-tab-student" class="portal-gate-tab" role="tab" aria-selected="false" aria-controls="student-login-form" tabindex="-1" data-gate="student">الطالب</button>
+                        <button type="button" id="gate-tab-parent" class="portal-gate-tab" role="tab" aria-selected="false" aria-controls="parent-login-form" tabindex="-1" data-gate="parent">ولي الأمر</button>
                     </div>
 
-                    <form id="login-form" class="portal-gate-panel is-active" data-gate-panel="staff" autocomplete="off">
-                        <p>أدخل رقم السجل المدني وكلمة المرور.</p>
+                    <form id="login-form" class="portal-gate-panel is-active" role="tabpanel" aria-labelledby="gate-tab-staff" data-gate-panel="staff" autocomplete="off">
+                        <p class="gate-lead">رقم السجل المدني وكلمة المرور.</p>
 
                         <label for="national-id">رقم السجل المدني</label>
-                        <input id="national-id" name="national-id-masked" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="يُعرض مقنّعاً (آخر ٣ أرقام)">
+                        <input id="national-id" name="national-id-masked" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="أدخل رقم السجل المدني">
 
                         <label for="access-key">كلمة المرور</label>
                         <input id="access-key" name="access-key" class="password-masked" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="كلمة المرور" readonly>
+
+                        <p id="trial-banner" class="login-badge" hidden></p>
 
                         <div class="login-actions">
                             <button class="btn-unified-primary" type="submit">الدخول إلى المنظومة</button>
                         </div>
 
-                        <p id="login-message" class="login-message"></p>
-                        <p id="trial-banner" class="login-message" hidden style="margin-top:10px;color:#0b5e56;font-weight:700;"></p>
+                        <p id="login-message" class="login-message" role="alert"></p>
 
                         <section id="role-choice" class="role-choice" hidden>
                             <h2 id="role-choice-name"></h2>
@@ -71,39 +66,41 @@
                         </section>
                     </form>
 
-                    <form id="student-login-form" class="portal-gate-panel" data-gate-panel="student" autocomplete="off">
-                        <p>ادخل رقم الهوية الوطنية وجوال ولي الأمر المسجّل في نور بالكامل. رمز QR اختياري ولا يغني عن الجوال والهوية.</p>
-                        <label for="student-nid">رقم الهوية الوطنية</label>
-                        <input id="student-nid" name="student-nid-masked" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="يُعرض مقنّعاً (آخر ٣ أرقام)">
-                        <label for="student-guardian-phone">جوال ولي الأمر (كامل)</label>
-                        <input id="student-guardian-phone" name="student_guardian_phone" type="text" inputmode="tel" autocomplete="off" placeholder="05xxxxxxxx أو 9665xxxxxxxx" dir="ltr">
-                        <label for="student-qr">رمز بطاقة QR Pass (اختياري)</label>
-                        <input id="student-qr" name="student_qr" type="text" autocomplete="off" placeholder="NAFS-…" dir="ltr">
+                    <form id="student-login-form" class="portal-gate-panel" role="tabpanel" aria-labelledby="gate-tab-student" data-gate-panel="student" autocomplete="off">
+                        <p class="gate-lead" id="student-gate-lead">البريد الوزاري وكلمة المرور. رقم الجوال هو الرقم المحفوظ مع هذا البريد، ويُستخدم عند تعيين كلمة المرور أول مرة فقط.</p>
+                        <label for="student-mailbox">البريد الوزاري</label>
+                        <input id="student-mailbox" name="student_mailbox" type="text" inputmode="email" autocomplete="off" dir="ltr" spellcheck="false">
+                        <label for="student-mobile" data-claim-only>رقم الجوال</label>
+                        <input id="student-mobile" name="student_mobile" type="text" inputmode="tel" autocomplete="off" dir="ltr" spellcheck="false" data-claim-only>
+                        <label for="student-password">كلمة المرور</label>
+                        <input id="student-password" name="student_password" class="password-masked" type="text" autocomplete="off" dir="ltr" spellcheck="false">
+                        <label for="student-password-confirm" data-claim-only>تأكيد كلمة المرور</label>
+                        <input id="student-password-confirm" name="student_password_confirm" class="password-masked" type="text" autocomplete="off" dir="ltr" spellcheck="false" data-claim-only>
                         <div class="login-actions">
                             <button class="btn-unified-primary" type="submit">دخول ميدان نافس</button>
                         </div>
-                        <p id="student-login-message" class="login-message"></p>
+                        <p id="student-login-message" class="login-message" role="alert"></p>
                     </form>
 
-                    <form id="parent-login-form" class="portal-gate-panel" data-gate-panel="parent" autocomplete="off">
-                        <p>ادخل جوال ولي الأمر وهوية أحد الأبناء وتأكيد آخر ٤ أرقام من هوية الابن.</p>
-                        <label for="parent-phone">رقم جوال ولي الأمر</label>
-                        <input id="parent-phone" name="parent_phone" type="text" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx أو 9665xxxxxxxx" dir="ltr">
+                    <form id="parent-login-form" class="portal-gate-panel" role="tabpanel" aria-labelledby="gate-tab-parent" data-gate-panel="parent" autocomplete="off">
+                        <p class="gate-lead">جوال ولي الأمر وهوية أحد الأبناء.</p>
+                        <label for="parent-phone">جوال ولي الأمر</label>
+                        <input id="parent-phone" name="parent_phone" type="text" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx" dir="ltr">
                         <label for="parent-child-nid">رقم هوية أحد الأبناء</label>
-                        <input id="parent-child-nid" name="parent-child-nid-masked" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="يُعرض مقنّعاً (آخر ٣ أرقام)">
-                        <label for="parent-child-nid-tail">آخر ٤ من هوية الابن</label>
-                        <input id="parent-child-nid-tail" name="parent_child_nid_tail" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="مثال: ٩٢٧٧" dir="ltr">
+                        <input id="parent-child-nid" name="parent-child-nid-masked" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="أدخل رقم هوية الابن">
+                        <label for="parent-child-nid-tail">آخر ٤ أرقام من هوية الابن</label>
+                        <input id="parent-child-nid-tail" name="parent_child_nid_tail" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="٤ أرقام" dir="ltr">
                         <div class="login-actions">
                             <button class="btn-unified-primary" type="submit">دخول بوابة ولي الأمر</button>
                         </div>
-                        <p id="parent-login-message" class="login-message"></p>
+                        <p id="parent-login-message" class="login-message" role="alert"></p>
                     </form>
                 </div>
-                <section id="password-change" class="login-card password-change-card" hidden>
-                    <h2>تعيين كلمة مرور خاصة</h2>
+
+                <section id="password-change" class="login-card password-change-card" hidden aria-labelledby="password-change-title">
+                    <h2 id="password-change-title">تعيين كلمة مرور خاصة</h2>
                     <p id="password-change-name" class="password-change-who"></p>
-                    <p id="password-change-help" class="password-change-help">أكّد كلمة الإقلاع الحالية (غالباً رقم الهوية)، ثم عيّن كلمة جديدة ≥٨ أحرف تختلف عن الهوية. بعد الحفظ استخدم الكلمة الجديدة فقط.</p>
-                    <p id="password-change-message" class="login-message"></p>
+                    <p id="password-change-help" class="gate-lead">الحالية هي كلمة الدخول الأولى. الجديدة ٨ أحرف على الأقل وتختلف عن رقم الهوية.</p>
                     <div class="password-change-fields">
                         <div class="password-change-field">
                             <label for="current-key">كلمة المرور الحالية</label>
@@ -119,37 +116,29 @@
                         </div>
                     </div>
                     <p id="password-match-hint" class="login-message password-match-hint" aria-live="polite"></p>
-                    <div class="login-actions">
+                    <p id="password-change-message" class="login-message" role="alert"></p>
+                    <div class="login-actions login-actions-row">
                         <button id="password-change-save" class="btn-unified-primary" type="button">حفظ كلمة المرور والدخول</button>
+                        <button id="password-change-back" class="btn-unified-secondary" type="button">العودة</button>
                     </div>
                 </section>
             </div>
+        </main>
 
-            <div class="opening-visual">
-                <div class="opening-slide is-active" style="background-image:url('/assets/login/hero-steps.jpg')">
-                    <div class="opening-copy">
-                        <h2>متابعة السجلات والخطط من مكان واحد</h2>
-                        <p>ادخل برقم السجل المدني، وتصل إلى عمل اليوم دون ازدحام الشاشة.</p>
-                    </div>
-                </div>
-                <div class="opening-slide" style="background-image:url('/assets/login/hero-learning.jpg')">
-                    <div class="opening-copy">
-                        <h2>شواهد الاعتماد والمتابعة الصفية</h2>
-                        <p>كل سجل يفتح من بابه، والأدوار تبقى كما هي في كشف الكادر.</p>
-                    </div>
-                </div>
-                <div class="opening-pager">
-                    <button type="button" data-slide="-1" aria-label="الشريحة السابقة">‹</button>
-                    <button type="button" class="opening-dot is-active" aria-label="الشريحة الأولى"></button>
-                    <button type="button" class="opening-dot" aria-label="الشريحة الثانية"></button>
-                    <button type="button" data-slide="1" aria-label="الشريحة التالية">›</button>
-                </div>
-            </div>
-        </section>
+        <footer class="login-footer">
+            <nav class="page-nav" aria-label="تعريف المدرسة">
+                <a href="identity.html#about">من نحن</a>
+                <a href="identity.html#vision">الرؤية والرسالة</a>
+                <a href="identity.html#goals">أهدافنا</a>
+                <a href="identity.html#partners">شركاؤنا</a>
+                <a href="identity.html#contact">تواصل معنا</a>
+            </nav>
+        </footer>
     </div>
     <script src="js/national-id-mask.js?v=m1"></script>
-    <script src="js/login.js?v=open15"></script>
-    <script src="js/portal-login.js?v=p2"></script>
+    <script src="js/login.js?v=open16"></script>
+    <script src="js/portal-login.js?v=p3"></script>
+    <script src="js/portal-directory-login.js?v=d3"></script>
 <script src="js/page-nav.js?v=nav1"></script>
 </body>
 </html>

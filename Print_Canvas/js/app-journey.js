@@ -4450,6 +4450,11 @@
   }
   if (printStageExportBtn) {
     printStageExportBtn.addEventListener("click", function () {
+      var planNode = printStagePageEl && printStagePageEl.querySelector("[data-nafs-remedial-plan='1']");
+      if (planNode && window.NafsRemedialPlan && typeof window.NafsRemedialPlan.exportAttachments === "function") {
+        window.NafsRemedialPlan.exportAttachments(planNode);
+        return;
+      }
       exportPreviewAttachments(officialPreviewFiles);
     });
   }

@@ -1,0 +1,123 @@
+/* خطة علاجية — هوامش المحتوى والرياضيات. لا يمس .doc-official-header. */
+
+.nafs-remedial-plan {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0;
+}
+
+.pm-document:has(.nafs-remedial-plan) {
+  box-sizing: border-box;
+  width: 210mm;
+  max-width: 210mm;
+  padding: 15mm;
+  padding-bottom: calc(15mm + var(--pm-footer-height, 20mm));
+}
+
+.nafs-remedial-plan h2 {
+  margin: 4mm 0 2mm;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0b5e56;
+  line-height: 1.45;
+}
+
+.nafs-remedial-plan h3 {
+  margin: 2mm 0 1mm;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0b5e56;
+}
+
+.nafs-remedial-plan,
+.nafs-remedial-plan h2,
+.nafs-remedial-plan h3,
+.nafs-remedial-plan p,
+.nafs-remedial-plan li,
+.nafs-remedial-plan .nrp-label {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.nafs-remedial-plan .nrp-label {
+  font-size: 13px;
+  color: #5c675f;
+  font-weight: 700;
+}
+
+.nafs-remedial-plan .nrp-block,
+.nafs-remedial-plan .nrp-exercise,
+.pm-document:has(.nafs-remedial-plan) .pm-signoff {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.nafs-remedial-plan .math-atom {
+  display: inline;
+  direction: ltr;
+  unicode-bidi: isolate-override;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+.nafs-remedial-plan .etec-code {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+}
+.nafs-remedial-plan .math-atom sup {
+  display: inline;
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+  position: relative;
+  top: -0.55em;
+  white-space: nowrap;
+}
+
+.nafs-remedial-plan .nrp-choices,
+.nafs-remedial-plan .nrp-steps,
+.nafs-remedial-plan .nrp-card {
+  margin: 1mm 0 2mm;
+  padding: 0 5mm 0 0;
+}
+
+.nafs-remedial-plan .nrp-choices {
+  list-style: none;
+}
+
+.nafs-remedial-plan .nrp-figure {
+  box-sizing: border-box;
+  margin: 2mm 0;
+  border: 0.3mm solid #005a53;
+  max-height: 70mm;
+  overflow: hidden;
+}
+
+.nafs-remedial-plan .nrp-figure img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 70mm;
+  object-fit: contain;
+}
+
+.nafs-remedial-plan .nrp-score,
+.nafs-remedial-plan .nrp-success,
+.nafs-remedial-plan .nrp-gap {
+  margin: 2mm 0;
+}
+
+@media print {
+  body.print-shell.print-official-multi .pm-document:has(.nafs-remedial-plan) {
+    box-sizing: border-box !important;
+    width: 210mm !important;
+    max-width: 210mm !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 15mm !important;
+    padding-bottom: calc(15mm + var(--pm-footer-height, 20mm)) !important;
+  }
+}

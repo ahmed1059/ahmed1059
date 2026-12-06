@@ -258,6 +258,9 @@
       list: !!payload.list,
       footerHeight: payload.footerHeight != null ? Number(payload.footerHeight) : 20
     };
+    if (payload.pageMargin != null && String(payload.pageMargin).trim() !== "") {
+      arm.pageMargin = String(payload.pageMargin).trim();
+    }
     lastPayload = { templateType: "master-sheet", payload: payload };
     var shown = preview(html, {
       pdfTitle: payload.docTitle || payload.title || "",

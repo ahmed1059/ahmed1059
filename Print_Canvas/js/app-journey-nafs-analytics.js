@@ -96,26 +96,14 @@
         );
       }
     );
-    // أسس بصيغة ^ — dir=ltr isolate يبقي الأساس يساراً والأس يمينه (٣⁵) داخل RTL
-    text = text.replace(/([0-9٠-٩أ-يA-Za-zسصقع])\^(\d+)/g, function (_m, base, exp) {
-      return keep(
-        '<span class="math-atom" dir="ltr">' +
-          toEasternDigits(base) +
-          "<sup>" +
-          toEasternDigits(exp) +
-          "</sup></span>"
-      );
+    if (window.MathSup && typeof window.MathSup.apply === "function") {
+      text = window.MathSup.apply(text, keep);
+    }
+    text = text.replace(/\|[−\-][0-9٠-٩۰-۹]+\|/g, function (m) {
+      return keep('<span class="math-atom" dir="ltr">' + toEasternDigits(m) + "</span>");
     });
-    // أسس يونيكود شائعة
-    text = text.replace(/([0-9٠-٩أ-يA-Za-zس])([²³⁴⁵⁶⁷⁸⁹⁰¹])/g, function (_m, base, exp) {
-      var map = { "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁰": "0" };
-      return keep(
-        '<span class="math-atom" dir="ltr">' +
-          toEasternDigits(base) +
-          "<sup>" +
-          toEasternDigits(map[exp] || exp) +
-          "</sup></span>"
-      );
+    text = text.replace(/[−\-][0-9٠-٩۰-۹]+/g, function (m) {
+      return keep('<span class="math-atom" dir="ltr">' + toEasternDigits(m) + "</span>");
     });
     text = text.replace(/\uE000\d+\uE001|[^\uE000]+/g, function (part) {
       if (part.charAt(0) === "\uE000") {
@@ -868,9 +856,9 @@
                     "٪ · جذر " +
                     escapeHtml(row.grade_root || "") +
                     "<br><span style=\"color:#8a3b32;\">الفخ: " +
-                    escapeHtml(row.common_mistake || "") +
+                    renderArabicMath(row.common_mistake || "") +
                     "</span><br><span style=\"color:#0b5e56;\">القاعدة: " +
-                    escapeHtml(row.golden_rule || "") +
+                    renderArabicMath(row.golden_rule || "") +
                     "</span><br>" +
                     "<button type=\"button\" class=\"aj-detail-btn aj-detail-btn-secondary\" data-aj-nafs-trap-sheet=\"" +
                     escapeHtml(domain) +
@@ -908,10 +896,10 @@
       escapeHtml(hit.grade_root || "") +
       "</p>" +
       "<p><strong>الفخ الشائع:</strong> " +
-      escapeHtml(hit.common_mistake || "") +
+      renderArabicMath(hit.common_mistake || "") +
       "</p>" +
       "<p><strong>القاعدة الذهبية:</strong> " +
-      escapeHtml(hit.golden_rule || "") +
+      renderArabicMath(hit.golden_rule || "") +
       "</p>" +
       "<p>نشاط صفّي: ٣ مسائل نظيرة + تحقق ثنائي + قياس بعدي قصير (٥ دقائق).</p>" +
       "<p>يُوثَّق التحسّن كشاهد في المؤشر " +
@@ -943,34 +931,51 @@
         var n = 0;
         var booklet = "";
         var keyRows = [];
+        var lastPassage = "";
         ["math", "science", "reading"].forEach(function (domain) {
           var block = (pack.domains || {})[domain] || { items: [], label: domain };
+          var domainItems = block.items || [];
           booklet +=
-            "<h2 style=\"color:#0b5e56;font-size:15px;\">" +
+            "<h2 class=\"nafs-n-domain\">" +
             escapeHtml(block.label || domain) +
             " (" +
-            toEasternDigits(22) +
+            toEasternDigits(domainItems.length) +
             ")</h2>";
-          (block.items || []).forEach(function (item) {
+          domainItems.forEach(function (item) {
             n += 1;
+            var passage = "";
+            var passageKey = String(item.passage_title || "") + "\n" + String(item.passage_text || "");
+            if (item.passage_text && passageKey !== lastPassage) {
+              lastPassage = passageKey;
+              passage =
+                "<div class=\"nafs-n-passage\">" +
+                (item.passage_title ? "<strong>" + escapeHtml(item.passage_title) + "</strong>" : "") +
+                "<p>" +
+                escapeHtml(item.passage_text) +
+                "</p></div>";
+            } else if (item.passage_text) {
+              lastPassage = passageKey;
+            }
             booklet +=
-              "<p style=\"margin:8px 0;\"><strong>" +
+              "<article class=\"nafs-n-q\">" +
+              passage +
+              "<p class=\"nafs-n-stem\"><strong>" +
               toEasternDigits(n) +
               ".</strong> " +
-              escapeHtml(item.stem || "") +
-              "<br>" +
+              renderArabicMath(item.stem || "") +
+              "</p><ul class=\"nafs-n-choices\">" +
               ["A", "B", "C", "D"]
                 .map(function (L) {
                   return (
-                    "<span style=\"margin-left:12px;\">" +
+                    "<li><span class=\"nafs-n-letter\">" +
                     letters[L] +
-                    ") " +
-                    escapeHtml((item.choices || {})[L] || "") +
-                    "</span>"
+                    "</span> " +
+                    renderArabicMath((item.choices || {})[L] || "") +
+                    "</li>"
                   );
                 })
-                .join(" ") +
-              "</p>";
+                .join("") +
+              "</ul></article>";
             keyRows.push([toEasternDigits(n), letters[item.correct] || item.correct, escapeHtml(item.skill || "")]);
           });
         });
@@ -992,17 +997,29 @@
           if (href.indexOf("nafs-wave-c-answer-sheet.css") !== -1) cssHref = href;
         });
         var wrapped =
+          "<style>" +
+          ".nafs-n-sheet{padding:12mm 14mm;box-sizing:border-box;}" +
+          ".nafs-n-domain{color:#0b5e56;font-size:15px;break-after:avoid;page-break-after:avoid;}" +
+          ".nafs-n-q{break-inside:avoid;page-break-inside:avoid;margin:0 0 8px;}" +
+          ".nafs-n-stem{margin:0 0 4px;}" +
+          ".nafs-n-choices{margin:0;padding:0 16px 0 0;list-style:none;}" +
+          ".nafs-n-choices li{break-inside:avoid;page-break-inside:avoid;margin:0 0 2px;}" +
+          ".nafs-n-passage{break-inside:avoid;page-break-inside:avoid;margin:0 0 6px;}" +
+          ".nafs-c-print-root .math-atom{display:inline;direction:ltr;unicode-bidi:isolate-override;white-space:nowrap;vertical-align:baseline;}" +
+          ".nafs-c-print-root .math-atom sup{display:inline;font-size:0.72em;line-height:0;vertical-align:super;position:relative;top:-0.55em;}" +
+          "@media print{.nafs-c-print-root .math-atom sup{font-size:0.65em !important;line-height:1 !important;vertical-align:0.65em !important;position:static !important;top:auto !important;}}" +
+          "</style>" +
           "<link rel=\"stylesheet\" href=\"" +
           escapeHtml(cssHref) +
           "\">" +
           "<div class=\"nafs-c-print-root\" dir=\"rtl\" lang=\"ar\">" +
-          "<section dir=\"rtl\">" +
+          "<section class=\"nafs-n-sheet\" dir=\"rtl\">" +
           booklet +
           "</section>" +
           "<div style=\"page-break-before:always\"></div>" +
           omrHtml +
           "<div style=\"page-break-before:always\"></div>" +
-          "<section dir=\"rtl\">" +
+          "<section class=\"nafs-n-sheet\" dir=\"rtl\">" +
           keyHtml +
           "</section></div>";
         window.PrintEngine.open("raw-html", {
@@ -1010,7 +1027,7 @@
           docTitle: "كراسة المحاكاة الوطنية + OMR + مفتاح التصحيح",
           multiPage: true,
           orientation: "portrait",
-          arm: { orientation: "portrait", multiPage: true }
+          arm: { orientation: "portrait", multiPage: true, pageMargin: "0" }
         });
         status("معاينة المحاكاة الوطنية (كراسة + OMR + مفتاح) جاهزة.");
       })
@@ -2113,6 +2130,8 @@
   window.AjNafsAnalytics = {
     load: load,
     refresh: refresh,
+    renderArabicMath: renderArabicMath,
+    printNationalOmr: printNationalOmr,
     printRemedialPlan: printRemedialPlan,
     printIntegratedRecord: printIntegratedRecord,
     printAnswerSheetTraining: printAnswerSheetTraining,

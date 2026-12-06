@@ -743,50 +743,52 @@ def national_pack(x_session_token: str = Header(default="")):
     try:
         ensure_nafs_question_bank(connection)
         ensure_question_columns(connection)
+        from .nafs_adaptive_engine import saved_paper_questions
+
+        labels = {"math": "رياضيات", "science": "علوم", "reading": "قراءة ولغتي"}
+        saved = saved_paper_questions(connection, per_domain=22)
+        grouped: dict[str, list] = {"math": [], "science": [], "reading": []}
+        for q in saved:
+            domain = str(q.get("domain") or "")
+            if domain not in grouped:
+                continue
+            grouped[domain].append(q)
         pack = {}
         for domain, label in (("math", "رياضيات"), ("science", "علوم"), ("reading", "قراءة ولغتي")):
-            rows = connection.execute(
-                """
-                SELECT id, skill, stem, choice_a, choice_b, choice_c, choice_d, correct,
-                       rationale, common_mistake, grade_root
-                FROM nafs_question_bank
-                WHERE domain = ? AND COALESCE(active,1)=1
-                ORDER BY RANDOM() LIMIT 22
-                """,
-                (domain,),
-            ).fetchall()
             pack[domain] = {
-                "label": label,
+                "label": labels[domain] if domain in labels else label,
                 "etec": ETEC_INDICATORS[domain],
                 "items": [
                     {
-                        "id": r[0],
-                        "skill": r[1],
-                        "stem": r[2],
-                        "choices": {"A": r[3], "B": r[4], "C": r[5], "D": r[6]},
-                        "correct": (r[7] or "A").upper(),
-                        "rationale": r[8] or "",
-                        "common_mistake": r[9] or "",
-                        "grade_root": r[10] or "",
+                        "id": q.get("id"),
+                        "skill": q.get("skill") or "",
+                        "stem": q.get("stem") or "",
+                        "choices": q.get("choices") or {},
+                        "correct": str(q.get("correct") or "").strip().upper(),
+                        "rationale": q.get("rationale") or "",
+                        "common_mistake": q.get("common_mistake") or "",
+                        "grade_root": q.get("grade_root") or "",
+                        "passage_title": q.get("passage_title") or "",
+                        "passage_text": q.get("passage_text") or "",
                     }
-                    for r in rows
+                    for q in grouped[domain]
                 ],
             }
         total_items = sum(len((pack.get(d) or {}).get("items") or []) for d in ("math", "science", "reading"))
         from .nafs_wave_c_answer_sheet import SCHOOL_NAME, build_omr_sheet_pack, eastern_digits
 
         omr_sheet = build_omr_sheet_pack(
-            total_items or 66,
+            total_items,
             grade="الثالث المتوسط",
-            title=f"ورقة التظليل الضوئي (OMR) — {eastern_digits(total_items or 66)} بنداً",
+            title=f"ورقة التظليل الضوئي (OMR) — {eastern_digits(total_items)} بنداً",
             purpose="national-mock",
         )
         connection.commit()
         return {
             "ok": True,
             "title": "المحاكاة الوطنية الشاملة",
-            "total": total_items or 66,
-            "total_ar": eastern_digits(total_items or 66),
+            "total": total_items,
+            "total_ar": eastern_digits(total_items),
             "minutes": 90,
             "school": SCHOOL_NAME,
             "domains": pack,

@@ -120,45 +120,18 @@
         );
       }
     );
-    text = text.replace(/([0-9٠-٩۰-۹A-Za-zπµαأ-ي])\^([0-9٠-٩۰-۹]+)/g, function (_m, base, exp) {
-      return keep(
-        '<span class="math-atom" dir="ltr">' +
-          east(base) +
-          "<sup>" +
-          east(exp) +
-          "</sup></span>"
-      );
+    if (window.MathSup && typeof window.MathSup.apply === "function") {
+      text = window.MathSup.apply(text, keep);
+    }
+    text = text.replace(/\|[−\-][0-9٠-٩۰-۹]+\|/g, function (m) {
+      return keep('<span class="math-atom" dir="ltr">' + east(m) + "</span>");
     });
-    text = text.replace(/([0-9٠-٩۰-۹A-Za-zπµαأ-ي])([²³⁴⁵⁶⁷⁸⁹⁰¹]+)/g, function (_m, base, exp) {
-      var map = {
-        "¹": "1",
-        "²": "2",
-        "³": "3",
-        "⁴": "4",
-        "⁵": "5",
-        "⁶": "6",
-        "⁷": "7",
-        "⁸": "8",
-        "⁹": "9",
-        "⁰": "0"
-      };
-      var easternExp = String(exp)
-        .split("")
-        .map(function (ch) {
-          return map[ch] || ch;
-        })
-        .join("");
-      return keep(
-        '<span class="math-atom" dir="ltr">' +
-          east(base) +
-          "<sup>" +
-          east(easternExp) +
-          "</sup></span>"
-      );
+    text = text.replace(/[−\-][0-9٠-٩۰-۹]+/g, function (m) {
+      return keep('<span class="math-atom" dir="ltr">' + east(m) + "</span>");
     });
-    // معادلات ووحدات القياس داخل math-atom LTR
+    // معادلات ووحدات القياس داخل math-atom LTR. لا تبتلع أساً بقي بعد الرقم.
     text = text.replace(
-      /([0-9٠-٩۰-۹]+(?:\s*[سص]\s*)?(?:\s*[+\-−×÷=]\s*[0-9٠-٩۰-۹سص]+)+)/g,
+      /([0-9٠-٩۰-۹]+(?:\s*[سص]\s*)?(?:\s*[+\-−×÷=]\s*[0-9٠-٩۰-۹سص]+)+)(?![²³⁴⁵⁶⁷⁸⁹⁰¹])/g,
       function (m) {
         return keep('<span class="math-atom" dir="ltr">' + east(m) + "</span>");
       }

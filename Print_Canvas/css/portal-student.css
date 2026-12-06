@@ -672,10 +672,11 @@ body.portal-student {
 }
 .trap-ex {
   border-radius: 10px;
-  padding: 10px;
+  padding: 14px 10px 10px;
   font-size: 12.5px;
-  line-height: 1.55;
+  line-height: 1.7;
   min-height: 72px;
+  overflow: visible;
 }
 .trap-ex.wrong { background: #fef2f2; border: 1px solid #fecaca; color: #7f1d1d; }
 .trap-ex.correct { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
@@ -867,18 +868,35 @@ body.portal-student {
 .trap-rationale .math-atom {
   margin-inline: 1px;
 }
+.math-atom sup,
 .flip-face.back .flip-body .math-atom sup,
 .flip-face.back .flip-body > sup,
 .q-stem .math-atom sup,
-.q-choice .math-atom sup,
-.trap-ex .math-atom sup {
+.q-choice .math-atom sup {
+  display: inline-block;
+  font-size: 0.65em;
+  line-height: 1;
+  vertical-align: baseline;
+  position: relative;
+  top: -0.85em;
+  padding-inline: 1px;
+  white-space: nowrap;
+}
+.trap-ex .math-atom,
+.trap-tile .math-atom {
+  display: inline;
+  direction: ltr;
+  unicode-bidi: isolate-override;
+  white-space: nowrap;
+}
+.trap-ex .math-atom sup,
+.trap-tile .math-atom sup {
+  display: inline;
   font-size: 0.72em;
   line-height: 0;
   vertical-align: super;
   position: relative;
-  top: -0.12em;
-  padding-inline: 1px;
-  white-space: nowrap;
+  top: -0.55em;
 }
 .flip-master-btn {
   border: 0;
@@ -1908,7 +1926,8 @@ body.portal-gamer {
   background: rgba(255,255,255,0.9);
   border: 1px solid rgba(11,94,86,0.25);
 }
-.settings-avatar svg { width: 100%; height: 100%; display: block; }
+.settings-avatar svg,
+.settings-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 50%; }
 .settings-copy {
   display: flex;
   flex-direction: column;
@@ -1967,7 +1986,8 @@ body.portal-gamer {
   flex: 0 0 auto;
   box-shadow: 0 0 16px rgba(52,211,153,0.28);
 }
-.player-avatar-preview svg { width: 100%; height: 100%; display: block; }
+.player-avatar-preview svg,
+.player-avatar-preview img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 50%; }
 .player-id-fields { flex: 1; min-width: 220px; }
 .player-id-fields label { display: block; font-size: 13px; color: #5c675f; margin-bottom: 4px; }
 .player-id-fields input {
@@ -2004,6 +2024,7 @@ body.portal-gamer {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 10px;
+  overflow: visible;
 }
 .avatar-pick {
   border: 2px solid transparent;
@@ -2015,6 +2036,7 @@ body.portal-gamer {
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  overflow: visible;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 .avatar-pick span {
@@ -2032,7 +2054,19 @@ body.portal-gamer {
   border-color: #0b5e56;
   box-shadow: 0 0 0 2px rgba(11,94,86,0.2), 0 0 18px rgba(52,211,153,0.35);
 }
-.avatar-pick svg { width: 100%; height: auto; aspect-ratio: 1; display: block; }
+.avatar-pick svg,
+.avatar-pick img {
+  width: 86%;
+  height: auto;
+  aspect-ratio: 1;
+  display: block;
+  object-fit: contain;
+  object-position: center;
+  box-sizing: border-box;
+  padding: 4%;
+  border-radius: 0;
+  background: transparent;
+}
 .living-avatar .avatar-pulse {
   transform-origin: 40px 40px;
   animation: avatar-breathe 3.2s ease-in-out infinite;
@@ -2147,15 +2181,24 @@ body.theme-day .portal-top-gamer {
 
 .q-stem sup,
 .q-choice sup,
-.trap-ex sup,
 .trap-rationale sup {
+  display: inline-block;
+  font-size: 0.65em;
+  line-height: 1;
+  vertical-align: baseline;
+  position: relative;
+  top: -0.85em;
+  padding-inline: 1px;
+  white-space: nowrap;
+}
+.trap-ex sup,
+.trap-tile sup {
+  display: inline;
   font-size: 0.72em;
   line-height: 0;
   vertical-align: super;
   position: relative;
-  top: -0.1em;
-  padding-inline: 1px;
-  white-space: nowrap;
+  top: -0.55em;
 }
 
 .trap-ex .frac,

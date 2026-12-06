@@ -110,18 +110,14 @@
         )
       );
     });
-    text = text.replace(/([0-9٠-٩أ-يA-Za-zπΩµα])\^([0-9٠-٩]+)/g, function (_m, base, exp) {
-      return keep(wrapMathAtom(toEastern(base) + "<sup>" + toEastern(exp) + "</sup>"));
+    if (window.MathSup && typeof window.MathSup.apply === "function") {
+      text = window.MathSup.apply(text, keep);
+    }
+    text = text.replace(/\|[−\-][0-9٠-٩۰-۹]+\|/g, function (m) {
+      return keep('<span class="math-atom" dir="ltr">' + toEastern(m) + "</span>");
     });
-    text = text.replace(/([0-9٠-٩أ-يA-Za-zπΩµα])([²³⁴⁵⁶⁷⁸⁹⁰¹]+)/g, function (_m, base, exp) {
-      var map = { "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁰": "0" };
-      var easternExp = String(exp)
-        .split("")
-        .map(function (ch) {
-          return map[ch] || ch;
-        })
-        .join("");
-      return keep(wrapMathAtom(toEastern(base) + "<sup>" + toEastern(easternExp) + "</sup>"));
+    text = text.replace(/[−\-][0-9٠-٩۰-۹]+/g, function (m) {
+      return keep('<span class="math-atom" dir="ltr">' + toEastern(m) + "</span>");
     });
     text = text.replace(/\uE000\d+\uE001|[^\uE000]+/g, function (part) {
       if (part.charAt(0) === "\uE000") {
@@ -1097,6 +1093,7 @@
   }
 
   function showMainTab(id) {
+    setSettingsOpen(false);
     state.mainTab = id;
     Array.prototype.forEach.call(document.querySelectorAll("[data-main-tab]"), function (btn) {
       btn.classList.toggle("is-active", btn.getAttribute("data-main-tab") === id);
@@ -1445,6 +1442,7 @@
     var savePlayer = document.getElementById("player-save");
     if (savePlayer) {
       savePlayer.addEventListener("click", function () {
+        setSettingsOpen(false);
         var avatarId =
           (document.querySelector(".avatar-pick.is-active") &&
             document.querySelector(".avatar-pick.is-active").getAttribute("data-avatar")) ||

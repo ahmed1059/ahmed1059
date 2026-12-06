@@ -1,15 +1,29 @@
-/* افتتاحية الدخول فقط. لا تُحمَّل في بقية الشاشات. */
+/* افتتاحية الدخول فقط. لا تُحمَّل في بقية الشاشات. */
 
 body.login-opening {
+    --login-brand: #0b5e56;
+    --login-brand-strong: #005a53;
+    --login-brand-hover: #004840;
+    --login-brand-soft: #eef6f4;
+    --login-ink: var(--color-text, #1c1917);
+    --login-label: #5c675f;
+    --login-line: #e2e8e6;
+    --login-danger: #9f1239;
     margin: 0;
     min-height: 100vh;
     display: block;
     padding: 0;
-    background: #f7f5f0;
-    color: #1c1917;
-    overflow: hidden;
+    background: #ffffff;
+    color: var(--login-ink);
+    font-family: var(--font-family, "Tajawal", "Cairo", sans-serif);
 }
 
+/* hidden يغلب أي display في هذه الصفحة — كان صندوق كلمة المرور يظهر قبل الدخول */
+body.login-opening [hidden] {
+    display: none !important;
+}
+
+/* شاشة الافتتاح */
 .opening-splash {
     position: fixed;
     inset: 0;
@@ -39,7 +53,7 @@ body.login-opening {
     inset: 0;
     border-radius: 50%;
     border: 3px solid #e6eeec;
-    border-top-color: #005a53;
+    border-top-color: var(--login-brand-strong);
     border-right-color: #0d7a72;
 }
 
@@ -51,7 +65,7 @@ body.login-opening {
     border: 1px solid #d7e6e3;
     border-radius: 50%;
     background: #ffffff;
-    color: #005a53;
+    color: var(--login-brand-strong);
     font-size: 42px;
     font-weight: 800;
 }
@@ -69,116 +83,164 @@ body.login-opening {
     font-size: 15px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .opening-ring {
+        animation: opening-spin 1.15s linear infinite;
+    }
+}
+
+@keyframes opening-spin {
+    to { transform: rotate(360deg); }
+}
+
 .opening-stage {
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
 }
 
-.opening-bar {
-    display: flex;
+/* الترويسة: عمود الهوية + الشعار في الوسط */
+.login-identity {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    justify-content: space-between;
-    height: 76px;
-    padding: 0 28px;
+    gap: 16px;
+    padding: 12px 32px;
     background: #ffffff;
-    border-bottom: 1px solid #efeae2;
+    border-bottom: 1px solid var(--login-line);
 }
 
-.opening-brand {
+.login-identity-lines {
+    justify-self: start;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 12px;
+    text-align: center;
+    color: var(--login-ink);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.6;
 }
 
-.opening-brand img {
-    width: auto;
-    max-width: 120px;
-    height: 44px;
-    object-fit: contain;
-}
-
-.opening-brand strong,
-.opening-brand span {
-    display: block;
-}
-
-.opening-brand strong {
-    font-size: 16px;
+.login-identity-lines span:last-child {
+    color: var(--login-brand);
+    font-size: 14px;
     font-weight: 800;
 }
 
-.opening-brand span,
-.opening-bar-note {
-    color: #57534e;
+.login-identity-logo {
+    justify-self: center;
+    width: auto;
+    height: auto;
+    max-width: 140px;
+    max-height: 52px;
+    object-fit: contain;
+}
+
+.login-identity-home {
+    justify-self: end;
+    padding: 8px 16px;
+    border: 1px solid var(--login-line);
+    border-radius: 999px;
+    color: var(--login-brand);
     font-size: 13px;
-}
-
-.opening-bar-note {
     font-weight: 700;
+    text-decoration: none;
 }
 
-.opening-scene {
+.login-identity-home:hover {
+    background: var(--login-brand-soft);
+}
+
+/* لوحة المحتوى */
+.login-board.wash-board {
+    position: relative;
     flex: 1;
-    display: grid;
-    grid-template-columns: minmax(340px, 460px) minmax(0, 1fr);
-    direction: ltr;
-    min-height: 0;
-}
-
-.opening-panel {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 28px 28px 36px;
-    background: linear-gradient(180deg, #f7f5f0 0%, #eef6f4 100%);
+    padding: 40px 20px;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.login-board .wash-board-art {
+    position: absolute;
+    inset: 0;
+    background-image: var(--wash-image);
+    background-position: left center;
+    background-size: cover;
+    opacity: 0.34;
+    pointer-events: none;
+}
+
+.login-board .login-sheet {
+    position: relative;
+    z-index: 1;
+    width: min(460px, 100%);
 }
 
 body.login-opening .login-card {
-    width: min(400px, 100%);
+    box-sizing: border-box;
+    width: 100%;
     margin: 0;
-    padding: 32px 28px 24px;
+    padding: 28px 32px 24px;
     direction: rtl;
     background: #ffffff;
-    border: 1px solid #ece7df;
-    border-radius: 28px;
+    border: 1px solid var(--login-line);
+    border-radius: 20px;
     box-shadow: 0 18px 50px rgba(28, 25, 23, 0.08);
 }
 
-body.login-opening .login-card h2 {
-    margin: 0 0 8px;
-    color: #005a53;
-    font-size: 26px;
+body.login-opening .login-card > h2 {
+    margin: 0 0 18px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--login-brand);
+    color: var(--login-brand);
+    font-size: 22px;
     font-weight: 800;
     text-align: center;
 }
 
-body.login-opening .login-card > p {
-    margin: 0 0 18px;
-    color: #57534e;
-    font-size: 14px;
+body.login-opening .gate-lead {
+    margin: 0 0 4px;
+    color: var(--login-label);
+    font-size: 13px;
+    line-height: 1.7;
     text-align: center;
 }
 
 body.login-opening .login-card label {
     display: block;
-    margin: 0 0 8px;
-    color: #44403c;
-    font-size: 14px;
+    margin: 14px 0 6px;
+    color: var(--login-label);
+    font-size: 13px;
     font-weight: 700;
+}
+
+body.login-opening .field-optional {
+    font-weight: 400;
+}
+
+body.login-opening .field-help {
+    margin: 6px 0 0;
+    color: var(--login-label);
+    font-size: 12px;
 }
 
 body.login-opening .login-card input,
 body.login-opening .login-card select {
+    box-sizing: border-box;
     width: 100%;
-    height: 52px;
+    height: 48px;
     margin: 0;
-    padding: 0 18px;
-    border: 1px solid #e7e2d8;
-    border-radius: 999px;
+    padding: 0 14px;
+    border: 1px solid var(--login-line);
+    border-radius: 12px;
     background: #ffffff;
-    color: #1c1917;
-    font-family: "Tajawal", "Cairo", sans-serif;
+    color: var(--login-ink);
+    font-family: inherit;
     font-size: 15px;
 }
 
@@ -190,25 +252,90 @@ body.login-opening .password-masked {
 body.login-opening .login-card input:focus,
 body.login-opening .login-card select:focus {
     outline: 2px solid rgba(0, 90, 83, 0.28);
-    border-color: #005a53;
+    outline-offset: 1px;
+    border-color: var(--login-brand-strong);
 }
 
+/* تبويبات الأدوار */
+.portal-gate-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px;
+    margin: 0 0 16px;
+    padding: 4px;
+    background: #f1f5f4;
+    border-radius: 14px;
+}
+
+.portal-gate-tab {
+    min-height: 40px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--login-label);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.portal-gate-tab:hover {
+    color: var(--login-brand);
+}
+
+.portal-gate-tab.is-active {
+    background: #ffffff;
+    color: var(--login-brand);
+    box-shadow: 0 1px 4px rgba(11, 94, 86, 0.18);
+}
+
+.portal-gate-tab:focus-visible {
+    outline: 2px solid var(--login-brand);
+    outline-offset: 1px;
+}
+
+.portal-gate-panel {
+    display: none;
+}
+
+.portal-gate-panel.is-active {
+    display: block;
+}
+
+/* الأزرار */
 body.login-opening .login-actions {
-    margin-top: 16px;
+    margin-top: 18px;
+}
+
+body.login-opening .login-actions-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 10px;
+}
+
+body.login-opening .login-card .btn-unified-primary,
+body.login-opening .login-card .btn-unified-secondary {
+    width: 100%;
+    height: 48px;
+    border-radius: 12px;
+    box-shadow: none;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
 }
 
 body.login-opening .login-card .btn-unified-primary {
-    width: 100%;
-    height: 52px;
     border: 0;
-    border-radius: 999px;
-    background: #005a53;
-    box-shadow: none;
-    font-size: 16px;
+    background: var(--login-brand-strong);
+    color: #ffffff;
 }
 
 body.login-opening .login-card .btn-unified-primary:hover {
-    background: #004840;
+    background: var(--login-brand-hover);
     box-shadow: none;
 }
 
@@ -218,105 +345,54 @@ body.login-opening .login-card .btn-unified-primary:disabled {
     background: #7a9e9a;
 }
 
-/* لوحة تغيير كلمة المرور: بطاقة واحدة واضحة بدل تكديس تحت نموذج الدخول */
-body.login-opening.is-password-change .opening-panel {
-    align-items: center;
-    justify-content: center;
-    padding: 24px clamp(16px, 4vw, 40px);
+body.login-opening .login-card .btn-unified-secondary {
+    border: 1px solid var(--login-brand);
+    background: #ffffff;
+    color: var(--login-brand);
 }
 
-body.login-opening #password-change.password-change-card {
-    width: min(520px, 100%);
-    max-height: min(90vh, 760px);
-    overflow: auto;
-    padding: 28px 28px 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 0;
+body.login-opening .login-card .btn-unified-secondary:hover {
+    background: var(--login-brand-soft);
 }
 
-body.login-opening #password-change .password-change-who {
-    margin: 0 0 10px;
-    color: #0b5e56;
-    font-size: 15px;
+/* الرسائل */
+body.login-opening .login-badge {
+    margin: 14px 0 0;
+    padding: 7px 12px;
+    border: 1px solid #cfe3df;
+    border-radius: 999px;
+    background: var(--login-brand-soft);
+    color: var(--login-brand);
+    font-size: 12.5px;
     font-weight: 700;
     text-align: center;
 }
 
-body.login-opening #password-change .password-change-help {
-    margin: 0 0 14px;
-    padding: 12px 14px;
-    border-radius: 16px;
-    background: #f3f8f7;
-    border: 1px solid #d7e6e3;
-    color: #3f4f4c;
+body.login-opening .login-message {
+    margin: 10px 0 0;
+    color: var(--login-danger);
     font-size: 13px;
-    line-height: 1.75;
-    text-align: right;
+    line-height: 1.6;
+    text-align: center;
 }
 
-body.login-opening #password-change .password-change-fields {
-    display: grid;
-    gap: 14px;
-    margin: 4px 0 8px;
+body.login-opening .login-message:empty {
+    display: none;
 }
 
-body.login-opening #password-change .password-change-field {
-    display: grid;
-    gap: 6px;
-}
-
-body.login-opening #password-change .password-change-field label {
-    margin: 0;
-}
-
-body.login-opening #password-change .password-match-hint {
-    min-height: 1.4em;
-    margin: 4px 0 8px;
-    font-weight: 700;
-    text-align: right;
-}
-
-body.login-opening #password-change .login-actions {
-    margin-top: 8px;
-    position: sticky;
-    bottom: 0;
-    padding-top: 8px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0), #ffffff 35%);
-}
-
-.opening-or {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 18px 0 14px;
-    color: #78716c;
-    font-size: 13px;
-}
-
-.opening-or::before,
-.opening-or::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: #e7e2d8;
-}
-
-body.login-opening .role-choice[hidden] {
-    display: none !important;
-}
-
-body.login-opening .role-choice:not([hidden]) {
-    display: block;
+/* اختيار الدور بعد التحقق */
+body.login-opening .role-choice {
     margin-top: 16px;
     padding-top: 16px;
-    border-top: 1px solid #efeae2;
+    border-top: 1px solid var(--login-line);
 }
 
 body.login-opening .role-choice h2 {
-    margin-bottom: 12px;
-    color: #1c1917;
+    margin: 0 0 12px;
+    color: var(--login-brand);
     font-size: 16px;
+    font-weight: 800;
+    text-align: center;
 }
 
 body.login-opening .role-choice-actions {
@@ -325,224 +401,130 @@ body.login-opening .role-choice-actions {
     gap: 8px;
 }
 
-body.login-opening .login-message {
-    min-height: 1.4em;
-    margin: 12px 0 0;
-    color: #9f1239;
+/* خطوة تعيين كلمة المرور الخاصة */
+body.login-opening #password-change .password-change-who {
+    margin: 0 0 6px;
+    color: var(--login-ink);
+    font-size: 15px;
+    font-weight: 700;
     text-align: center;
 }
 
-.opening-visual {
+body.login-opening #password-change .password-change-who:empty {
+    display: none;
+}
+
+body.login-opening #password-change .password-change-field label {
+    margin-top: 14px;
+}
+
+body.login-opening #password-change .password-match-hint {
+    font-weight: 700;
+}
+
+/* حقول الهوية المقنّعة */
+.nid-mask-wrap {
     position: relative;
-    min-height: 100%;
-    overflow: hidden;
-    background: #e7f0ea;
-}
-
-.opening-slide {
-    position: absolute;
-    inset: 0;
-    background-position: left center;
-    background-size: cover;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    z-index: 0;
-    transition: opacity 0.6s ease, visibility 0s linear 0.6s;
-}
-
-.opening-slide.is-active {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    z-index: 1;
-    transition: opacity 0.6s ease, visibility 0s linear 0s;
-}
-
-.opening-slide:not(.is-active) .opening-copy {
-    visibility: hidden;
-}
-
-.opening-copy {
-    position: absolute;
-    top: 42%;
-    right: 7%;
-    left: auto;
-    max-width: 440px;
-    transform: translateY(-50%);
-    direction: rtl;
-    text-align: right;
-    color: #1c1917;
-}
-
-.opening-copy h2 {
-    margin: 0 0 12px;
-    font-size: 40px;
-    font-weight: 800;
-    line-height: 1.45;
-}
-
-.opening-copy p {
-    margin: 0;
-    color: #44403c;
-    font-size: 18px;
-    line-height: 1.8;
-}
-
-.opening-pager {
-    position: absolute;
-    bottom: 28px;
-    left: 50%;
-    z-index: 3;
     display: flex;
-    direction: ltr;
     align-items: center;
-    gap: 14px;
-    transform: translateX(-50%);
+    gap: 6px;
 }
 
-.opening-pager button[data-slide] {
-    width: 42px;
-    height: 42px;
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.78);
-    color: #1c1917;
-    font-size: 22px;
+.nid-mask-wrap input {
+    flex: 1;
+    min-width: 0;
+}
+
+.nid-eye-btn {
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--login-line);
+    border-radius: 12px;
+    background: #ffffff;
+    color: var(--login-brand);
+    font-size: 14px;
     line-height: 1;
     cursor: pointer;
 }
 
-.opening-dot {
-    width: 28px;
-    height: 4px;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: rgba(28, 25, 23, 0.28);
-    cursor: pointer;
-}
-
-.opening-dot.is-active {
-    width: 42px;
-    background: #005a53;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .opening-ring {
-        animation: opening-spin 1.15s linear infinite;
-    }
-}
-
-@keyframes opening-spin {
-    to { transform: rotate(360deg); }
-}
-
-@media (max-width: 980px) {
-    body.login-opening {
-        overflow: auto;
-    }
-
-    .opening-scene {
-        display: flex;
-        flex-direction: column;
-        direction: rtl;
-    }
-
-    .opening-visual {
-        order: -1;
-        height: 280px;
-        min-height: 280px;
-    }
-
-    .opening-copy {
-        top: auto;
-        right: 20px;
-        bottom: 64px;
-        left: 20px;
-        max-width: none;
-        transform: none;
-    }
-
-    .opening-copy h2 {
-        font-size: 24px;
-    }
-
-    .opening-copy p {
-        font-size: 15px;
-    }
-
-    .opening-panel {
-        padding: 20px 16px 32px;
-    }
-
-    body.login-opening #password-change.password-change-card {
-        width: min(100%, 520px);
-        max-height: none;
-        padding: 22px 18px 20px;
-    }
-
-    body.login-opening #password-change .password-change-help {
-        font-size: 12.5px;
-        line-height: 1.7;
-    }
-}
-
-/* بوابة الدخول الثلاثية — الوحدة 3-ج-1 */
-.portal-gate-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 14px;
-}
-.portal-gate-tab {
-  border: 1px solid #c9d7d3;
-  background: #fff;
-  color: #5c675f;
-  border-radius: 999px;
-  padding: 8px 12px;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.portal-gate-tab.is-active {
-  background: #0b5e56;
-  border-color: #0b5e56;
-  color: #fff;
-  font-weight: 700;
-}
-.portal-gate-panel {
-  display: none;
-}
-.portal-gate-panel.is-active {
-  display: block;
-}
-
-.nid-mask-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.nid-mask-wrap input {
-  flex: 1;
-}
-
-.nid-eye-btn {
-  border: 1px solid #c9d7d3;
-  background: #fff;
-  color: #0b5e56;
-  border-radius: 8px;
-  width: 38px;
-  height: 38px;
-  cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-}
-
 .nid-eye-btn.is-on {
-  background: #0b5e56;
-  color: #fff;
-  border-color: #0b5e56;
+    background: var(--login-brand);
+    border-color: var(--login-brand);
+    color: #ffffff;
+}
+
+/* روابط التعريف أسفل الصفحة */
+.login-footer {
+    background: #ffffff;
+    border-top: 1px solid var(--login-line);
+}
+
+body.login-opening .login-footer .page-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 18px;
+    height: auto;
+    padding: 12px 16px;
+    border: 0;
+    overflow: visible;
+}
+
+body.login-opening .login-footer .page-nav a {
+    height: auto;
+    padding: 4px 6px;
+    border-radius: 6px;
+    color: var(--login-label);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+body.login-opening .login-footer .page-nav a:hover {
+    background: transparent;
+    color: var(--login-brand);
+    text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+    .login-identity {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        gap: 8px;
+        padding: 12px 16px;
+    }
+
+    .login-identity-logo {
+        order: -1;
+        max-height: 44px;
+    }
+
+    .login-identity-lines {
+        justify-self: center;
+        font-size: 12px;
+    }
+
+    .login-identity-lines span:last-child {
+        font-size: 13px;
+    }
+
+    .login-identity-home {
+        justify-self: center;
+        padding: 4px 12px;
+        font-size: 12px;
+    }
+
+    .login-board.wash-board {
+        align-items: flex-start;
+        padding: 20px 16px 28px;
+    }
+
+    body.login-opening .login-card {
+        padding: 22px 18px 20px;
+        border-radius: 16px;
+    }
+
+    .portal-gate-tab {
+        font-size: 13px;
+    }
 }
