@@ -95,8 +95,20 @@ def portal_account_mode(body: ModeBody):
         connection.close()
 
 
+def _require_portal_login() -> None:
+    """نفس بوابة دخول الطالب وولي الأمر: النشر يُغلق المسار ما لم يُفعَّل صراحة."""
+    from .portal_session_api import _portal_login_enabled
+
+    if not _portal_login_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail="دخول بوابة الطالب مغلق في بيئة النشر العامة.",
+        )
+
+
 @router.post("/api/portal/account/claim")
 def portal_account_claim(body: ClaimBody):
+    _require_portal_login()
     from .access import hash_password
     from .portal_session_api import (
         _create_session,
@@ -170,6 +182,7 @@ def portal_account_claim(body: ClaimBody):
 
 @router.post("/api/portal/login/password")
 def portal_login_password(body: PasswordLoginBody):
+    _require_portal_login()
     from .access import verify_password
     from .portal_session_api import (
         _create_session,
