@@ -7,9 +7,11 @@ from __future__ import annotations
 import base64
 import re
 import sqlite3
+import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Header, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .database import connect
@@ -20,10 +22,12 @@ SIGNATURES_DIR = SCHOOL_DATA / "signatures"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 MAX_PNG_BYTES = 500 * 1024
 DATA_URL_RE = re.compile(r"^data:image/png;base64,(.+)$", re.IGNORECASE | re.DOTALL)
+_SAVE_FAILURE = {"detail": "تعذر حفظ التوقيع."}
 
 router = APIRouter(tags=["session-signature"])
 
 _column_ready = False
+_active_signatures_dir: Path | None = None
 
 
 class SignatureBody(BaseModel):
@@ -92,19 +96,50 @@ def _safe_filename(user_id: str) -> str:
     return f"sig_{safe_id}.png"
 
 
+def _try_writable_dir(directory: Path) -> Path | None:
+    """يعيد المجلد إن قَبِل كتابة ملف، وإلا None. المجلد القائم للقراءة فقط يفشل عند الكتابة لا عند mkdir."""
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        probe = directory / ".write_probe"
+        probe.write_bytes(b"")
+        try:
+            probe.unlink()
+        except OSError:
+            pass
+        return directory
+    except OSError:
+        return None
+
+
+def writable_signatures_dir() -> Path:
+    """School_Data/signatures إن كان قابلاً للكتابة، وإلا مجلد مؤقت ثابت طوال عمر العملية."""
+    global _active_signatures_dir
+    if _active_signatures_dir is not None:
+        return _active_signatures_dir
+    chosen = _try_writable_dir(SIGNATURES_DIR)
+    if chosen is None:
+        chosen = _try_writable_dir(Path(tempfile.gettempdir()) / "school_1059_signatures")
+    if chosen is None:
+        raise OSError("تعذر حفظ التوقيع")
+    _active_signatures_dir = chosen
+    return chosen
+
+
 def _absolute_path(filename: str) -> Path:
     name = Path(str(filename or "")).name
     if not name or not name.startswith("sig_") or not name.endswith(".png"):
         raise ValueError("مسار التوقيع غير صالح")
-    primary = SIGNATURES_DIR / name
+    directory = writable_signatures_dir()
+    primary = directory / name
     if primary.is_file():
         return primary
-    # ترحيل صامت من المسار القديم تحت Print_Canvas إن وُجد
+    if directory != SIGNATURES_DIR:
+        shipped = SIGNATURES_DIR / name
+        if shipped.is_file():
+            return shipped
     legacy = _ROOT / "Print_Canvas" / "signatures" / name
     if legacy.is_file():
-        SIGNATURES_DIR.mkdir(parents=True, exist_ok=True)
-        primary.write_bytes(legacy.read_bytes())
-        return primary
+        return legacy
     return primary
 
 
@@ -148,14 +183,14 @@ def read_user_signature_data_url(national_id: str) -> str:
 
 
 def save_user_signature(national_id: str, signature_raw: str) -> dict:
-    """يحفظ PNG في School_Data/signatures ويحدّث users.signature_path."""
+    """يحفظ PNG في مجلد التوقيعات القابل للكتابة ويحدّث users.signature_path."""
     user_id = str(national_id or "").strip()
     if not user_id:
         raise ValueError("لا جلسة")
     binary = _decode_png_base64(signature_raw)
     filename = _safe_filename(user_id)
-    SIGNATURES_DIR.mkdir(parents=True, exist_ok=True)
-    target = SIGNATURES_DIR / filename
+    directory = writable_signatures_dir()
+    target = directory / filename
     target.write_bytes(binary)
 
     ensure_signature_column()
@@ -200,7 +235,10 @@ def get_signatures_by_ids(ids: str = "", x_session_token: str = Header(default="
         seen.append(identity)
         if len(seen) > 24:
             break
-        path = SIGNATURES_DIR / f"sig_{identity}.png"
+        try:
+            path = _absolute_path(f"sig_{identity}.png")
+        except (OSError, ValueError):
+            continue
         if not path.is_file():
             continue
         data_url = _file_to_data_url(path)
@@ -239,11 +277,12 @@ def post_session_signature(
 
     try:
         user = require_user(_token(x_session_token))
-        result = save_user_signature(user["id"], body.signature)
     except PermissionError as error:
         raise HTTPException(status_code=401, detail=str(error)) from error
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
+    try:
+        result = save_user_signature(user["id"], body.signature)
+    except Exception:
+        return JSONResponse(status_code=500, content=_SAVE_FAILURE)
     return {
         "ok": True,
         "id": user["id"],
