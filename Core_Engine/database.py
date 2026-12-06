@@ -52,12 +52,12 @@ def _uses_packaged_default() -> bool:
 
 
 def _named_staff_present(connection: sqlite3.Connection) -> bool:
+    """صف منسوب غير محذوف يكفي لاعتبار النسخة محمّلة، حتى لو كان الاسم فارغاً."""
     try:
         row = connection.execute(
             """
             SELECT 1 FROM noor_staff
             WHERE COALESCE(is_deleted, 0) = 0
-              AND TRIM(COALESCE(name, '')) != ''
             LIMIT 1
             """
         ).fetchone()
