@@ -11739,6 +11739,10 @@
     var timer = window.setTimeout(function () {
       controller.abort();
     }, 12000);
+    function expireSession() {
+      clearStoredSession();
+      window.location.replace("login.html?reason=expired");
+    }
     return fetch("/api/session", {
       headers: authHeaders(),
       cache: "no-store",
@@ -11757,21 +11761,28 @@
                   showAuthGate("افتح التطبيق من حساب Cursor ثم أعد المحاولة.", true);
                   return null;
                 }
-                clearStoredSession();
-                window.location.replace("login.html?reason=expired");
+                expireSession();
                 return null;
               },
               function () {
-                clearStoredSession();
-                window.location.replace("login.html?reason=expired");
+                expireSession();
                 return null;
               }
             );
         }
         if (!response.ok) {
-          throw new Error("server");
+          expireSession();
+          return null;
         }
-        return response.json();
+        return response.json().then(
+          function (user) {
+            return user;
+          },
+          function () {
+            expireSession();
+            return null;
+          }
+        );
       })
       .then(function (user) {
         if (!user) {
@@ -11827,7 +11838,7 @@
       })
       .catch(function () {
         window.clearTimeout(timer);
-        showAuthGate("تعذر الاتصال بالخادم. تحقق من الشبكة وحاول مجدداً.", true);
+        expireSession();
         return null;
       })
       .finally(function () {
