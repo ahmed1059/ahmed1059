@@ -86,8 +86,7 @@ def list_noor_students(x_session_token: str = Header(default="")):
             SELECT national_id, name, grade, classroom
             FROM noor_students
             WHERE COALESCE(is_deleted, 0) = 0
-              AND TRIM(COALESCE(name, '')) != ''
-            ORDER BY name
+            ORDER BY grade, classroom, name
             """
         ).fetchall()
     finally:
@@ -100,6 +99,6 @@ def list_noor_students(x_session_token: str = Header(default="")):
             "classroom": str(row[3] or "").strip(),
         }
         for row in rows
-        if str(row[0] or "").strip() and str(row[1] or "").strip()
+        if str(row[0] or "").strip()
     ]
     return {"count": len(students), "students": students}

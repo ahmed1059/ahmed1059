@@ -106,7 +106,7 @@
     box.innerHTML = "";
     (body.approvals || []).forEach(function (item) {
       var li = document.createElement("li");
-      li.textContent = (item.name || item.national_id) + " — " + (item.approved ? "معتمد" : "بانتظار الاعتماد");
+      li.textContent = (memberDisplay(item) || "") + " — " + (item.approved ? "معتمد" : "بانتظار الاعتماد");
       box.appendChild(li);
     });
   }
@@ -193,7 +193,7 @@
           row.children[0].appendChild(document.createTextNode(" "));
           row.children[0].appendChild(office);
         }
-        row.children[1].textContent = member.name || member.display_name || "";
+        row.children[1].textContent = memberDisplay(member);
         if (body.is_principal && !member.by_office) {
           var remove = document.createElement("button");
           remove.type = "button";
@@ -243,6 +243,45 @@
     return role.indexOf("معلم") >= 0 ? "teacher" : "admin";
   }
 
+  function storedStaffLabel(person) {
+    var name = String((person && person.name) || "").trim();
+    if (name) {
+      return name;
+    }
+    return String((person && person.role) || "").trim();
+  }
+
+  function storedStudentLabel(student) {
+    var name = String((student && student.name) || "").trim();
+    var place = [student && student.grade, student && student.section].filter(function (part) {
+      return String(part || "").trim();
+    }).map(function (part) {
+      return String(part).trim();
+    }).join("/");
+    if (name && place) {
+      return name + " — " + place;
+    }
+    return name || place;
+  }
+
+  function memberDisplay(member) {
+    var name = String((member && (member.name || member.display_name)) || "").trim();
+    if (name) {
+      return name;
+    }
+    var id = String((member && member.national_id) || "");
+    if (member && (member.member_kind === "student" || member.seat === "student")) {
+      var student = (window.AjCommittees.students || []).find(function (item) {
+        return String(item.id || item.national_id || "") === id;
+      });
+      return student ? storedStudentLabel(student) : "";
+    }
+    var person = (window.AjCommittees.staff || []).find(function (item) {
+      return String(item.id || item.national_id || "") === id;
+    });
+    return storedStaffLabel(person) || String((member && member.role) || "").trim();
+  }
+
   function fillStaffOptions(select, category, showAll) {
     while (select.options.length > 1) {
       select.remove(1);
@@ -266,7 +305,7 @@
       }
       var option = document.createElement("option");
       option.value = person.id || person.national_id || "";
-      option.textContent = person.name || option.value;
+      option.textContent = storedStaffLabel(person);
       select.appendChild(option);
     });
   }
@@ -315,9 +354,7 @@
       (window.AjCommittees.students || []).forEach(function (student) {
         var option = document.createElement("option");
         option.value = student.id || student.national_id || "";
-        option.textContent = (student.name || "") + (student.grade || student.section
-          ? " — " + [student.grade, student.section].filter(Boolean).join("/")
-          : "");
+        option.textContent = storedStudentLabel(student);
         studentSelect.appendChild(option);
       });
       add.addEventListener("click", function () {
@@ -533,7 +570,7 @@
             national_id: row.national_id || row.id || "",
             name: row.name || row.student_name || "",
             grade: row.grade || row.class_name || "",
-            section: row.section || row.فصل || ""
+            section: row.section || row.classroom || row.فصل || ""
           };
         }).filter(function (row) {
           return row.id || row.name;
@@ -800,7 +837,7 @@
         : "<span class=\"aj-committee-print-sig-line\" aria-hidden=\"true\"></span>";
       return "<tr>"
         + "<td>" + escapePrint(SEAT_LABEL[member.seat] || member.seat || "") + "</td>"
-        + "<td>" + escapePrint(member.name || "") + "</td>"
+        + "<td>" + escapePrint(memberDisplay(member)) + "</td>"
         + "<td class=\"aj-committee-print-sign\">" + sigHtml + "</td>"
         + "</tr>";
     }).join("");

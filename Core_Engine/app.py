@@ -1383,7 +1383,6 @@ def noor_staff(x_session_token: str = Header(default="")):
                 "assignment_role": row[6] or "",
             }
             for row in rows
-            if row[1]
         ]
     }
 
