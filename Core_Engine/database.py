@@ -3,6 +3,7 @@
 
 import json
 import os
+import shutil
 import sqlite3
 import tempfile
 from datetime import datetime, timezone
@@ -23,18 +24,92 @@ def _fallback_db_path() -> Path:
     return Path(tempfile.gettempdir()) / "school_1059_publish.db"
 
 
+_SNAPSHOT_DB = _PROJECT_ROOT / "data" / "trial-school.db"
+_PACKAGED_DB = (_PROJECT_ROOT / "School_Data" / "school_1059.db").resolve()
+
+
 def _open_sqlite(path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     return sqlite3.connect(path)
 
 
-def connect():
-    """يفتح الاتصال ويضبط المفاتيح الأجنبية. عند تعذّر الكتابة ينتقل لمسار مؤقت."""
-    global DB_PATH
+def _same_file(left: Path, right: Path) -> bool:
     try:
-        connection = _open_sqlite(DB_PATH)
-    except (OSError, sqlite3.OperationalError):
-        DB_PATH = _fallback_db_path()
+        return left.resolve() == right.resolve()
+    except OSError:
+        return False
+
+
+def _uses_packaged_default() -> bool:
+    """المسار الافتراضي للحزمة فقط. مسار اختبار صريح يبقى كما ضبطه المستدعي."""
+    configured = os.environ.get("DATABASE_PATH", "").strip()
+    if not configured:
+        return True
+    path = Path(configured)
+    if not path.is_absolute():
+        path = _PROJECT_ROOT / path
+    return _same_file(path, _PACKAGED_DB)
+
+
+def _named_staff_present(connection: sqlite3.Connection) -> bool:
+    try:
+        row = connection.execute(
+            """
+            SELECT 1 FROM noor_staff
+            WHERE COALESCE(is_deleted, 0) = 0
+              AND TRIM(COALESCE(name, '')) != ''
+            LIMIT 1
+            """
+        ).fetchone()
+    except sqlite3.Error:
+        return False
+    return row is not None
+
+
+def _copy_snapshot(dest: Path) -> None:
+    if _same_file(dest, _SNAPSHOT_DB) or _same_file(dest, _PACKAGED_DB):
+        raise OSError("مسار النسخة غير قابل للكتابة")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(_SNAPSHOT_DB, dest)
+
+
+def connect():
+    """يفتح الاتصال. القاعدة الافتراضية الفارغة تُستبدل بنسخة التجربة على مسار قابل للكتابة."""
+    global DB_PATH
+    opened_fallback = False
+    connection = None
+    if _uses_packaged_default():
+        if DB_PATH.is_file():
+            try:
+                connection = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+            except sqlite3.Error:
+                connection = None
+            if connection is not None and _named_staff_present(connection):
+                connection.close()
+                try:
+                    connection = _open_sqlite(DB_PATH)
+                except (OSError, sqlite3.OperationalError):
+                    connection = None
+            elif connection is not None:
+                connection.close()
+                connection = None
+        if connection is None:
+            DB_PATH = _fallback_db_path()
+            opened_fallback = True
+            connection = _open_sqlite(DB_PATH)
+    else:
+        try:
+            connection = _open_sqlite(DB_PATH)
+        except (OSError, sqlite3.OperationalError):
+            DB_PATH = _fallback_db_path()
+            opened_fallback = True
+            connection = _open_sqlite(DB_PATH)
+    if opened_fallback and not _named_staff_present(connection) and _SNAPSHOT_DB.is_file():
+        connection.close()
+        try:
+            _copy_snapshot(DB_PATH)
+        except OSError:
+            pass
         connection = _open_sqlite(DB_PATH)
     connection.execute("PRAGMA foreign_keys = ON")
     try:
