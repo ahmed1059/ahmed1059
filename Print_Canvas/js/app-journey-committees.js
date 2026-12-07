@@ -531,8 +531,8 @@
 
   function applyBody(body) {
     window.AjCommittees.cache = body;
-    window.AjCommittees.gateRequired = !!body.needs_committee_action;
-    applyLock(body.needs_committee_action);
+    window.AjCommittees.gateRequired = false;
+    applyLock(false);
     renderMine(body);
     renderApprovals(body);
     renderBoards(body);
@@ -593,17 +593,14 @@
       return Promise.resolve(null);
     }
     return load().then(function (body) {
-      if (body && body.needs_committee_action && window.location.hash.indexOf("view-committees") < 0) {
-        window.location.replace("#view-committees");
-      }
       return body;
     }).catch(function () {
       return null;
     });
   }
 
-  function shouldRedirect(viewId) {
-    return window.AjCommittees.gateRequired && viewId !== "view-committees";
+  function shouldRedirect() {
+    return false;
   }
 
   function chairOf(committeeId) {

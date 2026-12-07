@@ -833,6 +833,10 @@ body.app-journey:not(.aj-auth-ready) .aj-backdrop {
   border-radius: var(--ds-radius, 8px);
 }
 
+#aj-staff-add[hidden] {
+  display: none;
+}
+
 .aj-detail-btn-secondary {
   background: #ffffff;
   color: var(--aj-teal);
@@ -3054,23 +3058,7 @@ body.aj-modal-open {
   margin-top: 4px;
 }
 
-body.aj-committee-lock .aj-stages,
-body.aj-committee-lock .aj-home-stages,
-body.aj-committee-lock .aj-bottom-nav,
-body.aj-committee-lock #aj-back {
-  pointer-events: none;
-  opacity: 0.35;
-}
-
-body.aj-committee-lock a[href="#view-committees"],
-body.aj-committee-lock .aj-logout-btn {
-  pointer-events: auto;
-  opacity: 1;
-}
-
-body.aj-committee-lock #view-committees a[href="#view-home"] {
-  display: none;
-}
+/* روابط المحطات تبقى مفتوحة. قفل اللجان لا يعطل النقر ولا يعيد الصفحة. */
 
 #view-env-evidence h1 {
   color: #0b5e56;

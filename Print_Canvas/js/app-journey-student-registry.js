@@ -93,11 +93,14 @@
       if (sectionVal && String(row.section || "") !== sectionVal) {
         return false;
       }
-      if (query && String(row.name || "").indexOf(query) === -1) {
+    if (query) {
+      var hay = [row.name, row.grade, row.section, row.guardian_name, studentLabel(row)].join(" ");
+      if (hay.indexOf(query) === -1) {
         return false;
       }
-      return true;
-    });
+    }
+    return true;
+  });
     var host = document.getElementById("aj-sr-table");
     if (!host) {
       return;
@@ -107,13 +110,30 @@
       return;
     }
     var body = filtered.map(function (row) {
-      return "<tr><td>" + escapeHtml(row.name) + "</td><td>" + escapeHtml(row.grade)
-        + "</td><td>" + escapeHtml(row.section) + "</td><td>" + escapeHtml(row.status || "")
-        + "</td></tr>";
+      var key = escapeHtml(row.national_id || "");
+      return "<tr data-student-key=\"" + key + "\">"
+        + "<td>" + escapeHtml(studentLabel(row)) + "</td>"
+        + "<td>" + escapeHtml(row.grade) + "</td>"
+        + "<td>" + escapeHtml(row.section) + "</td>"
+        + "<td>" + escapeHtml(row.status || "") + "</td>"
+        + "<td><input class=\"aj-soft-note\" data-student-name value=\"" + escapeHtml(row.name || "") + "\" aria-label=\"الاسم\"></td>"
+        + "<td><input class=\"aj-soft-note\" data-guardian-name value=\"" + escapeHtml(row.guardian_name || "") + "\" aria-label=\"اسم ولي الأمر\" placeholder=\"اسم ولي الأمر\"></td>"
+        + "<td><button type=\"button\" class=\"aj-detail-btn\" data-student-save>حفظ</button></td>"
+        + "</tr>";
     }).join("");
     host.innerHTML = "<table class=\"aj-env-students-table\"><thead><tr>"
-      + "<th>الاسم</th><th>الصف</th><th>الفصل</th><th>الحالة</th>"
+      + "<th>الاسم</th><th>الصف</th><th>الفصل</th><th>الحالة</th><th>كتابة الاسم</th><th>ولي الأمر</th><th></th>"
       + "</tr></thead><tbody>" + body + "</tbody></table>";
+  }
+
+  function studentLabel(row) {
+    var name = String((row && row.name) || "").trim();
+    if (name) {
+      return name;
+    }
+    return [row && row.grade, row && row.section].filter(function (part) {
+      return String(part || "").trim();
+    }).join(" / ");
   }
 
   function printRows(title, rows) {
@@ -140,7 +160,7 @@
       section: section,
       columns: ["الاسم", "الصف", "الفصل"],
       rows: rows.map(function (row) {
-        return [row.name || row.student_name || "", row.grade || "", row.section || ""];
+        return [studentLabel(row), row.grade || "", row.section || ""];
       }),
       students: rows,
       school: school ? String(school.textContent || "").trim() : "",
@@ -256,6 +276,65 @@
         printRows("قائمة طلاب المدرسة - " + (cache.year || ""), filtered);
       });
     }
+    var table = document.getElementById("aj-sr-table");
+    if (table) {
+      table.addEventListener("click", function (event) {
+        var button = event.target.closest ? event.target.closest("[data-student-save]") : null;
+        if (!button) {
+          return;
+        }
+        var tr = button.closest("tr");
+        if (!tr) {
+          return;
+        }
+        saveStudentLabel(tr, button);
+      });
+    }
+  }
+
+  function saveStudentLabel(tr, button) {
+    var key = tr.getAttribute("data-student-key") || "";
+    var nameInput = tr.querySelector("[data-student-name]");
+    var guardianInput = tr.querySelector("[data-guardian-name]");
+    var name = nameInput ? String(nameInput.value || "").trim() : "";
+    var guardian = guardianInput ? String(guardianInput.value || "").trim() : "";
+    if (!key || !name) {
+      setStatus("اكتب الاسم على صف موجود.", true);
+      return;
+    }
+    button.disabled = true;
+    var headers = authHeaders();
+    headers["Content-Type"] = "application/json; charset=utf-8";
+    fetch("/api/session/student-registry/name", {
+      method: "POST",
+      headers: headers,
+      cache: "no-store",
+      credentials: "same-origin",
+      body: JSON.stringify({
+        national_id: key,
+        name: name,
+        guardian_name: guardian
+      })
+    }).then(function (response) {
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error((body && body.detail) || "تعذر حفظ الاسم.");
+        }
+        return body;
+      });
+    }).then(function (body) {
+      (cache.students || []).forEach(function (row) {
+        if (String(row.national_id || "") === key) {
+          row.name = body.name || name;
+          row.guardian_name = body.guardian_name || "";
+        }
+      });
+      applyFilters();
+      setStatus("تم حفظ الاسم.");
+    }).catch(function (error) {
+      setStatus((error && error.message) || "تعذر حفظ الاسم.", true);
+      button.disabled = false;
+    });
   }
 
   bind();

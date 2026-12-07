@@ -1464,7 +1464,7 @@
 
       <section id="view-student-registry" class="aj-view wash-board" hidden>
         <h1>سجل طلاب المدرسة</h1>
-        <p class="aj-lede">العرض من السجل المحفوظ. الاسم والصف والفصل والحالة.</p>
+        <p class="aj-lede">العرض من السجل المحفوظ. الاسم يُكتب على الصف الموجود، واسم ولي الأمر بجانبه. الصف والفصل يبقيان كما هما.</p>
         <p class="aj-status" id="aj-sr-status" role="status" aria-live="polite"></p>
         <div class="aj-detail-actions">
           <label class="aj-soft-label">الصف
@@ -1500,9 +1500,9 @@
       <section id="view-staff" class="aj-view" hidden>
         <div class="aj-exec-head">
           <h1>سجل المنسوبين</h1>
-          <button type="button" class="aj-detail-btn" id="aj-staff-add">+ إضافة منسوب جديد</button>
+          <button type="button" class="aj-detail-btn" id="aj-staff-add" hidden>+ إضافة منسوب جديد</button>
         </div>
-        <p class="aj-lede">بيانات المنسوبين المحفوظة في السجل. تُطبع القائمة الظاهرة بعد التصفية.</p>
+        <p class="aj-lede">بيانات المنسوبين المحفوظة في السجل. الاسم يُكتب على الصف الموجود، والصفة تظهر إن كان الاسم فارغاً.</p>
         <div class="aj-detail-actions">
           <label class="aj-soft-label">الصفة
             <select id="aj-staff-filter-role"></select>
@@ -1525,10 +1525,8 @@
             <thead>
               <tr>
                 <th scope="col">الاسم</th>
-                <th scope="col">رقم الهوية</th>
                 <th scope="col">الصفة</th>
                 <th scope="col">التخصص</th>
-                <th scope="col">الجوال</th>
                 <th scope="col" class="aj-staff-status">الحالة</th>
                 <th scope="col">تعديل</th>
               </tr>
@@ -1544,13 +1542,11 @@
             <h2 id="aj-staff-form-title">إضافة منسوب</h2>
             <form id="aj-staff-form" class="aj-form" novalidate>
               <input id="aj-staff-original-id" type="hidden" value="">
+              <input id="aj-staff-national-id" type="hidden" value="">
+              <input id="aj-staff-mobile" type="hidden" value="">
               <div class="aj-field">
                 <label for="aj-staff-name">الاسم</label>
                 <input id="aj-staff-name" name="name" type="text" autocomplete="name" required>
-              </div>
-              <div class="aj-field">
-                <label for="aj-staff-national-id">رقم الهوية</label>
-                <input id="aj-staff-national-id" name="national_id" type="text" inputmode="numeric" autocomplete="off" required>
               </div>
               <div class="aj-field">
                 <label for="aj-staff-role">الصفة</label>
@@ -1559,10 +1555,6 @@
               <div class="aj-field">
                 <label for="aj-staff-specialty">التخصص</label>
                 <input id="aj-staff-specialty" name="specialty" type="text" autocomplete="off">
-              </div>
-              <div class="aj-field">
-                <label for="aj-staff-mobile">الجوال</label>
-                <input id="aj-staff-mobile" name="mobile" type="text" inputmode="tel" autocomplete="tel">
               </div>
               <div class="aj-field">
                 <label for="aj-staff-active">الحالة</label>

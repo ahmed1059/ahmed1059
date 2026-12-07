@@ -1388,7 +1388,7 @@ def noor_staff(x_session_token: str = Header(default="")):
 
 
 class NoorStaffEdit(BaseModel):
-    """تعديل منسوب موجود، أو إضافة صف جديد من سجل المنسوبين."""
+    """تعديل منسوب موجود في السجل. لا يُنشئ صفاً جديداً."""
 
     national_id: str
     original_id: str = ""
@@ -1404,11 +1404,10 @@ class NoorStaffEdit(BaseModel):
 def save_noor_staff(body: NoorStaffEdit, x_session_token: str = Header(default="")):
     """يحفظ الاسم والصفة والتخصص — للمدير فقط."""
     _require_principal(x_session_token)
-    national_id = body.national_id.strip()
+    key = body.original_id.strip() or body.national_id.strip()
     name = body.name.strip()
-    if not national_id or not name:
-        raise HTTPException(status_code=400, detail="الاسم ورقم الهوية مطلوبان")
-    original = body.original_id.strip() or national_id
+    if not key or not name:
+        raise HTTPException(status_code=400, detail="اكتب الاسم على صف موجود")
     moment = stamp()
     assignment_role = body.assignment_role.strip()
     connection = connect()
@@ -1418,77 +1417,31 @@ def save_noor_staff(body: NoorStaffEdit, x_session_token: str = Header(default="
         ensure_assignment_role_column(connection)
         existing = connection.execute(
             "SELECT national_id FROM noor_staff WHERE national_id = ?",
-            (original,),
+            (key,),
         ).fetchone()
-        occupied = connection.execute(
-            "SELECT national_id FROM noor_staff WHERE national_id = ?",
-            (national_id,),
-        ).fetchone()
-        if existing:
-            if occupied and original != national_id:
-                raise HTTPException(status_code=400, detail="رقم الهوية مستخدم لمنسوب آخر")
-            connection.execute(
-                """
-                UPDATE noor_staff
-                SET national_id = ?, name = ?, role = ?, specialty = ?, mobile = ?,
-                    active = ?, assignment_role = ?, updated_at = ?, is_deleted = 0
-                WHERE national_id = ?
-                """,
-                (
-                    national_id,
-                    name,
-                    body.role.strip(),
-                    body.specialty.strip(),
-                    body.mobile.strip(),
-                    1 if body.active else 0,
-                    assignment_role,
-                    moment,
-                    original,
-                ),
-            )
-        elif body.original_id.strip():
-            raise HTTPException(status_code=404, detail="رقم الهوية غير موجود في السجل")
-        elif occupied:
-            connection.execute(
-                """
-                UPDATE noor_staff
-                SET name = ?, role = ?, specialty = ?, mobile = ?, active = ?,
-                    assignment_role = ?, updated_at = ?, is_deleted = 0
-                WHERE national_id = ?
-                """,
-                (
-                    name,
-                    body.role.strip(),
-                    body.specialty.strip(),
-                    body.mobile.strip(),
-                    1 if body.active else 0,
-                    assignment_role,
-                    moment,
-                    national_id,
-                ),
-            )
-        else:
-            connection.execute(
-                """
-                INSERT INTO noor_staff (
-                    national_id, name, mobile, specialty, role, active, assignment_role, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    national_id,
-                    name,
-                    body.mobile.strip(),
-                    body.specialty.strip(),
-                    body.role.strip(),
-                    1 if body.active else 0,
-                    assignment_role,
-                    moment,
-                ),
-            )
+        if not existing:
+            raise HTTPException(status_code=404, detail="الصف غير موجود في السجل")
+        connection.execute(
+            """
+            UPDATE noor_staff
+            SET name = ?, role = ?, specialty = ?, active = ?,
+                assignment_role = ?, updated_at = ?
+            WHERE national_id = ?
+            """,
+            (
+                name,
+                body.role.strip(),
+                body.specialty.strip(),
+                1 if body.active else 0,
+                assignment_role,
+                moment,
+                key,
+            ),
+        )
         connection.commit()
     finally:
         connection.close()
-    return {"saved": national_id}
+    return {"ok": True}
 
 
 @app.delete("/api/noor/staff/{national_id}")

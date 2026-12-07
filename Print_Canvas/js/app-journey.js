@@ -907,12 +907,12 @@
     blank.textContent = "بانتظار التعيين";
     select.appendChild(blank);
     leadershipPeople.forEach(function (person) {
-      if (!person || person.id == null || !person.name) {
+      if (!person || person.id == null || !staffVisibleName(person)) {
         return;
       }
       var option = document.createElement("option");
       option.value = String(person.id);
-      option.textContent = String(person.name);
+      option.textContent = staffVisibleName(person);
       select.appendChild(option);
     });
     var current = String(selectedId || "");
@@ -1029,7 +1029,7 @@
         found = person;
       }
     });
-    return found && found.name ? String(found.name) : text;
+    return found && (found.name || found.role) ? staffVisibleName(found) : "";
   }
 
   function renderLeadershipReference() {
@@ -3801,7 +3801,7 @@
   });
   if (staffAddBtn) {
     staffAddBtn.addEventListener("click", function () {
-      openStaffForm(null);
+      showToast("الاسم يُكتب على صف موجود.", "error");
     });
   }
   [staffFilterRoleEl, staffFilterSpecialtyEl].forEach(function (node) {
@@ -5332,7 +5332,7 @@
     }
     councilPresentListEl.innerHTML = "";
     var list = (Array.isArray(people) ? people : []).filter(function (person) {
-      return person && person.active !== false && String(person.id || "").trim() && String(person.name || "").trim();
+      return person && person.active !== false && String(person.id || "").trim() && staffVisibleName(person);
     });
     if (!list.length) {
       setTextStatus(councilPresentStatusEl, "لا منسوبين محفوظين في السجل.", false);
@@ -5347,10 +5347,10 @@
       var input = document.createElement("input");
       input.type = "checkbox";
       input.value = String(person.id);
-      input.setAttribute("data-name", String(person.name));
+      input.setAttribute("data-name", staffVisibleName(person));
       input.setAttribute("data-role", String(person.role || ""));
       var text = document.createElement("span");
-      text.textContent = String(person.name) + (person.role ? " — " + String(person.role) : "");
+      text.textContent = staffVisibleName(person);
       label.appendChild(input);
       label.appendChild(text);
       councilPresentListEl.appendChild(label);
@@ -10439,6 +10439,14 @@
     return String(value == null ? "" : value).trim();
   }
 
+  function staffVisibleName(person) {
+    var name = staffText(person && person.name);
+    if (name) {
+      return name;
+    }
+    return staffText(person && person.role);
+  }
+
   function clearStaffBoard() {
     if (staffTbodyEl) {
       staffTbodyEl.textContent = "";
@@ -10472,11 +10480,11 @@
 
   function deleteStaff(person, button) {
     var nationalId = staffText(person && person.id);
-    var name = staffText(person && person.name);
+    var label = staffVisibleName(person);
     if (!nationalId || (button && button.disabled)) {
       return;
     }
-    if (!window.confirm("حذف " + (name || nationalId) + " من سجل المنسوبين؟")) {
+    if (!window.confirm("حذف " + (label || "هذا الصف") + " من سجل المنسوبين؟")) {
       return;
     }
     if (button) {
@@ -10569,7 +10577,7 @@
       if (!query) {
         return true;
       }
-      var hay = [person.name, person.id, person.role, person.specialty, person.mobile]
+      var hay = [person.name, person.role, person.specialty]
         .map(staffText)
         .join(" ");
       return hay.indexOf(query) >= 0;
@@ -10606,11 +10614,10 @@
       title: title,
       kind: "staff",
       specialty: specialty,
-      columns: ["الاسم", "رقم الهوية", "الصفة", "التخصص"],
+      columns: ["الاسم", "الصفة", "التخصص"],
       rows: rows.map(function (person) {
         return [
-          staffText(person.name),
-          staffText(person.id),
+          staffVisibleName(person),
           staffText(person.role),
           staffText(person.specialty)
         ];
@@ -10720,17 +10727,15 @@
     setHidden(staffTableWrapEl, false);
     setHidden(staffCardsEl, false);
     people.forEach(function (person) {
-      var name = staffText(person.name);
-      var nationalId = staffText(person.id);
+      var name = staffVisibleName(person);
       var role = staffText(person.role);
       var specialty = staffText(person.specialty);
-      var mobile = staffText(person.mobile);
       var status = person.active ? "نشط" : "غير نشط";
       var tr = document.createElement("tr");
-      [name, nationalId, role, specialty, mobile, status].forEach(function (text, index) {
+      [name, role, specialty, status].forEach(function (text, index) {
         var cell = document.createElement("td");
         cell.textContent = text;
-        if (index === 5) {
+        if (index === 3) {
           cell.className = "aj-staff-status";
         }
         tr.appendChild(cell);
@@ -10749,10 +10754,8 @@
       title.textContent = name;
       var list = document.createElement("dl");
       list.className = "aj-staff-dl";
-      appendStaffPair(list, "رقم الهوية", nationalId);
       appendStaffPair(list, "الصفة", role);
       appendStaffPair(list, "التخصص", specialty);
-      appendStaffPair(list, "الجوال", mobile);
       appendStaffPair(list, "الحالة", status);
       var actions = document.createElement("div");
       actions.className = "aj-task-actions";
@@ -10829,9 +10832,9 @@
       return;
     }
     var name = staffText(staffNameEl ? staffNameEl.value : "");
-    var nationalId = staffText(staffNationalIdEl ? staffNationalIdEl.value : "");
-    if (!name || !nationalId) {
-      showStaffFormError("الاسم ورقم الهوية مطلوبان");
+    var key = staffText(staffOriginalIdEl ? staffOriginalIdEl.value : "");
+    if (!name || !key) {
+      showStaffFormError("اكتب الاسم على صف موجود.");
       return;
     }
     staffSaveInFlight = true;
@@ -10839,17 +10842,16 @@
       staffSaveBtn.disabled = true;
     }
     setHidden(staffFormErrorEl, true);
-    fetch("/api/session/staff", {
+    fetch("/api/noor/staff", {
       method: "POST",
       headers: authHeaders(),
       cache: "no-store",
       body: JSON.stringify({
-        national_id: nationalId,
-        original_id: staffText(staffOriginalIdEl ? staffOriginalIdEl.value : ""),
+        national_id: key,
+        original_id: key,
         name: name,
         role: staffText(staffRoleEl ? staffRoleEl.value : ""),
         specialty: staffText(staffSpecialtyEl ? staffSpecialtyEl.value : ""),
-        mobile: staffText(staffMobileEl ? staffMobileEl.value : ""),
         active: !staffActiveEl || staffActiveEl.value !== "0"
       })
     })
@@ -10865,7 +10867,7 @@
         closeStaffForm();
         showToast("تم الحفظ بنجاح", "info");
         window.dispatchEvent(new CustomEvent("app:staff:saved", {
-          detail: { id: nationalId }
+          detail: { id: key }
         }));
       })
       .catch(function (error) {
