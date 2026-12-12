@@ -838,9 +838,59 @@ img.sig-image {
   width: 30% !important;
 }
 
+.pm-document.aj-committee-decree-doc,
+.pm-document.aj-committee-decree-doc .aj-committee-decree,
+.pm-document.aj-committee-decree-doc .aj-committee-print-table,
+.pm-document.aj-committee-decree-doc .doc-signoff-block {
+  font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, sans-serif !important;
+}
+
+.pm-document.aj-committee-decree-doc .pm-title,
+.pm-document.aj-committee-decree-doc .doc-official-title {
+  font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, sans-serif !important;
+  font-weight: 700 !important;
+}
+
+.pm-document.aj-committee-decree-doc .aj-committee-print-table th {
+  font-weight: 700 !important;
+}
+
+.pm-document.aj-committee-decree-doc .aj-committee-print-table td {
+  font-weight: 400 !important;
+}
+
+.pm-document.aj-committee-decree-doc .doc-signoff-block {
+  font-size: 19px !important;
+  font-weight: 400 !important;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-document.aj-committee-decree-doc .doc-signoff-block .signoff-title-bar {
+  font-size: 0.82em !important;
+  font-weight: 700 !important;
+}
+
+.pm-document.aj-committee-decree-doc .doc-signoff-block .role-title {
+  font-size: 0.78em !important;
+  font-weight: 700 !important;
+}
+
+.pm-document.aj-committee-decree-doc .doc-signoff-block .person-name {
+  font-size: 0.76em !important;
+  font-weight: 600 !important;
+}
+
 .pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table {
   table-layout: fixed !important;
   width: 100% !important;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table tr {
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
 }
 
 .pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table td.signoff-col,
@@ -870,10 +920,8 @@ img.sig-image {
 
 .pm-document.aj-committee-decree-doc .pm-end,
 .pm-document.aj-committee-decree-doc .pm-signoff {
-  break-inside: auto !important;
-  page-break-inside: auto !important;
-  break-before: auto !important;
-  page-break-before: auto !important;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
   margin-top: 2mm !important;
 }
 
@@ -984,11 +1032,16 @@ img.sig-image {
 
   body.print-shell.print-official-multi .pm-document.aj-committee-decree-doc .pm-end,
   body.print-shell.print-official-multi .pm-document.aj-committee-decree-doc .pm-signoff {
-    break-inside: auto !important;
-    page-break-inside: auto !important;
-    break-before: auto !important;
-    page-break-before: auto !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
     margin-top: 2mm !important;
+  }
+
+  body.print-shell.print-official-multi .pm-document.aj-committee-decree-doc .doc-signoff-block,
+  body.print-shell.print-official-multi .pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table,
+  body.print-shell.print-official-multi .pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
   body.print-shell .pm-document.aj-committee-decree-doc .doc-bottom-bar .doc-bottom-page {
@@ -1218,11 +1271,16 @@ img.sig-image {
 
   body.print-shell .pm-document.aj-committee-decree-doc .pm-end,
   body.print-shell .pm-document.aj-committee-decree-doc .pm-signoff {
-    break-inside: auto !important;
-    page-break-inside: auto !important;
-    break-before: auto !important;
-    page-break-before: auto !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
     margin-top: 2mm !important;
+  }
+
+  body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block,
+  body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table,
+  body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
   body.print-shell .pm-document.aj-committee-decree-doc .pm-signoff .doc-signoff-block {
