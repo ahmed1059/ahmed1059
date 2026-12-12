@@ -789,6 +789,8 @@ img.sig-image {
   margin: 0 0 2mm !important;
   background: #ffffff !important;
   border: 1px solid #0b5e56 !important;
+  font-size: 11pt !important;
+  line-height: 1.35 !important;
   break-inside: auto !important;
   page-break-inside: auto !important;
 }
@@ -798,8 +800,11 @@ img.sig-image {
 }
 
 .aj-committee-print-table tr {
-  break-inside: avoid;
-  page-break-inside: avoid;
+  font-size: 11pt !important;
+  line-height: 1.35 !important;
+  height: 7.5mm !important;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
 }
 
 .aj-committee-print-table th,
@@ -810,6 +815,7 @@ img.sig-image {
   vertical-align: middle !important;
   font-size: 11pt !important;
   line-height: 1.35 !important;
+  height: 7.5mm !important;
   color: #1a1a1a !important;
   background: #ffffff !important;
 }
@@ -838,7 +844,24 @@ img.sig-image {
   width: 30% !important;
 }
 
+html:has(body.print-shell .pm-document.aj-committee-decree-doc),
+body.print-shell:has(.pm-document.aj-committee-decree-doc) {
+  font-size: 19px !important;
+  line-height: 1.5 !important;
+}
+
 .pm-document.aj-committee-decree-doc,
+.pm-document.aj-committee-decree-doc * {
+  box-sizing: border-box !important;
+}
+
+.pm-document.aj-committee-decree-doc {
+  margin: 0 !important;
+  font-size: 19px !important;
+  line-height: 1.5 !important;
+  font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, sans-serif !important;
+}
+
 .pm-document.aj-committee-decree-doc .aj-committee-decree,
 .pm-document.aj-committee-decree-doc .aj-committee-print-table,
 .pm-document.aj-committee-decree-doc .doc-signoff-block {
@@ -849,6 +872,8 @@ img.sig-image {
 .pm-document.aj-committee-decree-doc .doc-official-title {
   font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, sans-serif !important;
   font-weight: 700 !important;
+  padding: 0 0 6px !important;
+  border-bottom: 2px solid #0b5e56 !important;
 }
 
 .pm-document.aj-committee-decree-doc .aj-committee-print-table th {
@@ -862,6 +887,7 @@ img.sig-image {
 .pm-document.aj-committee-decree-doc .doc-signoff-block {
   font-size: 19px !important;
   font-weight: 400 !important;
+  line-height: 1.5 !important;
   break-inside: avoid !important;
   page-break-inside: avoid !important;
 }
@@ -869,16 +895,19 @@ img.sig-image {
 .pm-document.aj-committee-decree-doc .doc-signoff-block .signoff-title-bar {
   font-size: 0.82em !important;
   font-weight: 700 !important;
+  line-height: 1.5 !important;
 }
 
 .pm-document.aj-committee-decree-doc .doc-signoff-block .role-title {
   font-size: 0.78em !important;
   font-weight: 700 !important;
+  line-height: 1.5 !important;
 }
 
 .pm-document.aj-committee-decree-doc .doc-signoff-block .person-name {
   font-size: 0.76em !important;
   font-weight: 600 !important;
+  line-height: 1.5 !important;
 }
 
 .pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table {
@@ -899,6 +928,19 @@ img.sig-image {
 .pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="3"] .pm-signoff-table td.signoff-col {
   width: 33.33% !important;
   display: table-cell !important;
+  height: 32mm !important;
+  min-height: 32mm !important;
+  line-height: 0 !important;
+}
+
+.pm-document.aj-committee-decree-doc .doc-signoff-block .role-title {
+  display: block !important;
+}
+
+.pm-document.aj-committee-decree-doc .doc-signoff-block .person-name {
+  display: block !important;
+  height: 1.14em !important;
+  line-height: 1.14em !important;
 }
 
 .pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="1"] .pm-signoff-table td.signoff-col.is-blank,
@@ -932,6 +974,8 @@ img.sig-image {
 
 .pm-document.aj-committee-decree-doc .pm-body {
   padding-inline: 0 !important;
+  font-size: 19px !important;
+  line-height: 1.5 !important;
 }
 
 .aj-committee-print-sign {
@@ -949,9 +993,12 @@ img.sig-image {
 
 .aj-committee-print-sig-line {
   display: inline-block !important;
-  width: 28mm !important;
+  width: 22mm !important;
+  height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
   border-bottom: 0.35mm solid #64748b !important;
-  margin: 3mm 0 1mm !important;
+  vertical-align: middle !important;
 }
 
 .aj-committee-print-empty {
@@ -1217,6 +1264,9 @@ img.sig-image {
   body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="3"] .pm-signoff-table td.signoff-col {
     width: 33.33% !important;
     display: table-cell !important;
+    height: 32mm !important;
+    min-height: 32mm !important;
+    line-height: 0 !important;
   }
 
   body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="1"] .pm-signoff-table td.signoff-col.is-blank,
