@@ -817,18 +817,42 @@ img.sig-image {
 }
 
 .aj-committee-print-table th:nth-child(1),
-.aj-committee-print-table td:nth-child(1) {
-  width: 22% !important;
+.aj-committee-print-table td:nth-child(1),
+.aj-committee-print-table .aj-committee-print-name {
+  width: 48% !important;
 }
 
 .aj-committee-print-table th:nth-child(2),
-.aj-committee-print-table td:nth-child(2) {
-  width: 48% !important;
+.aj-committee-print-table td:nth-child(2),
+.aj-committee-print-table .aj-committee-print-role {
+  width: 22% !important;
 }
 
 .aj-committee-print-table th:nth-child(3),
 .aj-committee-print-table td:nth-child(3) {
   width: 30% !important;
+}
+
+.pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table {
+  table-layout: fixed !important;
+  width: 100% !important;
+}
+
+.pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table td.signoff-col,
+.pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="1"] .pm-signoff-table td.signoff-col,
+.pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="2"] .pm-signoff-table td.signoff-col,
+.pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="3"] .pm-signoff-table td.signoff-col {
+  width: 33.33% !important;
+  display: table-cell !important;
+}
+
+.pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="1"] .pm-signoff-table td.signoff-col.is-blank,
+.pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="2"] .pm-signoff-table td.signoff-col.is-blank,
+.pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table td.signoff-col.is-blank {
+  display: table-cell !important;
+  width: 33.33% !important;
+  padding: 8px 6px !important;
+  border-left: 1px solid #005a53 !important;
 }
 
 .aj-committee-print-sign {
@@ -1076,6 +1100,23 @@ img.sig-image {
     width: 0 !important;
     padding: 0 !important;
     border: none !important;
+  }
+
+  body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table td.signoff-col,
+  body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="1"] .pm-signoff-table td.signoff-col,
+  body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="2"] .pm-signoff-table td.signoff-col,
+  body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="3"] .pm-signoff-table td.signoff-col {
+    width: 33.33% !important;
+    display: table-cell !important;
+  }
+
+  body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="1"] .pm-signoff-table td.signoff-col.is-blank,
+  body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block[data-cols="2"] .pm-signoff-table td.signoff-col.is-blank,
+  body.print-shell .pm-document.aj-committee-decree-doc .doc-signoff-block .pm-signoff-table td.signoff-col.is-blank {
+    display: table-cell !important;
+    width: 33.33% !important;
+    padding: 8px 6px !important;
+    border: 1px solid #005a53 !important;
   }
 
   body.print-shell .pm-head .doc-official-header {
