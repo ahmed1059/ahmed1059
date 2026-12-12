@@ -3598,6 +3598,26 @@ body.is-print-preview .aj-committee-decree-tasks li {
   margin: 0 0 4px;
 }
 
+body.is-print-preview .aj-committee-name-list {
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+body.is-print-preview .aj-committee-name-list li {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+body.is-print-preview .aj-committee-name-num {
+  min-width: 2em;
+  font-weight: 700;
+  color: #0b5e56;
+}
+
 body.is-print-preview .aj-committee-print-sig {
   max-height: 42px;
   max-width: 120px;

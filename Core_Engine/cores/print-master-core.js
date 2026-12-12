@@ -174,6 +174,33 @@
     return settings.showSignoff;
   }
 
+  function filledColumnCount(columns) {
+    var count = 0;
+    (columns || []).forEach(function (person) {
+      if (!person || person.keepEmpty || person.blank) {
+        return;
+      }
+      if (String(person.id || "").trim()
+          || String(person.name || "").trim()
+          || String(person.roleTitle || person.role || "").trim()) {
+        count += 1;
+      }
+    });
+    return count;
+  }
+
+  function resolveMaxColumns(opts) {
+    var given = Number(opts && (opts.maxColumns || opts.cols) || 0);
+    if (given >= 1 && given <= 3) {
+      return given;
+    }
+    var filled = filledColumnCount(opts && opts.columns);
+    if (filled >= 1 && filled <= 3) {
+      return filled;
+    }
+    return undefined;
+  }
+
   /**
    * @param {{orientation?:string, title?:string, bodyHtml?:string, signoff?:boolean, columns?:Array, school?:string, admin?:string, frameClass?:string, strictIdentity?:boolean, kind?:string, grade?:string, section?:string, specialty?:string, programName?:string, headerHeight?:number, footerHeight?:number, contentMargin?:number, showSignoff?:boolean}} opts
    */
@@ -201,7 +228,7 @@
         school: opts.school,
         admin: opts.admin,
         columns: opts.columns,
-        maxColumns: opts.maxColumns || opts.cols || undefined,
+        maxColumns: resolveMaxColumns(opts),
         pageLabel: opts.pageLabel || "اعتماد الصفحة الأخيرة",
         omitBottomBar: !!opts.omitSignoffBottom || !!opts.unifiedFooter
       }) + "</div>";
