@@ -987,7 +987,7 @@
         bodyHtml: preamble + sections.join(""),
         signatures: columns,
         signoff: columns.length > 0,
-        multiPage: !single,
+        multiPage: true,
         orientation: "portrait"
       });
     });
