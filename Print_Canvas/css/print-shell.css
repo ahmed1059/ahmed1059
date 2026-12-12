@@ -737,11 +737,12 @@ img.sig-image {
   font-size: 11pt;
 }
 
-/* تشكيل اللجان — جداول رسمية داخل pm-body (قرار 285) */
+/* تشكيل اللجان — جداول رسمية داخل pm-body (قرار 285)
+   الكتلة تتدفق عبر الصفحات؛ منع الكسر على صف الجدول فقط. */
 .aj-committee-print-block {
   margin: 0 0 4mm;
-  break-inside: avoid;
-  page-break-inside: avoid;
+  break-inside: auto;
+  page-break-inside: auto;
 }
 
 .aj-committee-print-title {
@@ -768,6 +769,11 @@ img.sig-image {
 
 .aj-committee-print-table thead {
   display: table-header-group !important;
+}
+
+.aj-committee-print-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 .aj-committee-print-table th,
