@@ -868,6 +868,19 @@
     };
   }
 
+  function blankSignColumn() {
+    return {
+      keepEmpty: true,
+      blank: true,
+      roleTitle: "",
+      name: "\u00a0"
+    };
+  }
+
+  function principalSignoffColumns(column) {
+    return [blankSignColumn(), blankSignColumn(), column];
+  }
+
   function decreePreambleHtml(bank, opts) {
     opts = opts || {};
     var decree = (bank && bank.decree) || {};
@@ -920,14 +933,25 @@
         ? "<img class=\"sig-image aj-committee-print-sig\" src=\"" + escapePrint(sigSrc) + "\" alt=\"\">"
         : "<span class=\"aj-committee-print-sig-line\" aria-hidden=\"true\"></span>";
       return "<tr>"
-        + "<td>" + escapePrint(SEAT_LABEL[member.seat] || member.seat || "") + "</td>"
-        + "<td>" + escapePrint(memberDisplay(member)) + "</td>"
+        + "<td class=\"aj-committee-print-name\">" + escapePrint(memberDisplay(member)) + "</td>"
+        + "<td class=\"aj-committee-print-role\">" + escapePrint(SEAT_LABEL[member.seat] || member.seat || "") + "</td>"
         + "<td class=\"aj-committee-print-sign\">" + sigHtml + "</td>"
         + "</tr>";
     }).join("");
     return "<table class=\"aj-committee-print-table\">"
-      + "<thead><tr><th>الدور</th><th>الاسم</th><th>التوقيع</th></tr></thead>"
+      + "<thead><tr><th class=\"aj-committee-print-name\">الاسم</th><th class=\"aj-committee-print-role\">الدور</th><th>التوقيع</th></tr></thead>"
       + "<tbody>" + rows + "</tbody></table>";
+  }
+
+  function decreeSignoffStyle() {
+    return "<style>"
+      + ".aj-committee-print-table th:nth-child(1),.aj-committee-print-table td:nth-child(1){width:48% !important;}"
+      + ".aj-committee-print-table th:nth-child(2),.aj-committee-print-table td:nth-child(2){width:22% !important;}"
+      + ".aj-committee-print-table th:nth-child(3),.aj-committee-print-table td:nth-child(3){width:30% !important;}"
+      + ".aj-committee-decree-doc .doc-signoff-block .pm-signoff-table{table-layout:fixed !important;width:100% !important;}"
+      + ".aj-committee-decree-doc .doc-signoff-block .pm-signoff-table td.signoff-col{width:33.33% !important;display:table-cell !important;}"
+      + ".aj-committee-decree-doc .doc-signoff-block .pm-signoff-table td.signoff-col.is-blank{display:table-cell !important;width:33.33% !important;}"
+      + "</style>";
   }
 
   function buildDecreeSheet(opts) {
@@ -937,10 +961,11 @@
       committeeName: opts.committeeName || "",
       fileName: opts.fileName,
       bodyHtml: opts.bodyHtml,
-      columns: [opts.column],
+      columns: principalSignoffColumns(opts.column),
       signoff: true,
-      maxColumns: 1,
-      cols: 1,
+      /* three equal thirds, principal on RTL left; not a single maxColumns: 1 bar */
+      maxColumns: 3,
+      cols: 3,
       orientation: "portrait",
       strictIdentity: true,
       frameClass: "aj-committee-decree-doc"
@@ -949,7 +974,7 @@
 
   function openDecreePack(html, file) {
     window.PrintEngine.open("raw-html", {
-      html: "<div class=\"aj-committee-decree-pack\">" + html + "</div>",
+      html: "<div class=\"aj-committee-decree-pack\">" + decreeSignoffStyle() + html + "</div>",
       docTitle: file.title,
       pdfTitle: file.title,
       multiPage: true,
