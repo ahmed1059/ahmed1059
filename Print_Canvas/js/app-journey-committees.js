@@ -15,6 +15,55 @@
   };
   var committeesBank = null;
   var committeesBankPromise = null;
+  var tajawalFaceCssCache = "";
+  var PREVIEW_FONT = "\"Tajawal\",\"Cairo\",\"Segoe UI\",Tahoma,sans-serif";
+
+  function bytesToBase64(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var chunk = 0x8000;
+    var parts = [];
+    var index = 0;
+    while (index < bytes.length) {
+      parts.push(String.fromCharCode.apply(null, bytes.subarray(index, index + chunk)));
+      index += chunk;
+    }
+    return btoa(parts.join(""));
+  }
+
+  function faceRule(weight, buffer) {
+    return "@font-face{font-family:\"Tajawal\";src:url(data:font/truetype;base64,"
+      + bytesToBase64(buffer)
+      + ") format(\"truetype\");font-weight:"
+      + weight
+      + ";font-style:normal;font-display:block;}";
+  }
+
+  function loadTajawalFaceCss() {
+    if (tajawalFaceCssCache) {
+      return Promise.resolve(tajawalFaceCssCache);
+    }
+    var files = [
+      [400, "/fonts/Tajawal-Regular.ttf"],
+      [700, "/fonts/Tajawal-Bold.ttf"]
+    ];
+    return Promise.all(files.map(function (pair) {
+      return fetch(pair[1], { cache: "force-cache" }).then(function (response) {
+        if (!response.ok) {
+          throw new Error("font");
+        }
+        return response.arrayBuffer().then(function (buffer) {
+          return faceRule(pair[0], buffer);
+        });
+      });
+    })).then(function (rules) {
+      tajawalFaceCssCache = rules.join("");
+      return tajawalFaceCssCache;
+    }).catch(function () {
+      tajawalFaceCssCache = "@font-face{font-family:\"Tajawal\";src:url(\"/fonts/Tajawal-Regular.ttf\") format(\"truetype\");font-weight:400;font-style:normal;font-display:block;}"
+        + "@font-face{font-family:\"Tajawal\";src:url(\"/fonts/Tajawal-Bold.ttf\") format(\"truetype\");font-weight:700;font-style:normal;font-display:block;}";
+      return tajawalFaceCssCache;
+    });
+  }
 
   function seatLabel(seat, body) {
     var fromBank = body && body.bank_meta && body.bank_meta.seat_labels;
@@ -945,6 +994,8 @@
 
   function decreeSignoffStyle() {
     return "<style>"
+      + (tajawalFaceCssCache || "@font-face{font-family:\"Tajawal\";src:url(\"/fonts/Tajawal-Regular.ttf\") format(\"truetype\");font-weight:400;font-style:normal;font-display:block;}@font-face{font-family:\"Tajawal\";src:url(\"/fonts/Tajawal-Bold.ttf\") format(\"truetype\");font-weight:700;font-style:normal;font-display:block;}")
+      + ".aj-committee-decree-pack,.aj-committee-decree-pack *{font-family:" + PREVIEW_FONT + " !important;}"
       + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc,.aj-committee-decree-doc,.aj-committee-decree-doc *{box-sizing:border-box !important;}"
       + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc{width:210mm !important;padding:15mm !important;padding-bottom:15mm !important;margin:0 !important;min-height:0 !important;font-size:19px !important;line-height:1.5 !important;font-family:\"Tajawal\",\"Cairo\",\"Segoe UI\",Tahoma,sans-serif !important;}"
       + ".aj-committee-decree-doc .pm-body{padding-inline:0 !important;font-size:19px !important;line-height:1.5 !important;}"
@@ -982,20 +1033,20 @@
       + ".aj-committee-decree-pack>.pm-document{break-after:auto !important;page-break-after:auto !important;break-before:auto !important;page-break-before:auto !important;}"
       + ".aj-committee-decree-pack>.pm-document+.pm-document{break-before:page !important;page-break-before:always !important;}"
       + "@media print{"
-      + "html,body,.aj-committee-decree-pack .pm-document.aj-committee-decree-doc,.aj-committee-decree-doc,.aj-committee-decree-doc *{font-family:\"Tajawal\",\"Cairo\",\"Segoe UI\",Tahoma,sans-serif !important;}"
-      + "html,body{font-size:19px !important;font-weight:400 !important;line-height:1.5 !important;}"
-      + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc,.aj-committee-decree-doc{min-height:0 !important;height:auto !important;padding:0 !important;font-size:19px !important;font-weight:400 !important;line-height:1.5 !important;}"
+      + "html,body,.aj-committee-decree-pack .pm-document.aj-committee-decree-doc,.aj-committee-decree-doc,.aj-committee-decree-doc *{font-family:" + PREVIEW_FONT + " !important;}"
+      + "html,body{font-size:17px !important;font-weight:400 !important;line-height:1.5 !important;}"
+      + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc,.aj-committee-decree-doc{min-height:0 !important;height:auto !important;padding:0 !important;font-size:17px !important;font-weight:400 !important;line-height:1.5 !important;}"
       + ".aj-committee-decree-doc .pm-stack{min-height:0 !important;}"
       + ".aj-committee-decree-doc .pm-foot{position:relative !important;left:auto !important;right:auto !important;bottom:auto !important;height:auto !important;min-height:0 !important;break-before:avoid !important;page-break-before:avoid !important;}"
       + ".aj-committee-decree-pack>.pm-document{break-after:auto !important;page-break-after:auto !important;break-before:auto !important;page-break-before:auto !important;}"
       + ".aj-committee-decree-pack>.pm-document+.pm-document{break-before:page !important;page-break-before:always !important;}"
-      + ".aj-committee-decree-doc .pm-title,.aj-committee-decree-doc .doc-official-title{font-size:16pt !important;font-weight:700 !important;font-family:\"Tajawal\",\"Cairo\",\"Segoe UI\",Tahoma,sans-serif !important;}"
-      + ".aj-committee-decree{font-size:11.5pt !important;font-weight:400 !important;font-family:\"Tajawal\",\"Cairo\",\"Segoe UI\",Tahoma,sans-serif !important;}"
-      + ".aj-committee-print-table,.aj-committee-print-table th,.aj-committee-print-table td{font-size:11pt !important;font-family:\"Tajawal\",\"Cairo\",\"Segoe UI\",Tahoma,sans-serif !important;}"
+      + ".aj-committee-decree-doc .pm-title,.aj-committee-decree-doc .doc-official-title{font-size:15pt !important;font-weight:700 !important;font-family:" + PREVIEW_FONT + " !important;}"
+      + ".aj-committee-decree{font-size:10.5pt !important;font-weight:400 !important;font-family:" + PREVIEW_FONT + " !important;}"
+      + ".aj-committee-print-table,.aj-committee-print-table th,.aj-committee-print-table td{font-size:10pt !important;font-family:" + PREVIEW_FONT + " !important;}"
       + ".aj-committee-print-table th{font-weight:700 !important;}"
       + ".aj-committee-print-table td{font-weight:400 !important;}"
-      + ".aj-committee-name-list li{font-size:12pt !important;font-weight:400 !important;}"
-      + ".aj-committee-decree-doc .doc-signoff-block{font-size:19px !important;font-weight:400 !important;font-family:\"Tajawal\",\"Cairo\",\"Segoe UI\",Tahoma,sans-serif !important;}"
+      + ".aj-committee-name-list li{font-size:11pt !important;font-weight:400 !important;}"
+      + ".aj-committee-decree-doc .doc-signoff-block{font-size:17px !important;font-weight:400 !important;font-family:" + PREVIEW_FONT + " !important;}"
       + ".aj-committee-decree-doc .doc-signoff-block .signoff-title-bar,.aj-committee-decree-doc .doc-signoff-block .role-title{font-weight:700 !important;}"
       + ".aj-committee-decree-doc .doc-signoff-block .person-name{font-weight:600 !important;}"
       + "}"
@@ -1109,7 +1160,7 @@
       }
     });
 
-    Promise.all([loadCommitteesBank(), resolveSignatures(ids)]).then(function (parts) {
+    Promise.all([loadCommitteesBank(), resolveSignatures(ids), loadTajawalFaceCss()]).then(function (parts) {
       var bank = parts[0] || {};
       var signs = parts[1] || {};
       var decree = bank.decree || {};
