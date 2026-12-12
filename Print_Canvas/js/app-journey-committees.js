@@ -945,12 +945,28 @@
 
   function decreeSignoffStyle() {
     return "<style>"
+      + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc{box-sizing:border-box !important;width:210mm !important;padding:15mm !important;}"
+      + ".aj-committee-decree-doc .pm-body{padding-inline:0 !important;}"
+      + ".aj-committee-decree-doc .pm-title,.aj-committee-decree-doc .doc-official-title{margin:0 0 4mm !important;font-size:16pt !important;line-height:1.4 !important;}"
+      + ".aj-committee-decree{margin:0 0 4mm !important;font-size:11.5pt !important;line-height:1.75 !important;}"
+      + ".aj-committee-decree p{margin:0 0 2.2mm !important;}"
+      + ".aj-committee-decree-meta{margin:0 0 3mm !important;}"
+      + ".aj-committee-decree-tasks{margin:1.5mm 0 3mm !important;padding-inline-start:5mm !important;}"
+      + ".aj-committee-decree-tasks li{margin:0 0 1.2mm !important;}"
+      + ".aj-committee-name-list{margin:2mm 0 4mm !important;}"
+      + ".aj-committee-name-list li{margin:0 0 1.6mm !important;font-size:12pt !important;line-height:1.7 !important;}"
+      + ".aj-committee-print-table{margin:0 0 2mm !important;}"
+      + ".aj-committee-print-table th,.aj-committee-print-table td{padding:1.6mm 2mm !important;font-size:11pt !important;}"
       + ".aj-committee-print-table th:nth-child(1),.aj-committee-print-table td:nth-child(1){width:48% !important;}"
       + ".aj-committee-print-table th:nth-child(2),.aj-committee-print-table td:nth-child(2){width:22% !important;}"
       + ".aj-committee-print-table th:nth-child(3),.aj-committee-print-table td:nth-child(3){width:30% !important;}"
       + ".aj-committee-decree-doc .doc-signoff-block .pm-signoff-table{table-layout:fixed !important;width:100% !important;}"
       + ".aj-committee-decree-doc .doc-signoff-block .pm-signoff-table td.signoff-col{width:33.33% !important;display:table-cell !important;}"
       + ".aj-committee-decree-doc .doc-signoff-block .pm-signoff-table td.signoff-col.is-blank{display:table-cell !important;width:33.33% !important;}"
+      + ".aj-committee-decree-doc .doc-bottom-bar .doc-bottom-page{display:none !important;}"
+      + ".aj-committee-decree-doc .pm-stack{min-height:calc(297mm - 40mm - 20mm) !important;}"
+      + ".aj-committee-decree-doc .pm-end,.aj-committee-decree-doc .pm-signoff{break-inside:avoid !important;page-break-inside:avoid !important;break-before:avoid !important;page-break-before:avoid !important;}"
+      + ".aj-committee-decree-doc .pm-clearance{height:0 !important;min-height:0 !important;}"
       + "</style>";
   }
 
@@ -966,6 +982,9 @@
       /* three equal thirds, principal on RTL left; not a single maxColumns: 1 bar */
       maxColumns: 3,
       cols: 3,
+      pageLabel: " ",
+      contentMargin: 15,
+      footerHeight: 20,
       orientation: "portrait",
       strictIdentity: true,
       frameClass: "aj-committee-decree-doc"
@@ -979,6 +998,12 @@
       pdfTitle: file.title,
       multiPage: true,
       orientation: "portrait",
+      arm: {
+        orientation: "portrait",
+        multiPage: true,
+        pageMargin: "15mm",
+        footerHeight: 20
+      },
       file: file
     });
   }

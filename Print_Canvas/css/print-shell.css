@@ -855,6 +855,31 @@ img.sig-image {
   border-left: 1px solid #005a53 !important;
 }
 
+.pm-document.aj-committee-decree-doc .doc-bottom-bar .doc-bottom-page {
+  display: none !important;
+}
+
+.pm-document.aj-committee-decree-doc .pm-stack {
+  min-height: calc(297mm - 40mm - 20mm) !important;
+}
+
+.pm-document.aj-committee-decree-doc .pm-end,
+.pm-document.aj-committee-decree-doc .pm-signoff {
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+  break-before: avoid !important;
+  page-break-before: avoid !important;
+}
+
+.pm-document.aj-committee-decree-doc .pm-clearance {
+  height: 0 !important;
+  min-height: 0 !important;
+}
+
+.pm-document.aj-committee-decree-doc .pm-body {
+  padding-inline: 0 !important;
+}
+
 .aj-committee-print-sign {
   text-align: center !important;
 }
@@ -937,6 +962,29 @@ img.sig-image {
   body.print-shell.print-official-multi .aj-committee-decree-pack > .pm-document + .pm-document {
     break-before: page !important;
     page-break-before: always !important;
+  }
+
+  body.print-shell.print-official-multi .pm-document.aj-committee-decree-doc {
+    height: auto !important;
+    min-height: 297mm !important;
+    padding: 0 !important;
+    padding-bottom: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.print-shell.print-official-multi .pm-document.aj-committee-decree-doc .pm-stack {
+    min-height: calc(297mm - 40mm - 20mm) !important;
+  }
+
+  body.print-shell.print-official-multi .pm-document.aj-committee-decree-doc .pm-end {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-before: avoid !important;
+    page-break-before: avoid !important;
+  }
+
+  body.print-shell .pm-document.aj-committee-decree-doc .doc-bottom-bar .doc-bottom-page {
+    display: none !important;
   }
 
   body.print-shell.print-official-multi .pm-document,
