@@ -779,6 +779,95 @@
     return day;
   }
 
+  function easternIndex(value) {
+    return String(value == null ? "" : value).replace(/[0-9]/g, function (digit) {
+      return "٠١٢٣٤٥٦٧٨٩".charAt(Number(digit));
+    });
+  }
+
+  function generalIntroText(decree) {
+    var intro = String((decree && decree.intro_general) || "");
+    intro = intro.replace(/، مع التزام كل لجنة بمهامها التنظيمية والتربوية المبينة تحت عنوانها\.?/, ".");
+    return intro || "تقرر تشكيل اللجان المدرسية للعام الدراسي 1448هـ على النحو الآتي.";
+  }
+
+  function numberedNamesHtml(committees) {
+    if (!committees.length) {
+      return "<p class=\"aj-committee-print-empty\">لا عضوية محفوظة في التشكيل بعد.</p>";
+    }
+    return "<ol class=\"aj-committee-name-list\">"
+      + committees.map(function (committee, index) {
+        return "<li><span class=\"aj-committee-name-num\">" + easternIndex(index + 1) + "</span>"
+          + "<span class=\"aj-committee-name-text\">" + escapePrint(committee.title || "") + "</span></li>";
+      }).join("")
+      + "</ol>";
+  }
+
+  function independentTitle(decree, committeeName) {
+    var filled = fillToken((decree && decree.title_single) || "", committeeName).trim();
+    if (filled && filled.indexOf("اللجان المدرسية") < 0) {
+      return filled;
+    }
+    if (committeeName) {
+      return "تشكيل " + committeeName;
+    }
+    return "تشكيل اللجنة";
+  }
+
+  function principalSignColumn(body, signs) {
+    function roleOf(ident) {
+      var person = (window.AjCommittees.staff || []).find(function (row) {
+        return String(row.id || row.national_id || "") === String(ident || "");
+      });
+      return String((person && person.role) || "").trim();
+    }
+    function savedName(ident) {
+      var person = (window.AjCommittees.staff || []).find(function (row) {
+        return String(row.id || row.national_id || "") === String(ident || "");
+      });
+      var fromStaff = String((person && person.name) || "").trim();
+      if (fromStaff) {
+        return fromStaff;
+      }
+      var fromApproval = "";
+      (body.approvals || []).some(function (item) {
+        if (String((item && item.national_id) || "") === String(ident || "")) {
+          fromApproval = String((item && item.name) || "").trim();
+          return true;
+        }
+        return false;
+      });
+      return fromApproval;
+    }
+    var ident = "";
+    (body.approvals || []).some(function (item) {
+      if (!item || !item.national_id) {
+        return false;
+      }
+      if (roleOf(item.national_id).indexOf("مدير") === 0) {
+        ident = String(item.national_id);
+        return true;
+      }
+      return false;
+    });
+    if (!ident) {
+      (window.AjCommittees.staff || []).some(function (person) {
+        if (String((person && person.role) || "").indexOf("مدير") === 0) {
+          ident = String(person.id || person.national_id || "");
+          return true;
+        }
+        return false;
+      });
+    }
+    return {
+      roleTitle: "مدير المدرسة",
+      role: "مدير المدرسة",
+      name: savedName(ident) || "\u00a0",
+      signature: (ident && signs[ident]) || "",
+      signatureFallback: "signatures/sig_manager.png"
+    };
+  }
+
   function decreePreambleHtml(bank, opts) {
     opts = opts || {};
     var decree = (bank && bank.decree) || {};
@@ -787,31 +876,29 @@
     var entry = opts.entry || { tasks: [] };
     var parts = [];
     var dateLine = opts.dateLine || "";
-    var stamp = opts.stamp || "";
-    if (dateLine || stamp) {
-      parts.push("<p class=\"aj-committee-decree-meta\">"
-        + (dateLine ? ("التاريخ: " + escapePrint(dateLine)) : "")
-        + (dateLine && stamp ? " — " : "")
-        + (stamp ? ("مرجع التشكيل: " + escapePrint(stamp)) : "")
-        + "</p>");
+    if (dateLine) {
+      parts.push("<p class=\"aj-committee-decree-meta\">التاريخ: " + escapePrint(dateLine) + "</p>");
     }
     if (decree.basis) {
       parts.push("<p>" + escapePrint(decree.basis) + "</p>");
     }
     if (single) {
       parts.push("<p>" + escapePrint(fillToken(decree.intro_single || "", committeeName)) + "</p>");
-    } else if (decree.intro_general) {
-      parts.push("<p>" + escapePrint(decree.intro_general) + "</p>");
-    }
-    if (single && entry.tasks && entry.tasks.length) {
-      parts.push("<p><strong>مهام اللجنة:</strong></p><ul class=\"aj-committee-decree-tasks\">"
-        + entry.tasks.map(function (task) {
-          return "<li>" + escapePrint(task) + "</li>";
-        }).join("")
-        + "</ul>");
-    }
-    if (decree.charge) {
-      parts.push("<p>" + escapePrint(decree.charge) + "</p>");
+      if (entry.tasks && entry.tasks.length) {
+        parts.push("<p><strong>مهام اللجنة:</strong></p><ul class=\"aj-committee-decree-tasks\">"
+          + entry.tasks.map(function (task) {
+            return "<li>" + escapePrint(task) + "</li>";
+          }).join("")
+          + "</ul>");
+      }
+      if (decree.charge) {
+        parts.push("<p>" + escapePrint(decree.charge) + "</p>");
+      }
+    } else {
+      parts.push("<p>" + escapePrint(generalIntroText(decree)) + "</p>");
+      if (opts.namesHtml) {
+        parts.push(opts.namesHtml);
+      }
     }
     if (decree.duration) {
       parts.push("<p>" + escapePrint(decree.duration) + "</p>");
@@ -843,23 +930,32 @@
       + "<tbody>" + rows + "</tbody></table>";
   }
 
-  function committeeBlockHtml(committee, bank, signs, opts) {
-    opts = opts || {};
-    var entry = bankEntry(bank, committee);
-    var title = committee.title || entry.title || "";
-    var tasksHtml = "";
-    if (!opts.single && entry.tasks && entry.tasks.length) {
-      tasksHtml = "<p><strong>مهام اللجنة:</strong></p><ul class=\"aj-committee-decree-tasks\">"
-        + entry.tasks.map(function (task) {
-          return "<li>" + escapePrint(task) + "</li>";
-        }).join("")
-        + "</ul>";
-    }
-    return "<section class=\"aj-committee-print-block\">"
-      + "<h2 class=\"aj-committee-print-title\">" + escapePrint(title) + "</h2>"
-      + tasksHtml
-      + membersTableHtml(committee, signs)
-      + "</section>";
+  function buildDecreeSheet(opts) {
+    return window.PrintMasterCore.sheet({
+      title: opts.docTitle,
+      kind: opts.kind,
+      committeeName: opts.committeeName || "",
+      fileName: opts.fileName,
+      bodyHtml: opts.bodyHtml,
+      columns: [opts.column],
+      signoff: true,
+      maxColumns: 1,
+      cols: 1,
+      orientation: "portrait",
+      strictIdentity: true,
+      frameClass: "aj-committee-decree-doc"
+    });
+  }
+
+  function openDecreePack(html, file) {
+    window.PrintEngine.open("raw-html", {
+      html: "<div class=\"aj-committee-decree-pack\">" + html + "</div>",
+      docTitle: file.title,
+      pdfTitle: file.title,
+      multiPage: true,
+      orientation: "portrait",
+      file: file
+    });
   }
 
   function resolveSignatures(ids) {
@@ -936,59 +1032,65 @@
       var signs = parts[1] || {};
       var decree = bank.decree || {};
       var single = !!committeeId;
-      var focus = single ? targetCommittees[0] : null;
-      var entry = focus ? bankEntry(bank, focus) : null;
-      var committeeName = focus ? (focus.title || entry.title || "") : "";
       var dateLine = formationDateLine(body);
-      var stamp = String((body && body.stamp) || "").trim();
-      var preamble = decreePreambleHtml(bank, {
-        single: single,
-        committeeName: committeeName,
-        entry: entry || { tasks: [] },
-        dateLine: dateLine,
-        stamp: stamp
-      });
-      var sections = [];
-      if (!targetCommittees.length) {
-        sections.push("<p class=\"aj-committee-print-empty\">لا عضوية محفوظة في التشكيل بعد.</p>");
-      } else {
-        targetCommittees.forEach(function (committee) {
-          sections.push(committeeBlockHtml(committee, bank, signs, { single: single }));
-        });
-      }
-      var columns = (body.approvals || []).filter(function (item) {
-        return item && item.name;
-      }).map(function (item) {
-        return {
-          role: "اعتماد",
-          roleTitle: "اعتماد",
-          name: item.name,
-          signature: signs[item.national_id] || ""
-        };
-      });
-      var docTitle = single
-        ? fillToken(decree.title_single || "قرار إداري بتشكيل {{committee_name}}", committeeName)
-        : (decree.title_general || "قرار إداري بتشكيل اللجان المدرسية");
-      var kind = single ? "committee_decree" : "committees";
-      var fileName = single
-        ? ("قرار_تشكيل_" + committeeName + "_1448")
-        : "تشكيل_اللجان";
-      window.PrintEngine.open("master-sheet", {
-        docTitle: docTitle,
-        title: docTitle,
-        kind: kind,
-        committeeName: committeeName,
-        fileName: fileName,
-        file: {
-          kind: kind,
+      var column = principalSignColumn(body, signs);
+
+      function independentSheet(committee) {
+        var entry = bankEntry(bank, committee);
+        var committeeName = committee.title || entry.title || "";
+        var docTitle = independentTitle(decree, committeeName);
+        var preamble = decreePreambleHtml(bank, {
+          single: true,
           committeeName: committeeName,
-          title: docTitle
-        },
-        bodyHtml: preamble + sections.join(""),
-        signatures: columns,
-        signoff: columns.length > 0,
-        multiPage: true,
-        orientation: "portrait"
+          entry: entry,
+          dateLine: dateLine
+        });
+        return {
+          html: buildDecreeSheet({
+            docTitle: docTitle,
+            kind: "committee_decree",
+            committeeName: committeeName,
+            fileName: "قرار_تشكيل_" + committeeName + "_1448",
+            bodyHtml: preamble + membersTableHtml(committee, signs),
+            column: column
+          }),
+          title: docTitle,
+          committeeName: committeeName
+        };
+      }
+
+      if (single) {
+        var one = independentSheet(targetCommittees[0]);
+        openDecreePack(one.html, {
+          kind: "committee_decree",
+          committeeName: one.committeeName,
+          title: one.title,
+          fileName: "قرار_تشكيل_" + one.committeeName + "_1448"
+        });
+        return;
+      }
+
+      var generalTitle = decree.title_general || "قرار إداري بتشكيل اللجان المدرسية";
+      var sheets = [
+        buildDecreeSheet({
+          docTitle: generalTitle,
+          kind: "committees",
+          fileName: "تشكيل_اللجان",
+          bodyHtml: decreePreambleHtml(bank, {
+            single: false,
+            dateLine: dateLine,
+            namesHtml: numberedNamesHtml(targetCommittees)
+          }),
+          column: column
+        })
+      ];
+      targetCommittees.forEach(function (committee) {
+        sheets.push(independentSheet(committee).html);
+      });
+      openDecreePack(sheets.join(""), {
+        kind: "committees",
+        title: generalTitle,
+        fileName: "تشكيل_اللجان"
       });
     });
   }

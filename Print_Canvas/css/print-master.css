@@ -108,12 +108,65 @@
   padding-inline: 5mm;
 }
 
+.aj-committee-name-list {
+  margin: 2mm 0 4mm;
+  padding: 0;
+  list-style: none;
+}
+
+.aj-committee-name-list li {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 1.6mm;
+  font-size: 12pt;
+  line-height: 1.7;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.aj-committee-name-num {
+  min-width: 2em;
+  font-weight: 700;
+  color: #0b5e56;
+}
+
+.aj-committee-name-num::after {
+  content: ".";
+}
+
+.aj-committee-decree-pack > .pm-document + .pm-document {
+  break-before: page;
+  page-break-before: always;
+}
+
+.doc-signoff-block[data-cols="1"] .signoff-grid {
+  grid-template-columns: 1fr !important;
+}
+
+.doc-signoff-block[data-cols="1"] .pm-signoff-table td.signoff-col {
+  width: 100% !important;
+}
+
+.doc-signoff-block[data-cols="1"] .pm-signoff-table td.signoff-col.is-blank {
+  display: none !important;
+  width: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+}
+
 .doc-signoff-block[data-cols="2"] .signoff-grid {
   grid-template-columns: 1fr 1fr !important;
 }
 
 .doc-signoff-block[data-cols="2"] .pm-signoff-table td.signoff-col {
   width: 50% !important;
+}
+
+.doc-signoff-block[data-cols="2"] .pm-signoff-table td.signoff-col.is-blank {
+  display: none !important;
+  width: 0 !important;
+  padding: 0 !important;
+  border: none !important;
 }
 
 .doc-signoff-block .pm-signoff-table {

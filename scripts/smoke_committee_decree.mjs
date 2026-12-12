@@ -63,7 +63,10 @@ function previewProbe(page) {
     const table = document.querySelector(".aj-committee-print-table");
     const foot = document.querySelector(".pm-foot");
     const clearance = document.querySelector(".pm-clearance");
-    const text = (decree && decree.innerText) || (stage && stage.innerText) || "";
+    const text = (stage && stage.innerText) || (decree && decree.innerText) || "";
+    const firstDoc = document.querySelector(".aj-committee-decree-pack .pm-document, .pm-document");
+    const firstText = firstDoc ? firstDoc.innerText : "";
+    const sign = document.querySelector(".doc-signoff-block");
     return {
       preview: body.classList.contains("is-print-preview"),
       hasDecree: !!decree,
@@ -74,6 +77,13 @@ function previewProbe(page) {
       title: title ? String(title.textContent || "").trim() : "",
       hasBasis: /الدليل التنظيمي/.test(text),
       hasTasks: /مهام اللجنة/.test(text),
+      hasStamp: /مرجع التشكيل|8F4E1/.test(text),
+      hasNameList: !!document.querySelector(".aj-committee-name-list"),
+      firstDocHasTable: !!(firstDoc && firstDoc.querySelector(".aj-committee-print-table")),
+      firstDocHasTasks: /مهام اللجنة/.test(firstText),
+      docs: document.querySelectorAll(".pm-document").length,
+      signCols: sign ? String(sign.getAttribute("data-cols") || "") : "",
+      genericTitle: /اللجان المدرسية/.test(title ? title.textContent : ""),
       textLen: text.replace(/\s+/g, " ").trim().length
     };
   });
@@ -114,7 +124,10 @@ async function main() {
 
   const api = await request.newContext({ baseURL: BASE });
   try {
-    const bankRes = await api.get("/data/committees-bank.json");
+    const login = await loginViaApi(api);
+    const bankRes = await api.get("/data/committees-bank.json", {
+      headers: { "X-Session-Token": login.token || "" }
+    });
     report.bank = {
       status: bankRes.status(),
       ok: bankRes.ok()
@@ -125,8 +138,6 @@ async function main() {
     const bank = await bankRes.json();
     report.bank.keys = Object.keys(bank.committees || {}).length;
     report.bank.hasDecree = !!(bank.decree && bank.decree.basis);
-
-    const login = await loginViaApi(api);
     const roles = login.roles && login.roles.length ? login.roles : [login.role || "مدير مدرسة"];
     const session = {
       id: String(login.id || NATIONAL_ID),
@@ -147,9 +158,11 @@ async function main() {
       headless: true,
       args: ["--font-render-hinting=none"]
     });
+    const storage = await api.storageState();
     const context = await browser.newContext({
       viewport: { width: 1366, height: 900 },
-      locale: "ar-SA"
+      locale: "ar-SA",
+      storageState: storage
     });
     await context.addInitScript((payload) => {
       sessionStorage.setItem("sessionUser", JSON.stringify(payload));
@@ -165,13 +178,21 @@ async function main() {
     await page.goto(BASE + "/app-journey.html#view-committees", { waitUntil: "networkidle" });
     await page.waitForSelector("#view-committees", { timeout: 15000 });
     await page.waitForTimeout(1200);
+    await page.evaluate(() => {
+      const modal = document.getElementById("signature-modal");
+      if (modal) {
+        modal.hidden = true;
+        modal.classList.remove("is-required");
+      }
+      document.body.classList.remove("aj-modal-open");
+    });
 
     const singleBtn = page.locator("[data-print-committee]").first();
     if (!(await singleBtn.count())) {
       throw new Error("لا زر طباعة قرار لجنة — التشكيل بلا أعضاء؟");
     }
     const committeeId = await singleBtn.getAttribute("data-print-committee");
-    await singleBtn.click();
+    await singleBtn.click({ force: true });
     await page.waitForFunction(() => document.body.classList.contains("is-print-preview"), null, {
       timeout: 10000
     });
@@ -194,7 +215,7 @@ async function main() {
     if (!(await generalBtn.count()) || (await generalBtn.isHidden())) {
       throw new Error("زر طباعة التشكيل العام مخفي أو غير موجود");
     }
-    await generalBtn.click();
+    await generalBtn.click({ force: true });
     await page.waitForFunction(() => document.body.classList.contains("is-print-preview"), null, {
       timeout: 10000
     });
@@ -216,13 +237,22 @@ async function main() {
       report.single.hasDecree &&
       report.single.hasTable &&
       report.single.hasBasis &&
+      report.single.hasTasks &&
+      !report.single.hasStamp &&
+      !report.single.genericTitle &&
+      report.single.signCols === "1" &&
       report.general.preview &&
       report.general.hasDecree &&
-      report.general.hasTable &&
-      report.general.hasBasis
+      report.general.hasNameList &&
+      report.general.hasBasis &&
+      !report.general.hasStamp &&
+      !report.general.firstDocHasTable &&
+      !report.general.firstDocHasTasks &&
+      report.general.docs > 1 &&
+      report.general.signCols === "1"
     );
     if (!report.ok) {
-      report.errors.push("فشل شروط المعاينة (ديباجة/جدول/معاينة)");
+      report.errors.push("فشل شروط المعاينة (قرار عام بأسماء فقط / قرار مستقل / بدون مرجع 8F4E1)");
     }
 
     await browser.close();
