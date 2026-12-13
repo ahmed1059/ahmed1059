@@ -26,10 +26,10 @@ function sessionAuthHeaders(extra) {
 var OFFICIAL_PRINCIPAL_NAME = "";
 var PLAN_OWNERS = {
     principal: { title: "مدير المدرسة", name: OFFICIAL_PRINCIPAL_NAME, heading: "خطة مدير المدرسة" },
-    vice_teachers: { title: "وكيل الشؤون التعليمية", name: "محمد بن فايز بن هلال الحربي", heading: "خطة وكيل الشؤون التعليمية" },
-    vice_students: { title: "وكيل شؤون الطلاب", name: "خالد بن علي بن حجري العمري", heading: "خطة وكيل شؤون الطلاب" },
-    student_counselor: { title: "الموجه الطلابي", name: "فهد حنيف بن محمد العمري", heading: "خطة الموجه الطلابي" },
-    activity_leader: { title: "رائد النشاط الطلابي", name: "محمد حامد عماش السهلي", heading: "خطة رائد النشاط الطلابي" }
+    vice_teachers: { title: "وكيل الشؤون التعليمية", name: "", heading: "خطة وكيل الشؤون التعليمية" },
+    vice_students: { title: "وكيل شؤون الطلاب", name: "", heading: "خطة وكيل شؤون الطلاب" },
+    student_counselor: { title: "الموجه الطلابي", name: "", heading: "خطة الموجه الطلابي" },
+    activity_leader: { title: "رائد النشاط الطلابي", name: "", heading: "خطة رائد النشاط الطلابي" }
 };
 var bookletSchoolName = "متوسطة سعد بن الربيع الأنصاري";
 var bookletAdmin = "الإدارة العامة للتعليم بمنطقة المدينة المنورة";
@@ -2291,7 +2291,7 @@ function sessionPersonName() {
 
 function activityExecutorName() {
     var account = sessionAccount();
-    var leader = lookupMeta().activity_leader || "محمد حامد عماش السهلي";
+    var leader = lookupMeta().activity_leader || "";
     if (account && account.role && account.role.indexOf("نشاط") !== -1 && account.name) {
         return account.name;
     }
@@ -2468,7 +2468,7 @@ function prefilledValue(registerId, column) {
         return activityExecutorName();
     }
     if (column === "رائد النشاط") {
-        return lookupMeta().activity_leader || "محمد حامد عماش السهلي";
+        return lookupMeta().activity_leader || "";
     }
     if (column === "المنفذ" || column === "المعلم" || column === "اسم المعلم") {
         return sessionPersonName();
@@ -2514,7 +2514,7 @@ function cellControl(registerId, column) {
         return executorMarkup(sessionPersonName() || activityExecutorName());
     }
     if (column === "رائد النشاط") {
-        return cadreSelect(column, lookupMeta().activity_leader || "محمد حامد عماش السهلي");
+        return cadreSelect(column, lookupMeta().activity_leader || "");
     }
     if (column === "المعلم المستفيد") {
         return cadreSelect(column, "");
@@ -2934,7 +2934,7 @@ function bindScenarios(root) {
 }
 
 function specialistVice() {
-    return { name: "هاني مسعود سعيد الأحمدي", signature: "signatures/sig_1018745529.png" };
+    return { name: "", signature: "signatures/sig_teachers.png" };
 }
 
 function signatureImage(path) {
@@ -2945,8 +2945,8 @@ function signatureImage(path) {
 }
 
 var APPROVAL_SIGNATURES = [
-    { role: "وكيل شؤون المعلمين", name: "أ. محمد بن فايز الجابري", signature: "signatures/sig_teachers.png" },
-    { role: "وكيل شؤون الطلاب", name: "أ. خالد بن علي الجابري", signature: "signatures/sig_students.png" },
+    { role: "وكيل شؤون المعلمين", name: "", signature: "signatures/sig_teachers.png" },
+    { role: "وكيل شؤون الطلاب", name: "", signature: "signatures/sig_students.png" },
     { role: "مدير المدرسة", name: "", signature: "signatures/sig_manager.png" }
 ];
 
