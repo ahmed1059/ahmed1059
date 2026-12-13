@@ -1,0 +1,139 @@
+/* لوحة أثر المواد الثلاث — سلم العناوين المعتمد */
+#view-student-impact,
+#student-impact-board {
+  direction: rtl;
+  text-align: right;
+  font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, sans-serif;
+}
+
+#view-student-impact h1 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0b5e56;
+}
+
+#view-student-impact .aj-group-title,
+#student-impact-board .aj-group-title,
+.aj-impact-subject h3,
+.aj-impact-subject h4 {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0b5e56;
+  margin: 0 0 8px;
+}
+
+.aj-impact-label,
+.aj-impact-subject dt,
+.aj-impact-kpi span,
+.aj-impact-source,
+.aj-impact-rec span {
+  font-size: 13px;
+  color: #5c675f;
+  font-weight: 700;
+}
+
+.aj-impact-source {
+  margin: 0 0 12px;
+}
+
+.aj-impact-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+  direction: rtl;
+}
+
+.aj-impact-kpi {
+  background: #fff;
+  border: 1px solid #c9d7d3;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.aj-impact-kpi strong {
+  display: block;
+  font-size: 22px;
+  font-weight: 800;
+  color: #0b5e56;
+  line-height: 1.3;
+  margin: 4px 0 8px;
+  white-space: nowrap;
+}
+
+.aj-impact-kpi p,
+.aj-impact-subject p,
+.aj-impact-subject li,
+.aj-impact-subject dd {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: #1d2422;
+}
+
+.aj-impact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.aj-impact-subject {
+  background: #fff;
+  border: 1px solid #c9d7d3;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.aj-impact-subject dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+}
+
+.aj-impact-subject dt {
+  margin: 0;
+}
+
+.aj-impact-subject dd {
+  margin: 0;
+  font-weight: 700;
+  color: #0b5e56;
+}
+
+.aj-impact-hit {
+  border-right: 3px solid #0b5e56;
+  padding-right: 8px;
+}
+
+.aj-impact-miss {
+  border-right: 3px solid #8a4b2f;
+  padding-right: 8px;
+}
+
+.aj-impact-rec {
+  background: #f4f8f7;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.aj-impact-rec span {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.etec-code {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-weight: 700;
+}
+
+#student-impact-board {
+  margin: 0 0 16px;
+}
+
+@media (max-width: 900px) {
+  .aj-impact-summary,
+  .aj-impact-grid {
+    grid-template-columns: 1fr;
+  }
+}

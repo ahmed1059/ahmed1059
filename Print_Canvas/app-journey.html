@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/app-journey-job-performance-dashboard.css?v=aj2">
   <link rel="stylesheet" href="css/app-journey-accreditation-self.css?v=aj4">
   <link rel="stylesheet" href="css/app-journey-nafs-analytics.css?v=aj6">
+  <link rel="stylesheet" href="css/app-journey-student-impact.css?v=si1">
   <link rel="stylesheet" href="css/nafs-wave-c-answer-sheet.css?v=c1">
   <link rel="stylesheet" href="css/app-journey-nafs-remedial-plan.css?v=rp4">
   <link rel="stylesheet" href="css/responsive.css?v=r292">
@@ -132,6 +133,7 @@
           <div class="aj-stage-panel" id="aj-panel-measurement" role="region" aria-label="القياس والاعتماد المدرسي">
             <a class="aj-task-btn" id="aj-task-ssot" href="#view-performance">مؤشرات الأداء (SSOT)</a>
             <a class="aj-task-btn" id="aj-task-nafes" href="#view-nafes">نواتج التعلم ونافس</a>
+            <a class="aj-task-btn" href="#view-student-impact">أثر المواد الثلاث</a>
             <a class="aj-task-btn" href="#view-job-performance">تقويم الأداء الوظيفي</a>
             <a class="aj-task-btn" href="#view-accreditation-self">التقويم الذاتي المدرسي (SSOT)</a>
             <a class="aj-task-btn" href="#view-external-eval">التقويم الذاتي والاعتماد الخارجي (ETEC)</a>
@@ -367,6 +369,7 @@
         <ol class="aj-journey-steps" aria-label="رحلة القياس">
           <li><a class="aj-task-btn" href="#view-performance">مؤشرات الأداء (SSOT)</a></li>
           <li><a class="aj-task-btn" href="#view-nafes">نواتج التعلم ونافس</a></li>
+          <li><a class="aj-task-btn" href="#view-student-impact">أثر المواد الثلاث</a></li>
           <li><a class="aj-task-btn" href="#view-job-performance">تقويم الأداء الوظيفي</a></li>
           <li><a class="aj-task-btn" href="#view-accreditation-self">التقويم الذاتي المدرسي (SSOT)</a></li>
           <li><a class="aj-task-btn" href="#view-external-eval">التقويم الذاتي والاعتماد الخارجي (ETEC)</a></li>
@@ -623,6 +626,20 @@
           <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-station-measurement">العودة</a>
           <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-performance">مؤشرات الأداء (SSOT)</a>
           <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-accreditation-self">التقويم الذاتي المدرسي</a>
+          <a class="aj-detail-btn" href="#view-student-impact">أثر المواد الثلاث</a>
+        </div>
+      </section>
+
+      <section id="view-student-impact" class="aj-view wash-board" hidden>
+        <h1>أثر المواد الثلاث</h1>
+        <p class="aj-lede">لوحة واحدة للطالب والمعلم: المحتوى ثم النتيجة ثم الأثر في الرياضيات والعلوم واللغة العربية، مربوطة بالبرامج ومنافسات نافس.</p>
+        <p class="aj-loading" id="aj-impact-loading" hidden>جارٍ التحميل...</p>
+        <p class="aj-status" id="aj-impact-status" role="status" aria-live="polite"></p>
+        <h2 class="aj-group-title">المحتوى ثم النتيجة ثم الأثر</h2>
+        <div id="aj-impact-root" class="aj-impact-root" dir="rtl" aria-label="لوحة أثر المواد الثلاث"></div>
+        <div class="aj-detail-actions">
+          <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-station-measurement">العودة</a>
+          <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-nafes">نواتج التعلم ونافس</a>
         </div>
       </section>
 
@@ -1967,7 +1984,7 @@
   <script src="/cores/consistency-core.js?v=c282"></script>
   <script src="/cores/evaluation-core.js?v=c284"></script>
   <script src="/cores/template-engine.js?v=c286"></script>
-  <script src="js/app-journey.js?v=aj194"></script>
+  <script src="js/app-journey.js?v=aj195"></script>
   <script src="js/app-journey-indicator-files.js?v=aj1"></script>
   <script src="js/app-journey-deliverable-file.js?v=c298"></script>
   <script src="js/app-journey-plan-111.js?v=aj175"></script>
@@ -1984,6 +2001,7 @@
   <script src="js/nafs-wave-c-answer-sheet.js?v=c1"></script>
   <script src="js/math-sup.js?v=s4"></script>
   <script src="js/app-journey-nafs-analytics.js?v=aj14"></script>
+  <script src="js/app-journey-student-impact.js?v=si1"></script>
   <script src="js/app-journey-nafs-remedial-plan.js?v=rp4"></script>
   <script src="js/app-journey-visits.js?v=aj198"></script>
   <script src="js/app-journey-visit-plan.js?v=aj4"></script>
