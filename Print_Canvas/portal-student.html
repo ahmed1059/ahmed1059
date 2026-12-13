@@ -6,6 +6,7 @@
   <title>بوابة الطالب — ميدان نافس</title>
   <link rel="stylesheet" href="css/fonts.css?v=font1">
   <link rel="stylesheet" href="css/portal-student.css?v=p28">
+  <link rel="stylesheet" href="css/app-journey-student-impact.css?v=si1">
   <link rel="stylesheet" href="css/nafs-wave-c-answer-sheet.css?v=c4">
   <link rel="stylesheet" href="css/beneficiary-satisfaction.css?v=b1">
   <link rel="stylesheet" href="css/nafs-home-mock-booklet.css?v=b8">
@@ -40,6 +41,7 @@
       <div class="portal-actions">
         <span class="portal-chip portal-chip-xp" id="portal-xp">٠ XP</span>
         <span class="portal-chip" id="portal-talent" hidden>مرشّح موهوبون</span>
+        <button type="button" class="portal-btn secondary" id="student-impact-open" data-student-impact-open>أثر المواد الثلاث</button>
         <button type="button" class="portal-btn secondary" id="portal-logout">خروج</button>
       </div>
     </header>
@@ -279,6 +281,10 @@
         <p id="week-goal-text" class="week-goal-text"></p>
         <p id="week-goal-barcode" class="week-goal-barcode" dir="ltr"></p>
       </section>
+      <section class="portal-card" id="student-impact-card">
+        <h2>أثر المواد الثلاث</h2>
+        <div id="student-impact-board" class="aj-impact-root" dir="rtl" aria-label="لوحة أثر المواد الثلاث"></div>
+      </section>
       <section class="portal-card" id="programs-card">
         <h2>ترشيحات البرامج النوعية</h2>
         <div id="programs-box" class="behavior-totals"></div>
@@ -323,5 +329,6 @@
   <script src="js/math-sup.js?v=s4"></script>
   <script src="js/portal-student.js?v=p20"></script>
   <script src="js/portal-directory-account.js?v=d1"></script>
+  <script src="js/app-journey-student-impact.js?v=si1"></script>
 </body>
 </html>
