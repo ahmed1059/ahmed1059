@@ -757,11 +757,11 @@
   }
 
   function escapePrint(value) {
-    return String(value == null ? "" : value)
+    return easternIndex(String(value == null ? "" : value)
       .replace(/&/g, "&amp;")
       .replace(/"/g, "&quot;")
       .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
+      .replace(/>/g, "&gt;"));
   }
 
   function loadCommitteesBank() {
@@ -832,6 +832,104 @@
     return String(value == null ? "" : value).replace(/[0-9]/g, function (digit) {
       return "٠١٢٣٤٥٦٧٨٩".charAt(Number(digit));
     });
+  }
+
+  function kuwaitIsoToday() {
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kuwait",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).format(new Date());
+    } catch (error) {
+      return new Date().toISOString().slice(0, 10);
+    }
+  }
+
+  function committeePrintDateLine() {
+    var iso = kuwaitIsoToday();
+    var hijri = "";
+    var gregorian = "";
+    if (window.AjDates) {
+      hijri = window.AjDates.hijri(iso);
+      gregorian = window.AjDates.gregorian(iso);
+    }
+    if (!hijri || !gregorian) {
+      try {
+        hijri = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "Asia/Kuwait"
+        }).format(new Date());
+      } catch (error) {
+        hijri = "";
+      }
+      try {
+        gregorian = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "Asia/Kuwait"
+        }).format(new Date());
+      } catch (error) {
+        gregorian = "";
+      }
+    }
+    hijri = String(hijri || "").replace(/هـ/g, "").replace(/\s+/g, " ").trim();
+    gregorian = String(gregorian || "").replace(/\s*م\s*$/g, "").replace(/\s+/g, " ").trim();
+    hijri = hijri ? easternIndex(hijri) + "هـ" : "";
+    gregorian = gregorian ? easternIndex(gregorian) + "م" : "";
+    if (hijri && gregorian) {
+      return hijri + " — " + gregorian;
+    }
+    return hijri || gregorian;
+  }
+
+  function committeeFootLineHtml() {
+    return "<div class=\"aj-committee-foot-line\">"
+      + "<span class=\"pm-foot-date\">" + escapePrint(committeePrintDateLine()) + "</span>"
+      + "<span class=\"pm-foot-school\">وثيقة رسمية — متوسطة سعد بن الربيع الأنصاري</span>"
+      + "<span class=\"pm-foot-page\">الصفحة <span class=\"pm-page-num\"></span> من <span class=\"pm-pages-num\"></span></span>"
+      + "</div>";
+  }
+
+  function numberPackPages(html) {
+    var token = "<article class=\"pm-document aj-committee-decree-doc\"";
+    var count = 0;
+    var cursor = 0;
+    while ((cursor = html.indexOf(token, cursor)) >= 0) {
+      count += 1;
+      cursor += token.length;
+    }
+    if (!count) {
+      return html;
+    }
+    var total = easternIndex(count);
+    var index = 0;
+    return html.replace(/الصفحة <span class="pm-page-num"><\/span> من <span class="pm-pages-num"><\/span>/g, function () {
+      index += 1;
+      return "الصفحة " + easternIndex(index) + " من " + total;
+    });
+  }
+
+  function decorateDecreeSheet(html) {
+    html = String(html || "");
+    var signStart = html.indexOf("<div class=\"pm-signoff\">");
+    var clearStart = html.indexOf("<div class=\"pm-clearance\"");
+    var signHtml = "";
+    if (signStart >= 0 && clearStart > signStart) {
+      signHtml = html.slice(signStart, clearStart);
+      html = html.slice(0, signStart) + html.slice(clearStart);
+    }
+    html = html.replace(/<div class="pm-clearance"[^>]*>[\s\S]*?<\/div>/, "");
+    html = html.replace(
+      /<div class="pm-foot-slot"[^>]*><\/div>/,
+      "<div class=\"pm-foot-slot aj-committee-foot-slot\">" + signHtml + committeeFootLineHtml() + "</div>"
+    );
+    html = html.replace(/<div class="pm-foot(?:\s[^"]*)?"[^>]*>[\s\S]*?<\/div>\s*(?=<\/article>)/, "");
+    return html;
   }
 
   function generalIntroText(decree) {
@@ -997,7 +1095,7 @@
       + (tajawalFaceCssCache || "@font-face{font-family:\"Tajawal\";src:url(\"/fonts/Tajawal-Regular.ttf\") format(\"truetype\");font-weight:400;font-style:normal;font-display:block;}@font-face{font-family:\"Tajawal\";src:url(\"/fonts/Tajawal-Bold.ttf\") format(\"truetype\");font-weight:700;font-style:normal;font-display:block;}")
       + ".aj-committee-decree-pack,.aj-committee-decree-pack *{font-family:" + PREVIEW_FONT + " !important;}"
       + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc,.aj-committee-decree-doc,.aj-committee-decree-doc *{box-sizing:border-box !important;}"
-      + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc{width:210mm !important;padding:15mm !important;padding-bottom:15mm !important;margin:0 !important;min-height:0 !important;font-size:19px !important;line-height:1.5 !important;font-family:\"Tajawal\",\"Cairo\",\"Segoe UI\",Tahoma,sans-serif !important;}"
+      + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc{width:210mm !important;padding:15mm !important;padding-bottom:15mm !important;margin:0 !important;min-height:297mm !important;font-size:19px !important;line-height:1.5 !important;font-family:\"Tajawal\",\"Cairo\",\"Segoe UI\",Tahoma,sans-serif !important;}"
       + ".aj-committee-decree-doc .pm-body{padding-inline:0 !important;font-size:19px !important;line-height:1.5 !important;}"
       + ".aj-committee-decree-doc .pm-title,.aj-committee-decree-doc .doc-official-title{margin:0 0 2mm !important;padding:0 0 6px !important;font-size:16pt !important;line-height:1.4 !important;font-weight:700 !important;font-family:\"Tajawal\",\"Cairo\",\"Segoe UI\",Tahoma,sans-serif !important;border-bottom:2px solid #0b5e56 !important;}"
       + ".aj-committee-decree{margin:0 0 2mm !important;font-size:11.5pt !important;line-height:1.55 !important;font-weight:400 !important;font-family:\"Tajawal\",\"Cairo\",\"Segoe UI\",Tahoma,sans-serif !important;}"
@@ -1026,18 +1124,31 @@
       + ".aj-committee-decree-doc .doc-signoff-block .role-title{display:block !important;}"
       + ".aj-committee-decree-doc .doc-signoff-block .person-name{display:block !important;height:1.14em !important;line-height:1.14em !important;}"
       + ".aj-committee-decree-doc .doc-signoff-block .pm-signoff-table td.signoff-col.is-blank{display:table-cell !important;width:33.33% !important;}"
-      + ".aj-committee-decree-doc .doc-bottom-bar .doc-bottom-page{display:none !important;}"
-      + ".aj-committee-decree-doc .pm-stack{min-height:0 !important;}"
-      + ".aj-committee-decree-doc .pm-end,.aj-committee-decree-doc .pm-signoff{break-inside:avoid !important;page-break-inside:avoid !important;margin-top:1mm !important;break-after:avoid !important;page-break-after:avoid !important;}"
-      + ".aj-committee-decree-doc .pm-clearance,.aj-committee-decree-doc .pm-foot-slot{height:0 !important;min-height:0 !important;}"
+      + "@counter-style aj-eastern-digits{system:numeric;symbols:\"٠\" \"١\" \"٢\" \"٣\" \"٤\" \"٥\" \"٦\" \"٧\" \"٨\" \"٩\";}"
+      + ".aj-committee-decree-doc .doc-bottom-bar,.aj-committee-decree-doc>.pm-foot{display:none !important;}"
+      + ".aj-committee-decree-doc .pm-end,.aj-committee-decree-doc .pm-signoff,.aj-committee-decree-doc .doc-signoff-block,.aj-committee-decree-doc .pm-signoff-table,.aj-committee-decree-doc .pm-signoff-table tr{break-inside:avoid !important;page-break-inside:avoid !important;}"
+      + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc .pm-sheet{flex:1 1 auto !important;height:auto !important;min-height:calc(297mm - 30mm) !important;}"
+      + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc .pm-sheet>tfoot>tr>td{height:auto !important;vertical-align:bottom !important;}"
+      + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc .pm-stack{min-height:0 !important;}"
+      + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc .pm-foot-slot.aj-committee-foot-slot,.aj-committee-decree-doc .aj-committee-foot-slot{height:auto !important;min-height:0 !important;}"
+      + ".aj-committee-decree-doc .pm-signoff{margin:0 0 3mm !important;}"
+      + ".aj-committee-decree-doc .aj-committee-foot-line{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:space-between !important;gap:2mm !important;width:100% !important;box-sizing:border-box !important;border-top:0.4mm solid #005a53 !important;color:#0b5e56 !important;font-size:8.5pt !important;line-height:1.2 !important;padding:1.2mm 0 0 !important;white-space:nowrap !important;overflow:hidden !important;}"
+      + ".aj-committee-decree-doc .aj-committee-foot-line>span{flex:0 1 auto !important;white-space:nowrap !important;overflow:hidden !important;}"
+      + ".aj-committee-decree-doc .aj-committee-foot-line .pm-foot-school{flex:1 1 auto !important;text-align:center !important;}"
+      + ".aj-committee-decree-doc .pm-page-num::after,.aj-committee-decree-doc .pm-pages-num::after{content:none !important;}"
       + ".aj-committee-decree-pack>.pm-document{break-after:auto !important;page-break-after:auto !important;break-before:auto !important;page-break-before:auto !important;}"
       + ".aj-committee-decree-pack>.pm-document+.pm-document{break-before:page !important;page-break-before:always !important;}"
       + "@media print{"
       + "html,body,.aj-committee-decree-pack .pm-document.aj-committee-decree-doc,.aj-committee-decree-doc,.aj-committee-decree-doc *{font-family:" + PREVIEW_FONT + " !important;}"
-      + "html,body{font-size:17px !important;font-weight:400 !important;line-height:1.5 !important;}"
+      + "html,body{font-size:17px !important;font-weight:400 !important;line-height:1.5 !important;counter-reset:none !important;}"
       + ".aj-committee-decree-pack .pm-document.aj-committee-decree-doc,.aj-committee-decree-doc{min-height:0 !important;height:auto !important;padding:0 !important;font-size:17px !important;font-weight:400 !important;line-height:1.5 !important;}"
+      + ".aj-committee-decree-doc .pm-sheet{min-height:0 !important;height:auto !important;}"
+      + ".aj-committee-decree-doc .pm-sheet>tfoot>tr>td{height:auto !important;}"
       + ".aj-committee-decree-doc .pm-stack{min-height:0 !important;}"
-      + ".aj-committee-decree-doc .pm-foot{position:relative !important;left:auto !important;right:auto !important;bottom:auto !important;height:auto !important;min-height:0 !important;break-before:avoid !important;page-break-before:avoid !important;}"
+      + ".aj-committee-decree-doc .pm-sheet>tfoot{display:table-footer-group !important;}"
+      + ".aj-committee-decree-doc .aj-committee-foot-slot{height:auto !important;min-height:0 !important;}"
+      + ".aj-committee-decree-doc .pm-signoff{margin:0 0 3mm !important;}"
+      + ".aj-committee-decree-doc>.pm-foot{display:none !important;}"
       + ".aj-committee-decree-pack>.pm-document{break-after:auto !important;page-break-after:auto !important;break-before:auto !important;page-break-before:auto !important;}"
       + ".aj-committee-decree-pack>.pm-document+.pm-document{break-before:page !important;page-break-before:always !important;}"
       + ".aj-committee-decree-doc .pm-title,.aj-committee-decree-doc .doc-official-title{font-size:15pt !important;font-weight:700 !important;font-family:" + PREVIEW_FONT + " !important;}"
@@ -1054,7 +1165,7 @@
   }
 
   function buildDecreeSheet(opts) {
-    return window.PrintMasterCore.sheet({
+    return decorateDecreeSheet(window.PrintMasterCore.sheet({
       title: opts.docTitle,
       kind: opts.kind,
       committeeName: opts.committeeName || "",
@@ -1066,17 +1177,19 @@
       maxColumns: 3,
       cols: 3,
       pageLabel: " ",
+      unifiedFooter: true,
+      omitSignoffBottom: true,
       contentMargin: 15,
-      footerHeight: 20,
+      footerHeight: 8,
       orientation: "portrait",
       strictIdentity: true,
       frameClass: "aj-committee-decree-doc"
-    });
+    }));
   }
 
   function openDecreePack(html, file) {
     window.PrintEngine.open("raw-html", {
-      html: "<div class=\"aj-committee-decree-pack\">" + decreeSignoffStyle() + html + "</div>",
+      html: "<div class=\"aj-committee-decree-pack\">" + decreeSignoffStyle() + numberPackPages(html) + "</div>",
       docTitle: file.title,
       pdfTitle: file.title,
       multiPage: true,
