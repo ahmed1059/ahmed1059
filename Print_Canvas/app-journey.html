@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/app-journey-accreditation-self.css?v=aj4">
   <link rel="stylesheet" href="css/app-journey-nafs-analytics.css?v=aj6">
   <link rel="stylesheet" href="css/app-journey-student-impact.css?v=si1">
+  <link rel="stylesheet" href="css/app-journey-student-activity.css?v=sa1">
   <link rel="stylesheet" href="css/nafs-wave-c-answer-sheet.css?v=c1">
   <link rel="stylesheet" href="css/app-journey-nafs-remedial-plan.css?v=rp4">
   <link rel="stylesheet" href="css/responsive.css?v=r292">
@@ -134,6 +135,7 @@
             <a class="aj-task-btn" id="aj-task-ssot" href="#view-performance">مؤشرات الأداء (SSOT)</a>
             <a class="aj-task-btn" id="aj-task-nafes" href="#view-nafes">نواتج التعلم ونافس</a>
             <a class="aj-task-btn" href="#view-student-impact">أثر المواد الثلاث</a>
+            <a class="aj-task-btn" href="#view-student-activity">تذكرة النشاط والسجل</a>
             <a class="aj-task-btn" href="#view-job-performance">تقويم الأداء الوظيفي</a>
             <a class="aj-task-btn" href="#view-accreditation-self">التقويم الذاتي المدرسي (SSOT)</a>
             <a class="aj-task-btn" href="#view-external-eval">التقويم الذاتي والاعتماد الخارجي (ETEC)</a>
@@ -370,6 +372,7 @@
           <li><a class="aj-task-btn" href="#view-performance">مؤشرات الأداء (SSOT)</a></li>
           <li><a class="aj-task-btn" href="#view-nafes">نواتج التعلم ونافس</a></li>
           <li><a class="aj-task-btn" href="#view-student-impact">أثر المواد الثلاث</a></li>
+          <li><a class="aj-task-btn" href="#view-student-activity">تذكرة النشاط والسجل</a></li>
           <li><a class="aj-task-btn" href="#view-job-performance">تقويم الأداء الوظيفي</a></li>
           <li><a class="aj-task-btn" href="#view-accreditation-self">التقويم الذاتي المدرسي (SSOT)</a></li>
           <li><a class="aj-task-btn" href="#view-external-eval">التقويم الذاتي والاعتماد الخارجي (ETEC)</a></li>
@@ -627,6 +630,7 @@
           <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-performance">مؤشرات الأداء (SSOT)</a>
           <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-accreditation-self">التقويم الذاتي المدرسي</a>
           <a class="aj-detail-btn" href="#view-student-impact">أثر المواد الثلاث</a>
+          <a class="aj-detail-btn" href="#view-student-activity">تذكرة النشاط والسجل</a>
         </div>
       </section>
 
@@ -640,6 +644,20 @@
         <div class="aj-detail-actions">
           <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-station-measurement">العودة</a>
           <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-nafes">نواتج التعلم ونافس</a>
+          <a class="aj-detail-btn" href="#view-student-activity">تذكرة النشاط والسجل</a>
+        </div>
+      </section>
+
+      <section id="view-student-activity" class="aj-view wash-board" hidden>
+        <h1>تذكرة النشاط والسجل</h1>
+        <p class="aj-lede">جولات الطالب بمفتاح المادة والبرنامج والصف والوقت. السجل بالإضافة فقط، بلا أسماء ولا بريد ولا جوال.</p>
+        <p class="aj-loading" id="aj-activity-loading" hidden>جارٍ التحميل...</p>
+        <p class="aj-status" id="aj-activity-status" role="status" aria-live="polite"></p>
+        <h2 class="aj-group-title">سجل الجولات</h2>
+        <div id="aj-activity-root" class="aj-activity-root" dir="rtl" aria-label="سجل جولات النشاط"></div>
+        <div class="aj-detail-actions">
+          <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-home">العودة</a>
+          <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-student-impact">أثر المواد الثلاث</a>
         </div>
       </section>
 
@@ -2002,6 +2020,7 @@
   <script src="js/math-sup.js?v=s4"></script>
   <script src="js/app-journey-nafs-analytics.js?v=aj14"></script>
   <script src="js/app-journey-student-impact.js?v=si1"></script>
+  <script src="js/app-journey-student-activity.js?v=sa1"></script>
   <script src="js/app-journey-nafs-remedial-plan.js?v=rp4"></script>
   <script src="js/app-journey-visits.js?v=aj198"></script>
   <script src="js/app-journey-visit-plan.js?v=aj4"></script>

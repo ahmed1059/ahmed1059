@@ -1,0 +1,101 @@
+/* سجل نشاط الطالب — سلم العناوين المعتمد، أرقام هندية، اتجاه عربي */
+#view-student-activity,
+#student-activity-board {
+  direction: rtl;
+  text-align: right;
+  font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, sans-serif;
+}
+
+#view-student-activity h1 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0b5e56;
+}
+
+#view-student-activity .aj-group-title,
+#student-activity-board .aj-group-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0b5e56;
+  margin: 16px 0 8px;
+}
+
+#view-student-activity .aj-activity-form label span,
+#student-activity-board .aj-activity-form label span,
+.aj-activity-ticket-label,
+.aj-activity-meta,
+.aj-activity-empty,
+.aj-activity-status {
+  font-size: 13px;
+  color: #5c675f;
+  font-weight: 700;
+}
+
+.aj-activity-ticket {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0b5e56;
+  direction: ltr;
+  unicode-bidi: isolate;
+  word-break: break-all;
+}
+
+.aj-activity-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  background: #fff;
+  border: 1px solid #c9d7d3;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.aj-activity-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.aj-activity-form select {
+  min-height: 44px;
+  font: inherit;
+  padding: 0 10px;
+  border: 1px solid #c9d7d3;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.aj-activity-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.aj-activity-actions .aj-detail-btn,
+.aj-activity-actions .portal-btn {
+  min-height: 44px;
+}
+
+.aj-activity-rows {
+  margin: 0;
+  padding: 0 18px 0 0;
+}
+
+.aj-activity-rows li {
+  margin: 0 0 8px;
+}
+
+.aj-activity-key {
+  display: block;
+  font-weight: 700;
+  color: #0b5e56;
+}
+
+@media (max-width: 900px) {
+  .aj-activity-form {
+    grid-template-columns: 1fr;
+  }
+}
