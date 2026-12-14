@@ -248,6 +248,17 @@
     return value == null ? "" : String(value);
   }
 
+  function positionHtml(row, key) {
+    var value = positionValue(row, key);
+    if (key === "الفجوة" && value && value.indexOf("نقطة") !== -1) {
+      if (hasMeasure(row.gap_width) && Number(row.gap_width.value) === 0) {
+        return measureHtml(row.gap_width, "points");
+      }
+      return measureHtml({ value: 0, value_ar: value }, "points");
+    }
+    return escapeHtml(value);
+  }
+
   function hasMeasure(pack) {
     return !!(pack && pack.value != null && pack.value !== "");
   }
@@ -336,8 +347,10 @@
             return (
               "<div><dt>" +
               escapeHtml(key) +
-              "</dt><dd>" +
-              escapeHtml(positionValue(row, key)) +
+              "</dt><dd" +
+              (key === "الفجوة" ? " class=\"aj-pos-measure\" dir=\"rtl\"" : "") +
+              ">" +
+              positionHtml(row, key) +
               "</dd></div>"
             );
           }).join("");

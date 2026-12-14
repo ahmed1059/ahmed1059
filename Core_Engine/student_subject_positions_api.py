@@ -256,7 +256,7 @@ def _subject_pack(label: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     strength_name = ""
     gap_name = ""
     widest = -1.0
-    highest_stable = -1.0
+    best_strength: tuple[int, float] = (-1, -1.0)
     has_strength = False
     for name, bucket in skills.items():
         skill_rate = _rate(int(bucket["correct"]), int(bucket["total"])) if bucket["total"] else None
@@ -264,8 +264,9 @@ def _subject_pack(label: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
             continue
         if skill_rate >= MASTERY_THRESHOLD:
             has_strength = True
-            if _skill_stable(bucket["scored"]) and skill_rate > highest_stable:
-                highest_stable = skill_rate
+            rank = (1 if _skill_stable(bucket["scored"]) else 0, skill_rate)
+            if rank > best_strength:
+                best_strength = rank
                 strength_name = name
         skill_gap = max(0.0, MASTERY_THRESHOLD - skill_rate)
         if skill_gap > 0 and skill_gap > widest:
@@ -285,6 +286,9 @@ def _subject_pack(label: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     rate_pct = None if rate is None else round(rate * 100, 1)
     gap_pts = None if gap_width is None else round(gap_width * 100, 1)
     empty = not rows
+    gap_cell = gap_name
+    if scored_rows and not gap_name and gap_pts == 0:
+        gap_cell = _num_pack(0, points=True)["value_ar"]
     return {
         "key": label,
         "label": label,
@@ -294,7 +298,7 @@ def _subject_pack(label: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
         "round_count": _num_pack(None if empty else round_count),
         "positions": {
             "القوة": strength_name,
-            "الفجوة": gap_name,
+            "الفجوة": gap_cell,
             "الاتجاه": trend,
             "الفعل الواحد": action,
         },

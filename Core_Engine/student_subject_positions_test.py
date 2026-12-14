@@ -274,8 +274,8 @@ def main() -> int:
         errors.append(f"math gap ar {math.get('gap_width')}")
     if (math.get("positions") or {}).get("القوة") != "تحدي الأرقام":
         errors.append(f"math strength {math.get('positions')}")
-    if (math.get("positions") or {}).get("الفجوة"):
-        errors.append(f"math unexpected gap skill {math.get('positions')}")
+    if (math.get("positions") or {}).get("الفجوة") != "٠ نقطة":
+        errors.append(f"math gap cell {math.get('positions')}")
     if (math.get("positions") or {}).get("الاتجاه") != "مستمر":
         errors.append(f"math trend {math.get('positions')}")
     if (math.get("positions") or {}).get("الفعل الواحد") != "تكريم":
@@ -299,6 +299,10 @@ def main() -> int:
         errors.append("nafs reading was not shown as اللغة العربية")
     if (arabic.get("round_count") or {}).get("value") != 1:
         errors.append(f"arabic rounds {arabic.get('round_count')}")
+    if (arabic.get("positions") or {}).get("القوة") != "قارئ الحصيف":
+        errors.append(f"arabic strength {arabic.get('positions')}")
+    if (arabic.get("positions") or {}).get("الفجوة") != "٠ نقطة":
+        errors.append(f"arabic gap cell {arabic.get('positions')}")
     if (arabic.get("positions") or {}).get("الاتجاه") != "مستجد":
         errors.append(f"arabic trend {arabic.get('positions')}")
     if (arabic.get("positions") or {}).get("الفعل الواحد") != "إثراء":
@@ -336,6 +340,8 @@ def main() -> int:
         errors.append(f"science trend {science.get('positions')}")
     if (science.get("positions") or {}).get("الفعل الواحد") != "معالجة":
         errors.append(f"science action {science.get('positions')}")
+    if (science.get("positions") or {}).get("القوة"):
+        errors.append(f"science unexpected strength {science.get('positions')}")
     if (science.get("positions") or {}).get("الفجوة") != "محاكاة نافس":
         errors.append(f"science gap skill {science.get('positions')}")
     if (science.get("round_count") or {}).get("value") != 3:
@@ -399,6 +405,8 @@ def main() -> int:
         errors.append("rtl quantity isolate missing")
     if "aj-pos-rate" not in js or "aj-pos-sign" not in js:
         errors.append("rtl percent rate mark missing")
+    if "positionHtml" not in js:
+        errors.append("gap cell paint missing")
     if 'class=\\"aj-pos-rate\\" dir=\\"ltr\\"' not in js:
         errors.append("percent rate must be ltr so ٪ follows the digits")
     css = (ROOT / "Print_Canvas" / "css" / "app-journey-student-activity.css").read_text(encoding="utf-8")
