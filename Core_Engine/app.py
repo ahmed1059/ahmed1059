@@ -794,6 +794,7 @@ for _router_module in (
     "nafs_session_api",
     "student_impact_api",
     "student_activity_ticket_api",
+    "student_subject_positions_api",
     "portal_session_api",
     "portal_directory_api",
     "portal_owner_api",
