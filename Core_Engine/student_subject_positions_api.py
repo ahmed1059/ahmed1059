@@ -109,7 +109,7 @@ def _num_pack(value: float | int | None, *, percent: bool = False, points: bool 
         shown = int(value)
     else:
         shown = value
-    text = to_eastern(shown).replace(".", "٫")
+    text = to_eastern(str(shown)).replace(".", "٫").replace("%", "٪")
     if percent:
         text = text + "٪"
     if points:
@@ -219,6 +219,19 @@ def _consecutive_below(rates: list[float | None]) -> tuple[bool, bool]:
     return True, False
 
 
+def _trend_word(rates: list[float | None]) -> str:
+    scored = [rate for rate in rates if rate is not None]
+    if not scored:
+        return ""
+    last_gap = scored[-1] < MASTERY_THRESHOLD
+    if len(scored) == 1:
+        return "مستجد"
+    prior_gap = scored[-2] < MASTERY_THRESHOLD
+    if last_gap == prior_gap:
+        return "مستمر"
+    return "مستجد"
+
+
 def _consecutive_mastery(rates: list[float | None]) -> bool:
     scored = [rate for rate in rates if rate is not None]
     if len(scored) < 2:
@@ -259,15 +272,11 @@ def _subject_pack(label: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
             widest = skill_gap
             gap_name = name
     subject_rates = [_round_rate(row) for row in rows]
-    emerging, ongoing = _consecutive_below(subject_rates)
-    trend = ""
-    if ongoing:
-        trend = "مستمر"
-    elif emerging:
-        trend = "مستجد"
+    _, ongoing = _consecutive_below(subject_rates)
+    trend = _trend_word(subject_rates)
     action = ""
     mastery_stable = _consecutive_mastery(subject_rates)
-    if trend == "مستمر":
+    if ongoing:
         action = "معالجة"
     elif mastery_stable:
         action = "تكريم"

@@ -244,21 +244,68 @@
 
   function positionValue(row, key) {
     var positions = (row && row.positions) || {};
-    return positions[key] || "";
+    var value = positions[key];
+    return value == null ? "" : String(value);
+  }
+
+  function hasMeasure(pack) {
+    return !!(pack && pack.value != null && pack.value !== "");
+  }
+
+  function measureHtml(pack, kind) {
+    if (!hasMeasure(pack)) {
+      return "";
+    }
+    var raw = toEastern(String(pack.value_ar || ""))
+      .replace(/%/g, "٪")
+      .replace(/\./g, "٫");
+    var number;
+    var unit;
+    if (kind === "percent") {
+      number = raw.replace(/[٪%]/g, "").trim();
+      if (!number) {
+        number = "٠";
+      }
+      return (
+        "<span class=\"aj-pos-qty\" dir=\"ltr\">" +
+        escapeHtml(number) +
+        "</span><span class=\"aj-pos-unit\">٪</span>"
+      );
+    }
+    if (kind === "points") {
+      number = raw.replace(/نقطة/g, "").trim();
+      if (!number) {
+        number = "٠";
+      }
+      return (
+        "<span class=\"aj-pos-qty\" dir=\"ltr\">" +
+        escapeHtml(number) +
+        "</span><span class=\"aj-pos-unit\"> نقطة</span>"
+      );
+    }
+    number = raw.trim();
+    if (!number && Number(pack.value) === 0) {
+      number = "٠";
+    }
+    return "<span class=\"aj-pos-qty\" dir=\"ltr\">" + escapeHtml(number) + "</span>";
   }
 
   function subjectGraphic(row) {
     var graphic = (row && row.graphic) || {};
-    var bar = Number(graphic.bar || 0);
+    var bar = Number(graphic.bar);
+    if (!isFinite(bar) || bar < 0) {
+      bar = 0;
+    }
     var trend = graphic.trend || "";
     var action = graphic.action || "";
     var width = bar > 0 ? String(bar) + "%" : "0";
     return (
       "<div class=\"aj-pos-graphic\" dir=\"rtl\">" +
+      "<div class=\"aj-pos-bar-row\">" +
       "<div class=\"aj-pos-bar-track\" aria-label=\"نسبة الصحيح\">" +
       "<span class=\"aj-pos-bar\" style=\"width:" +
       escapeHtml(width) +
-      "\"></span>" +
+      "\"></span></div>" +
       (trend
         ? "<span class=\"aj-pos-trend-mark\" data-trend=\"" +
           escapeHtml(trend) +
@@ -284,9 +331,6 @@
       "<div class=\"aj-positions-grid\">" +
       subjects
         .map(function (row) {
-          var rate = (row.correct_rate && row.correct_rate.value_ar) || "";
-          var gap = (row.gap_width && row.gap_width.value_ar) || "";
-          var rounds = (row.round_count && row.round_count.value_ar) || "";
           var four = POSITION_KEYS.map(function (key) {
             return (
               "<div><dt>" +
@@ -302,14 +346,14 @@
             "\"><h3>" +
             escapeHtml(row.label || "") +
             "</h3><dl class=\"aj-pos-numbers\">" +
-            "<div><dt>نسبة الصحيح</dt><dd>" +
-            escapeHtml(rate) +
+            "<div><dt>نسبة الصحيح</dt><dd class=\"aj-pos-measure\" dir=\"rtl\">" +
+            measureHtml(row.correct_rate, "percent") +
             "</dd></div>" +
-            "<div><dt>اتساع الفجوة</dt><dd>" +
-            escapeHtml(gap) +
+            "<div><dt>اتساع الفجوة</dt><dd class=\"aj-pos-measure\" dir=\"rtl\">" +
+            measureHtml(row.gap_width, "points") +
             "</dd></div>" +
-            "<div><dt>عدد الجولات</dt><dd>" +
-            escapeHtml(rounds) +
+            "<div><dt>عدد الجولات</dt><dd class=\"aj-pos-measure\" dir=\"rtl\">" +
+            measureHtml(row.round_count, "count") +
             "</dd></div></dl><dl class=\"aj-pos-four\">" +
             four +
             "</dl>" +
@@ -429,4 +473,12 @@
     loadPositions: loadPositions,
     loadPortalPositions: loadPortalPositions
   };
+
+  if (String(window.location.hash || "").indexOf("view-subject-positions") !== -1) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", loadPositions);
+    } else {
+      loadPositions();
+    }
+  }
 })();
