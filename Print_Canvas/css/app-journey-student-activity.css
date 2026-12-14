@@ -1,6 +1,8 @@
 /* سجل نشاط الطالب — سلم العناوين المعتمد، أرقام هندية، اتجاه عربي */
 #view-student-activity,
-#student-activity-board {
+#view-subject-positions,
+#student-activity-board,
+#student-positions-board {
   direction: rtl;
   text-align: right;
   font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, sans-serif;
@@ -94,8 +96,146 @@
   color: #0b5e56;
 }
 
+#view-subject-positions,
+#student-positions-board,
+#aj-positions-root {
+  direction: rtl;
+  text-align: right;
+  font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, sans-serif;
+}
+
+#view-subject-positions h1 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0b5e56;
+}
+
+#view-subject-positions .aj-group-title,
+#student-positions-card h2,
+.aj-pos-subject h3 {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0b5e56;
+  margin: 16px 0 8px;
+}
+
+.aj-pos-subject h3 {
+  margin: 0 0 8px;
+}
+
+.aj-pos-numbers dt,
+.aj-pos-four dt,
+.aj-pos-action-line {
+  font-size: 13px;
+  color: #5c675f;
+  font-weight: 700;
+}
+
+.aj-positions-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.aj-pos-subject {
+  background: #fff;
+  border: 1px solid #c9d7d3;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.aj-pos-numbers,
+.aj-pos-four {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0 0 12px;
+}
+
+.aj-pos-numbers > div,
+.aj-pos-four > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.aj-pos-numbers dd,
+.aj-pos-four dd {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0b5e56;
+}
+
+.aj-pos-graphic {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aj-pos-bar-track {
+  position: relative;
+  height: 18px;
+  background: #e7eeeb;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.aj-pos-bar {
+  display: block;
+  height: 100%;
+  background: #0b5e56;
+  border-radius: 999px;
+  max-width: 100%;
+}
+
+.aj-pos-trend-mark {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  height: 18px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
+  color: #fff;
+  background: #c45c26;
+}
+
+.aj-pos-trend-mark[data-trend="مستمر"] {
+  background: #8a1f1f;
+}
+
+.aj-pos-trend-mark[data-trend="مستجد"] {
+  background: #b77716;
+}
+
+.aj-pos-action-line {
+  margin: 0;
+  min-height: 1.4em;
+  color: #0b5e56;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.aj-activity-form input[type="text"] {
+  min-height: 44px;
+  font: inherit;
+  padding: 0 10px;
+  border: 1px solid #c9d7d3;
+  border-radius: 8px;
+  background: #fff;
+}
+
 @media (max-width: 900px) {
   .aj-activity-form {
+    grid-template-columns: 1fr;
+  }
+
+  .aj-positions-grid,
+  .aj-pos-numbers,
+  .aj-pos-four {
     grid-template-columns: 1fr;
   }
 }

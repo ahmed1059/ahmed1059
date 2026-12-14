@@ -1,11 +1,15 @@
-/* الوحدة الأولى — تذكرة مبهمة وسجل جولات بالإضافة فقط. الجلسة من sessionStorage فقط. */
+/* الوحدة الأولى والثانية — تذكرة مبهمة وسجل بالإضافة فقط، ثم مواضع المواد الأربع. الجلسة من sessionStorage فقط. */
 (function () {
   "use strict";
 
   var EASTERN = "٠١٢٣٤٥٦٧٨٩";
   var STAFF_API = "/api/session/student-activity/ledger";
+  var STAFF_POSITIONS = "/api/session/student-activity/positions";
   var PORTAL_TICKET = "/api/portal/student-activity/ticket";
   var PORTAL_LEDGER = "/api/portal/student-activity/ledger";
+  var PORTAL_POSITIONS = "/api/portal/student-activity/positions";
+  var PORTAL_SCORED = "/api/portal/student-activity/positions/round";
+  var POSITION_KEYS = ["القوة", "الفجوة", "الاتجاه", "الفعل الواحد"];
   var SUBJECTS = ["الرياضيات", "العلوم", "اللغة العربية"];
   var PROGRAMS = ["قارئ الحصيف", "تحدي الأرقام", "محاكاة نافس"];
   var CLASSES = ["١/١", "١/٢", "٢/١", "٢/٢", "٣/١", "٣/٢"];
@@ -143,6 +147,8 @@
       "<label><span>الوقت</span><select name=\"activity-time\">" +
       optionsHtml(PERIODS, period) +
       "</select></label>" +
+      "<label><span>عدد الصحيح</span><input name=\"activity-correct\" type=\"text\" inputmode=\"numeric\" dir=\"rtl\" autocomplete=\"off\"></label>" +
+      "<label><span>عدد الأسئلة</span><input name=\"activity-total\" type=\"text\" inputmode=\"numeric\" dir=\"rtl\" autocomplete=\"off\"></label>" +
       "<div class=\"aj-activity-actions\">" +
       "<button type=\"submit\" class=\"aj-detail-btn portal-btn\">حفظ الجولة</button>" +
       "<button type=\"button\" class=\"aj-detail-btn aj-detail-btn-secondary portal-btn secondary\" id=\"student-activity-cancel\">إلغاء</button>" +
@@ -152,6 +158,7 @@
       rowsHtml(pack.rows) +
       "<p class=\"aj-activity-status\" id=\"student-activity-status\" role=\"status\"></p>";
     bindPortalForm(host);
+    loadPortalPositions();
   }
 
   function setStatus(host, text) {
@@ -170,15 +177,24 @@
           subject: String(form["activity-subject"].value || ""),
           program: String(form["activity-program"].value || ""),
           class: String(form["activity-class"].value || ""),
-          time: String(form["activity-time"].value || "")
+          time: String(form["activity-time"].value || ""),
+          correct: String(form["activity-correct"].value || "").trim(),
+          total: String(form["activity-total"].value || "").trim()
         };
-        fetchJson(PORTAL_LEDGER, {
+        var url = payload.correct || payload.total ? PORTAL_SCORED : PORTAL_LEDGER;
+        fetchJson(url, {
           method: "POST",
           headers: portalHeaders(),
           cache: "no-store",
           body: JSON.stringify(payload)
         })
           .then(function (pack) {
+            if (pack && pack.subjects && !pack.rows) {
+              return fetchJson(PORTAL_TICKET, { headers: portalHeaders(), cache: "no-store" }).then(function (ticketPack) {
+                paintPortal(host, ticketPack);
+                setStatus(host, "حُفظت الجولة دون استبدال ما سبق.");
+              });
+            }
             paintPortal(host, pack);
             setStatus(host, "حُفظت الجولة دون استبدال ما سبق.");
           })
@@ -226,6 +242,108 @@
       });
   }
 
+  function positionValue(row, key) {
+    var positions = (row && row.positions) || {};
+    return positions[key] || "";
+  }
+
+  function subjectGraphic(row) {
+    var graphic = (row && row.graphic) || {};
+    var bar = Number(graphic.bar || 0);
+    var trend = graphic.trend || "";
+    var action = graphic.action || "";
+    var width = bar > 0 ? String(bar) + "%" : "0";
+    return (
+      "<div class=\"aj-pos-graphic\" dir=\"rtl\">" +
+      "<div class=\"aj-pos-bar-track\" aria-label=\"نسبة الصحيح\">" +
+      "<span class=\"aj-pos-bar\" style=\"width:" +
+      escapeHtml(width) +
+      "\"></span>" +
+      (trend
+        ? "<span class=\"aj-pos-trend-mark\" data-trend=\"" +
+          escapeHtml(trend) +
+          "\" title=\"" +
+          escapeHtml(trend) +
+          "\">" +
+          escapeHtml(trend) +
+          "</span>"
+        : "") +
+      "</div>" +
+      "<p class=\"aj-pos-action-line\">" +
+      escapeHtml(action) +
+      "</p></div>"
+    );
+  }
+
+  function subjectsHtml(pack) {
+    var subjects = (pack && pack.subjects) || [];
+    if (!subjects.length) {
+      return "<p class=\"aj-activity-empty\">لا مواضع معروضة لهذه الجلسة.</p>";
+    }
+    return (
+      "<div class=\"aj-positions-grid\">" +
+      subjects
+        .map(function (row) {
+          var rate = (row.correct_rate && row.correct_rate.value_ar) || "";
+          var gap = (row.gap_width && row.gap_width.value_ar) || "";
+          var rounds = (row.round_count && row.round_count.value_ar) || "";
+          var four = POSITION_KEYS.map(function (key) {
+            return (
+              "<div><dt>" +
+              escapeHtml(key) +
+              "</dt><dd>" +
+              escapeHtml(positionValue(row, key)) +
+              "</dd></div>"
+            );
+          }).join("");
+          return (
+            "<article class=\"aj-pos-subject\" data-subject=\"" +
+            escapeHtml(row.label || "") +
+            "\"><h3>" +
+            escapeHtml(row.label || "") +
+            "</h3><dl class=\"aj-pos-numbers\">" +
+            "<div><dt>نسبة الصحيح</dt><dd>" +
+            escapeHtml(rate) +
+            "</dd></div>" +
+            "<div><dt>اتساع الفجوة</dt><dd>" +
+            escapeHtml(gap) +
+            "</dd></div>" +
+            "<div><dt>عدد الجولات</dt><dd>" +
+            escapeHtml(rounds) +
+            "</dd></div></dl><dl class=\"aj-pos-four\">" +
+            four +
+            "</dl>" +
+            subjectGraphic(row) +
+            "</article>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+
+  function paintPositions(host, pack) {
+    if (!host) {
+      return;
+    }
+    host.innerHTML = subjectsHtml(pack);
+  }
+
+  function loadPortalPositions(host) {
+    var target = host || document.getElementById("student-positions-board");
+    if (!target) {
+      return;
+    }
+    return fetchJson(PORTAL_POSITIONS, { headers: portalHeaders(), cache: "no-store" })
+      .then(function (pack) {
+        paintPositions(target, pack);
+      })
+      .catch(function (error) {
+        target.innerHTML =
+          "<p>" + escapeHtml((error && error.message) || "تعذر تحميل المواضع.") + "</p>";
+      });
+  }
+
   function paintStaff(host, pack) {
     if (!host) {
       return;
@@ -267,6 +385,36 @@
       });
   }
 
+  function loadPositions() {
+    var host = document.getElementById("aj-positions-root");
+    var loading = document.getElementById("aj-positions-loading");
+    var status = document.getElementById("aj-positions-status");
+    if (loading) {
+      loading.hidden = false;
+    }
+    if (status) {
+      status.textContent = "";
+    }
+    return fetchJson(STAFF_POSITIONS, { headers: staffHeaders(), cache: "no-store" })
+      .then(function (pack) {
+        if (loading) {
+          loading.hidden = true;
+        }
+        paintPositions(host, pack);
+        if (status) {
+          status.textContent = pack && pack.scope === "aggregate" ? "جمع السجل بلا أسماء." : "من السجل الإلحاقي فقط.";
+        }
+      })
+      .catch(function (error) {
+        if (loading) {
+          loading.hidden = true;
+        }
+        if (status) {
+          status.textContent = (error && error.message) || "تعذر تحميل المواضع.";
+        }
+      });
+  }
+
   if (document.getElementById("student-activity-board")) {
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", loadPortal);
@@ -277,6 +425,8 @@
 
   window.AjStudentActivity = {
     load: loadJourney,
-    loadPortal: loadPortal
+    loadPortal: loadPortal,
+    loadPositions: loadPositions,
+    loadPortalPositions: loadPortalPositions
   };
 })();

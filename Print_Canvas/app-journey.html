@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="css/app-journey-accreditation-self.css?v=aj4">
   <link rel="stylesheet" href="css/app-journey-nafs-analytics.css?v=aj6">
   <link rel="stylesheet" href="css/app-journey-student-impact.css?v=si1">
-  <link rel="stylesheet" href="css/app-journey-student-activity.css?v=sa1">
+  <link rel="stylesheet" href="css/app-journey-student-activity.css?v=sa3">
   <link rel="stylesheet" href="css/nafs-wave-c-answer-sheet.css?v=c1">
   <link rel="stylesheet" href="css/app-journey-nafs-remedial-plan.css?v=rp4">
   <link rel="stylesheet" href="css/responsive.css?v=r292">
@@ -136,6 +136,7 @@
             <a class="aj-task-btn" id="aj-task-nafes" href="#view-nafes">نواتج التعلم ونافس</a>
             <a class="aj-task-btn" href="#view-student-impact">أثر المواد الثلاث</a>
             <a class="aj-task-btn" href="#view-student-activity">تذكرة النشاط والسجل</a>
+            <a class="aj-task-btn" href="#view-subject-positions">مواضع المواد الأربع</a>
             <a class="aj-task-btn" href="#view-job-performance">تقويم الأداء الوظيفي</a>
             <a class="aj-task-btn" href="#view-accreditation-self">التقويم الذاتي المدرسي (SSOT)</a>
             <a class="aj-task-btn" href="#view-external-eval">التقويم الذاتي والاعتماد الخارجي (ETEC)</a>
@@ -373,6 +374,7 @@
           <li><a class="aj-task-btn" href="#view-nafes">نواتج التعلم ونافس</a></li>
           <li><a class="aj-task-btn" href="#view-student-impact">أثر المواد الثلاث</a></li>
           <li><a class="aj-task-btn" href="#view-student-activity">تذكرة النشاط والسجل</a></li>
+          <li><a class="aj-task-btn" href="#view-subject-positions">مواضع المواد الأربع</a></li>
           <li><a class="aj-task-btn" href="#view-job-performance">تقويم الأداء الوظيفي</a></li>
           <li><a class="aj-task-btn" href="#view-accreditation-self">التقويم الذاتي المدرسي (SSOT)</a></li>
           <li><a class="aj-task-btn" href="#view-external-eval">التقويم الذاتي والاعتماد الخارجي (ETEC)</a></li>
@@ -658,6 +660,20 @@
         <div class="aj-detail-actions">
           <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-home">العودة</a>
           <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-student-impact">أثر المواد الثلاث</a>
+          <a class="aj-detail-btn" href="#view-subject-positions">مواضع المواد الأربع</a>
+        </div>
+      </section>
+
+      <section id="view-subject-positions" class="aj-view wash-board" hidden>
+        <h1>مواضع المواد الأربع</h1>
+        <p class="aj-lede">من سجل الجولات فقط: نسبة الصحيح واتساع الفجوة وعدد الجولات، ثم القوة والفجوة والاتجاه والفعل الواحد. قراءة نافس تُعرض باسم اللغة العربية. السجل الفارغ يُبقي المواضع فارغة.</p>
+        <p class="aj-loading" id="aj-positions-loading" hidden>جارٍ التحميل...</p>
+        <p class="aj-status" id="aj-positions-status" role="status" aria-live="polite"></p>
+        <h2 class="aj-group-title">المواد الثلاث</h2>
+        <div id="aj-positions-root" class="aj-positions-root" dir="rtl" aria-label="مواضع المواد الأربع"></div>
+        <div class="aj-detail-actions">
+          <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-home">العودة</a>
+          <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-student-activity">تذكرة النشاط والسجل</a>
         </div>
       </section>
 
@@ -2020,7 +2036,7 @@
   <script src="js/math-sup.js?v=s4"></script>
   <script src="js/app-journey-nafs-analytics.js?v=aj14"></script>
   <script src="js/app-journey-student-impact.js?v=si1"></script>
-  <script src="js/app-journey-student-activity.js?v=sa1"></script>
+  <script src="js/app-journey-student-activity.js?v=sa3"></script>
   <script src="js/app-journey-nafs-remedial-plan.js?v=rp4"></script>
   <script src="js/app-journey-visits.js?v=aj198"></script>
   <script src="js/app-journey-visit-plan.js?v=aj4"></script>
