@@ -266,12 +266,18 @@ def main() -> int:
         errors.append(f"math rate {math.get('correct_rate')}")
     if (math.get("correct_rate") or {}).get("value_ar") != "٨٥٪":
         errors.append(f"math rate ar {math.get('correct_rate')}")
+    if "%" in str((math.get("correct_rate") or {}).get("value_ar") or ""):
+        errors.append(f"latin percent in math rate {(math.get('correct_rate') or {}).get('value_ar')}")
     if (math.get("gap_width") or {}).get("value") != 0:
         errors.append(f"math gap {math.get('gap_width')}")
+    if (math.get("gap_width") or {}).get("value_ar") != "٠ نقطة":
+        errors.append(f"math gap ar {math.get('gap_width')}")
     if (math.get("positions") or {}).get("القوة") != "تحدي الأرقام":
         errors.append(f"math strength {math.get('positions')}")
-    if (math.get("positions") or {}).get("الفجوة"):
-        errors.append(f"math unexpected gap skill {math.get('positions')}")
+    if (math.get("positions") or {}).get("الفجوة") != "٠ نقطة":
+        errors.append(f"math gap cell {math.get('positions')}")
+    if (math.get("positions") or {}).get("الاتجاه") != "مستمر":
+        errors.append(f"math trend {math.get('positions')}")
     if (math.get("positions") or {}).get("الفعل الواحد") != "تكريم":
         errors.append(f"math action {math.get('positions')}")
     if MASTERY_THRESHOLD != 0.70:
@@ -293,6 +299,12 @@ def main() -> int:
         errors.append("nafs reading was not shown as اللغة العربية")
     if (arabic.get("round_count") or {}).get("value") != 1:
         errors.append(f"arabic rounds {arabic.get('round_count')}")
+    if (arabic.get("positions") or {}).get("القوة") != "قارئ الحصيف":
+        errors.append(f"arabic strength {arabic.get('positions')}")
+    if (arabic.get("positions") or {}).get("الفجوة") != "٠ نقطة":
+        errors.append(f"arabic gap cell {arabic.get('positions')}")
+    if (arabic.get("positions") or {}).get("الاتجاه") != "مستجد":
+        errors.append(f"arabic trend {arabic.get('positions')}")
     if (arabic.get("positions") or {}).get("الفعل الواحد") != "إثراء":
         errors.append(f"arabic action {arabic.get('positions')}")
     if any(row.get("label") == "قراءة نافس" for row in reading.get("subjects") or []):
@@ -309,6 +321,9 @@ def main() -> int:
         },
         x_portal_token=STUDENT_TOKEN,
     )
+    science = _subject(treat, "العلوم")
+    if (science.get("positions") or {}).get("الاتجاه") != "مستجد":
+        errors.append(f"science emerging trend {science.get('positions')}")
     treat = portal_append_scored_round(
         body={
             "subject": "علوم",
@@ -325,6 +340,8 @@ def main() -> int:
         errors.append(f"science trend {science.get('positions')}")
     if (science.get("positions") or {}).get("الفعل الواحد") != "معالجة":
         errors.append(f"science action {science.get('positions')}")
+    if (science.get("positions") or {}).get("القوة"):
+        errors.append(f"science unexpected strength {science.get('positions')}")
     if (science.get("positions") or {}).get("الفجوة") != "محاكاة نافس":
         errors.append(f"science gap skill {science.get('positions')}")
     if (science.get("round_count") or {}).get("value") != 3:
@@ -384,6 +401,19 @@ def main() -> int:
         errors.append("activity script must not use localStorage")
     if "student-positions-board" not in js and "aj-positions-root" not in js:
         errors.append("positions paint missing")
+    if "aj-pos-qty" not in js:
+        errors.append("rtl quantity isolate missing")
+    if "aj-pos-rate" not in js or "aj-pos-sign" not in js:
+        errors.append("rtl percent rate mark missing")
+    if "positionHtml" not in js:
+        errors.append("gap cell paint missing")
+    if 'class=\\"aj-pos-rate\\" dir=\\"ltr\\"' not in js:
+        errors.append("percent rate must be ltr so ٪ follows the digits")
+    css = (ROOT / "Print_Canvas" / "css" / "app-journey-student-activity.css").read_text(encoding="utf-8")
+    if "inline-flex" not in css or ".aj-pos-rate" not in css:
+        errors.append("rtl percent flex missing")
+    if "العوده" in js or "االعودة" in js:
+        errors.append("back button typo in activity script")
     portal = (ROOT / "Print_Canvas" / "portal-student.html").read_text(encoding="utf-8")
     if "student-positions-board" not in portal:
         errors.append("portal positions board missing")

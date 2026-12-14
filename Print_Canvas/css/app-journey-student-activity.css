@@ -168,14 +168,50 @@
   color: #0b5e56;
 }
 
+.aj-pos-measure {
+  direction: rtl;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+
+.aj-pos-rate {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+
+.aj-pos-qty {
+  display: inline-block;
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+
+.aj-pos-sign,
+.aj-pos-unit {
+  direction: rtl;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+
 .aj-pos-graphic {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
+.aj-pos-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .aj-pos-bar-track {
   position: relative;
+  flex: 1;
   height: 18px;
   background: #e7eeeb;
   border-radius: 999px;
@@ -191,9 +227,7 @@
 }
 
 .aj-pos-trend-mark {
-  position: absolute;
-  top: 0;
-  left: 8px;
+  flex: 0 0 auto;
   height: 18px;
   padding: 0 8px;
   font-size: 12px;
@@ -201,6 +235,7 @@
   line-height: 18px;
   color: #fff;
   background: #c45c26;
+  white-space: nowrap;
 }
 
 .aj-pos-trend-mark[data-trend="مستمر"] {
