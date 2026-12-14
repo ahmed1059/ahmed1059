@@ -105,6 +105,7 @@
     "view-term-schedule",
     "view-nafes",
     "view-student-impact",
+    "view-student-activity",
     "view-license-form",
     "view-visits",
     "view-visits-plan",
@@ -159,6 +160,7 @@
     "view-term-schedule": "التوزيع الزمني على الفصلين",
     "view-nafes": "نواتج التعلم ونافس",
     "view-student-impact": "أثر المواد الثلاث",
+    "view-student-activity": "تذكرة النشاط والسجل",
     "view-license-form": "تعبئة الرخص المهنية",
     "view-visits": "الزيارات الصفية",
     "view-visits-plan": "الخطة السنوية للزيارات الصفية",
@@ -247,6 +249,7 @@
     "view-job-performance": "measurement",
     "view-nafes": "measurement",
     "view-student-impact": "measurement",
+    "view-student-activity": "measurement",
     "view-external-eval": "measurement",
     "view-accreditation-self": "measurement",
     "view-soft-follow": "measurement"
@@ -2405,6 +2408,7 @@
     markCurrent('a[href="#view-performance"]', viewId === "view-performance");
     markCurrent('a[href="#view-nafes"]', viewId === "view-nafes");
     markCurrent('a[href="#view-student-impact"]', viewId === "view-student-impact");
+    markCurrent('a[href="#view-student-activity"]', viewId === "view-student-activity");
     markCurrent('a[href="#view-soft-follow"]', viewId === "view-soft-follow");
     markCurrent('a[href="#view-external-eval"]', viewId === "view-external-eval");
     markCurrent('a[href="#view-accreditation-self"]', viewId === "view-accreditation-self");
@@ -2894,6 +2898,12 @@
     if (viewId === "view-student-impact") {
       if (window.AjStudentImpact && typeof window.AjStudentImpact.load === "function") {
         window.AjStudentImpact.load();
+      }
+      return;
+    }
+    if (viewId === "view-student-activity") {
+      if (window.AjStudentActivity && typeof window.AjStudentActivity.load === "function") {
+        window.AjStudentActivity.load();
       }
       return;
     }
