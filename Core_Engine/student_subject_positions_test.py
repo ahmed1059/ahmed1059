@@ -397,6 +397,13 @@ def main() -> int:
         errors.append("positions paint missing")
     if "aj-pos-qty" not in js:
         errors.append("rtl quantity isolate missing")
+    if "aj-pos-rate" not in js or "aj-pos-sign" not in js:
+        errors.append("rtl percent rate mark missing")
+    if 'class=\\"aj-pos-rate\\" dir=\\"ltr\\"' not in js:
+        errors.append("percent rate must be ltr so ٪ follows the digits")
+    css = (ROOT / "Print_Canvas" / "css" / "app-journey-student-activity.css").read_text(encoding="utf-8")
+    if "inline-flex" not in css or ".aj-pos-rate" not in css:
+        errors.append("rtl percent flex missing")
     if "العوده" in js or "االعودة" in js:
         errors.append("back button typo in activity script")
     portal = (ROOT / "Print_Canvas" / "portal-student.html").read_text(encoding="utf-8")

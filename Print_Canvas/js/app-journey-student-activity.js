@@ -267,9 +267,10 @@
         number = "٠";
       }
       return (
+        "<span class=\"aj-pos-rate\" dir=\"ltr\">" +
         "<span class=\"aj-pos-qty\" dir=\"ltr\">" +
         escapeHtml(number) +
-        "</span><span class=\"aj-pos-unit\">٪</span>"
+        "</span><span class=\"aj-pos-sign\">٪</span></span>"
       );
     }
     if (kind === "points") {
