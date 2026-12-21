@@ -325,6 +325,8 @@ def main() -> int:
     _assert(errors, 'id="account-email"' not in login_html, "login page mixed account-email")
     _assert(errors, "OWNER_ADMIN_PASSWORD" not in html and "OWNER_ADMIN_PASSWORD" not in login_html, "secret name in public html")
     _assert(errors, "/api/accounts/register" in js, "register endpoint missing in js")
+    _assert(errors, "/api/accounts/status" in js, "staff follow-up status path missing")
+    _assert(errors, "/api/portal/register/status" in js, "student follow-up status path missing")
     _assert(errors, "account-login-form" in login_html and "account-login-id" in login_html, "email login missing on login page")
     _assert(errors, login_html.find("account-login-form") < login_html.find("national-id"), "Madrasati email is not the primary login")
     _assert(errors, login_html.find("account-login-form") < login_html.find("account-register-form"), "register is before Madrasati login")
