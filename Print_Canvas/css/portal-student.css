@@ -255,6 +255,7 @@ body.portal-student {
   text-align: right;
   font: inherit;
   cursor: pointer;
+  overflow: visible;
 }
 
 .q-choice span.letter {
@@ -267,7 +268,18 @@ body.portal-student {
   background: #e7efed;
   color: var(--portal-ink);
   font-weight: 800;
-  margin-left: 8px;
+  margin-inline-end: 16px;
+  flex-shrink: 0;
+}
+
+.q-choice .math-atom sup {
+  display: inline;
+  font-size: 0.65em;
+  line-height: 1;
+  vertical-align: super;
+  position: relative;
+  top: -0.2em;
+  padding-inline: 1px 0;
 }
 
 .q-choice.is-selected {
