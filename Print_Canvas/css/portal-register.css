@@ -10,6 +10,10 @@ body.portal-register-page .login-sheet-wide {
     margin: 12px auto 32px;
 }
 
+body.portal-register-page .login-sheet-admin {
+    width: min(920px, 100%);
+}
+
 body.portal-register-page .login-card .btn-unified-secondary {
     display: inline-flex;
     align-items: center;
@@ -39,8 +43,10 @@ body.portal-register-page .reg-table-wrap {
 }
 
 body.portal-register-page .reg-table {
-    width: 100%;
+    width: max-content;
+    min-width: 100%;
     border-collapse: collapse;
+    table-layout: auto;
     font-size: 13px;
 }
 
@@ -49,10 +55,28 @@ body.portal-register-page .reg-table td {
     padding: 8px 6px;
     border-bottom: 1px solid #e2e8e6;
     text-align: right;
+    vertical-align: middle;
+}
+
+body.portal-register-page .reg-table .reg-date-cell {
+    width: 1%;
+    min-width: max-content;
+    white-space: nowrap;
 }
 
 body.portal-register-page .reg-table .reg-date {
+    display: inline-flex;
+    flex-flow: row nowrap;
+    align-items: baseline;
+    gap: 0.65em;
+    direction: rtl;
+    unicode-bidi: isolate;
+    white-space: nowrap;
+}
+
+body.portal-register-page .reg-table .reg-date-part {
     display: inline-block;
+    flex: 0 0 auto;
     direction: rtl;
     unicode-bidi: isolate;
     white-space: nowrap;

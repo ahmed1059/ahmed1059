@@ -209,10 +209,30 @@
         cell(item.status_ar || item.status);
         cell(item.handle);
         var dateTd = document.createElement("td");
-        var dateWrap = document.createElement("bdi");
+        dateTd.className = "reg-date-cell";
+        var dateWrap = document.createElement("span");
         dateWrap.className = "reg-date";
         dateWrap.setAttribute("dir", "rtl");
-        dateWrap.textContent = item.created_at_ar || "";
+        var raw = item.created_at_ar || "";
+        var mark = "هـ";
+        var at = raw.indexOf(mark);
+        function datePart(chunk) {
+          var node = document.createElement("bdi");
+          node.className = "reg-date-part";
+          node.setAttribute("dir", "rtl");
+          node.textContent = chunk;
+          return node;
+        }
+        if (raw && at >= 0) {
+          dateWrap.appendChild(datePart(raw.slice(0, at + mark.length)));
+          var rest = raw.slice(at + mark.length).replace(/^\s+/, "");
+          if (rest) {
+            dateWrap.appendChild(document.createTextNode(" "));
+            dateWrap.appendChild(datePart(rest));
+          }
+        } else if (raw) {
+          dateWrap.appendChild(datePart(raw));
+        }
         dateTd.appendChild(dateWrap);
         tr.appendChild(dateTd);
         var td = document.createElement("td");

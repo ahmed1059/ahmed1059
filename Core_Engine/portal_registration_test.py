@@ -496,6 +496,9 @@ def main() -> int:
     _assert(errors, "teacher-committees" in html and "privacy_ack" in html, "teacher committees/privacy missing")
     _assert(errors, "preview-panel" in admin_html and "reject-reason" in admin_html, "admin preview missing")
     _assert(errors, 'createElement("bdi")' in admin_js and 'setAttribute("dir", "rtl")' in admin_js, "date dir missing")
+    _assert(errors, "reg-date-cell" in admin_js and "reg-date-part" in admin_js, "date cell split missing")
+    _assert(errors, ".reg-date-cell" in css and "white-space: nowrap" in css, "date nowrap missing")
+    _assert(errors, "login-sheet-admin" in admin_html, "admin sheet width missing")
     _assert(errors, ".reg-date" in css and "unicode-bidi: isolate" in css, "date isolate missing")
 
     app_py = (ROOT / "Core_Engine" / "app.py").read_text(encoding="utf-8")
