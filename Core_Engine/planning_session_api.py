@@ -13,8 +13,10 @@ from pydantic import BaseModel, Field
 
 from .database import connect
 from .planning_seeds import ACADEMIC_EVENTS, SCHOOL_OCCASIONS
+from . import account_lifecycle_api as account_lifecycle
 
 router = APIRouter(tags=["session-planning"])
+router.include_router(account_lifecycle.router)
 
 _ROOT = Path(__file__).resolve().parents[1]
 _LETTER = _ROOT / "School_Data" / "letterhead"
@@ -654,29 +656,25 @@ def list_accounts(x_session_token: str = Header(default="")):
     connection = connect()
     try:
         _ensure(connection)
+        account_lifecycle.ensure_account_schema(connection)
         connection.commit()
-        rows = connection.execute(
-            """
-            SELECT u.national_id, s.name,
-                   CASE WHEN u.role IN ('visitor', 'مشرف زائر') THEN 'مشرف زائر'
-                        ELSE COALESCE(s.role, u.role) END,
-                   CASE WHEN u.password_hash IS NULL OR trim(u.password_hash) = '' THEN 0 ELSE 1 END,
-                   COALESCE(u.is_active, 1)
-            FROM users u
-            LEFT JOIN noor_staff s ON s.national_id = u.national_id
-            ORDER BY s.name, u.national_id
-            """
-        ).fetchall()
+        items = account_lifecycle.list_account_items(connection)
         return {
             "items": [
                 {
-                    "national_id": row[0],
-                    "name": row[1] or "",
-                    "role": row[2] or "",
-                    "has_password": bool(row[3]),
-                    "is_active": bool(row[4]),
+                    "national_id": item.get("account_key") or "",
+                    "name": item.get("display") or item.get("name") or "",
+                    "role": item.get("role") or "",
+                    "has_password": bool(item.get("has_password")),
+                    "is_active": bool(item.get("is_active")),
+                    "login_id": item.get("login_id") or "",
+                    "login_kind": item.get("login_kind") or "",
+                    "status": item.get("status") or "",
+                    "status_ar": item.get("status_ar") or "",
+                    "must_set_password": bool(item.get("must_set_password")),
+                    "account_key": item.get("account_key") or "",
                 }
-                for row in rows
+                for item in items
             ]
         }
     finally:
