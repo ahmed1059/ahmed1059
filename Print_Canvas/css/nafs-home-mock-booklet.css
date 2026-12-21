@@ -330,9 +330,9 @@
   font-size: 0.65em;
   line-height: 1;
   vertical-align: super;
-  position: static;
-  top: auto;
-  padding-inline: 0;
+  position: relative;
+  top: -0.2em;
+  padding-inline: 1px 0;
 }
 .nafs-b-host .frac {
   display: inline-block;
@@ -684,7 +684,7 @@
     font-size: 0.65em !important;
     line-height: 1 !important;
     vertical-align: super !important;
-    position: static !important;
-    top: auto !important;
+    position: relative !important;
+    top: -0.2em !important;
   }
 }

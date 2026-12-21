@@ -243,7 +243,7 @@
   font-size: 13px;
   color: #24312c;
   display: flex;
-  gap: 8px;
+  gap: 16px;
 }
 
 #view-nafes .aj-nafs-choices li span {
@@ -315,9 +315,9 @@
   font-size: 0.65em;
   line-height: 1;
   vertical-align: super;
-  position: static;
-  top: auto;
-  padding-inline: 0;
+  position: relative;
+  top: -0.2em;
+  padding-inline: 1px 0;
   white-space: nowrap;
 }
 
