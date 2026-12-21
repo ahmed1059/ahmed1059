@@ -11845,26 +11845,27 @@
           /* تجاهل */
         }
         revealShell(user);
-        var path = String(user.signature_path || "").trim();
-        if (!path) {
-          setCurrentSignature("");
-          openSignatureModal({ required: true });
-          return user;
-        }
         return fetchSessionSignatureDataUrl()
           .then(function (payload) {
             var dataUrl = payload && payload.signature_data_url ? payload.signature_data_url : "";
-            if (dataUrl) {
+            var saved = !!(payload && (payload.has_signature || dataUrl));
+            if (saved) {
               setCurrentSignature(dataUrl);
-            } else {
-              setCurrentSignature("");
-              openSignatureModal({ required: true });
+              if (currentUser && payload && payload.signature_path) {
+                currentUser.signature_path = payload.signature_path;
+              }
+              return user;
             }
+            setCurrentSignature("");
+            openSignatureModal({ required: true });
             return user;
           })
           .catch(function () {
+            var path = String(user.signature_path || "").trim();
             setCurrentSignature("");
-            openSignatureModal({ required: true });
+            if (!path) {
+              openSignatureModal({ required: true });
+            }
             return user;
           });
       })
