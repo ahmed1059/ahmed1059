@@ -721,6 +721,118 @@ def ensure_noor_students_enrichment_columns(connection) -> None:
         connection.execute("ALTER TABLE noor_staff ADD COLUMN notes TEXT")
 
 
+def _approved_s40341_school_fields(connection) -> dict[str, str]:
+    """حقول S-40341 من البذور المعتمدة فقط. بلا اختراع، وبلا المسار الإنتاجي."""
+    fields: dict[str, str] = {}
+    try:
+        row = connection.execute(
+            "SELECT content_json FROM portal_identity_content WHERE id = 1"
+        ).fetchone()
+    except sqlite3.Error:
+        row = None
+    identity: dict = {}
+    if row and row[0]:
+        try:
+            parsed = json.loads(row[0])
+        except json.JSONDecodeError:
+            parsed = {}
+        if isinstance(parsed, dict):
+            identity = parsed
+    stat = str(identity.get("statistical_number") or "").strip()
+    if stat:
+        fields["statistical_number"] = stat
+    matrix_path = _PROJECT_ROOT / "Print_Canvas" / "banks" / "master_knowledge_matrix.json"
+    if matrix_path.is_file():
+        try:
+            matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            matrix = {}
+        meta = (matrix.get("master_knowledge_matrix") or {}).get("metadata") or {}
+        if isinstance(meta, dict):
+            office = str(meta.get("office") or "").strip()
+            if office:
+                fields["education_office"] = office
+            students = meta.get("total_school_students")
+            if students not in (None, ""):
+                fields["total_students"] = str(students).strip()
+            staff = meta.get("total_staff")
+            if staff not in (None, ""):
+                fields["total_staff"] = str(staff).strip()
+    suite_path = _PROJECT_ROOT / "Print_Canvas" / "banks" / "school_governance_remaining_suite.json"
+    if suite_path.is_file():
+        try:
+            suite = json.loads(suite_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            suite = {}
+        header = (
+            (suite.get("school_governance_remaining_suite") or {})
+            .get("etec_self_assessment_rollup_report")
+            or {}
+        ).get("school_header") or {}
+        if isinstance(header, dict):
+            rooms = header.get("total_classrooms")
+            if rooms not in (None, ""):
+                fields["classrooms"] = str(rooms).strip()
+            if not fields.get("education_office"):
+                office = str(header.get("office") or header.get("education_office") or "").strip()
+                if office:
+                    fields["education_office"] = office
+            if not fields.get("total_students") and header.get("total_students") not in (None, ""):
+                fields["total_students"] = str(header.get("total_students")).strip()
+            if not fields.get("total_staff") and header.get("total_staff") not in (None, ""):
+                fields["total_staff"] = str(header.get("total_staff")).strip()
+    return fields
+
+
+def _restore_empty_s40341_school_fields(connection) -> None:
+    """يملأ حقول المدرسة الفارغة من البذور. لا يستبدل قيمة محفوظة."""
+    seeds = _approved_s40341_school_fields(connection)
+    if not seeds:
+        return
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(school_settings)")}
+    if not columns:
+        return
+    exists = connection.execute("SELECT id FROM school_settings WHERE id = 1").fetchone()
+    if not exists:
+        connection.execute(
+            """
+            INSERT INTO school_settings (
+                id, statistical_number, education_office, classrooms,
+                labs, sports_halls, total_students, total_staff, updated_at
+            ) VALUES (1, ?, ?, ?, '', '', ?, ?, datetime('now'))
+            """,
+            (
+                seeds.get("statistical_number") or "",
+                seeds.get("education_office") or "",
+                seeds.get("classrooms") or "",
+                seeds.get("total_students") or "",
+                seeds.get("total_staff") or "",
+            ),
+        )
+        return
+    assignments = []
+    values = []
+    for column in (
+        "statistical_number",
+        "education_office",
+        "classrooms",
+        "total_students",
+        "total_staff",
+    ):
+        if column not in columns or not seeds.get(column):
+            continue
+        assignments.append(
+            f"{column} = CASE WHEN trim(coalesce({column}, '')) = '' THEN ? ELSE {column} END"
+        )
+        values.append(seeds[column])
+    if not assignments:
+        return
+    connection.execute(
+        "UPDATE school_settings SET " + ", ".join(assignments) + " WHERE id = 1",
+        values,
+    )
+
+
 def init_db():
     """ينشئ الجداول إن لم تكن موجودة، دون بيانات أولية."""
     connection = connect()
@@ -1101,6 +1213,7 @@ def init_db():
         from .portal_identity_api import ensure_on_boot as ensure_portal_identity
 
         ensure_portal_identity(connection)
+        _restore_empty_s40341_school_fields(connection)
         from .portal_radar_api import ensure_on_boot as ensure_portal_radar
 
         ensure_portal_radar(connection)

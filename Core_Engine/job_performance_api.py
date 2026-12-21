@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -88,11 +89,39 @@ def _leadership(token: str) -> dict:
 
 
 def ensure_assignment_role_column(connection) -> None:
+    """يضمن أعمدة قراءة /api/noor/staff قبل SELECT حتى لا يسقط المسار بـ 500."""
     columns = {row[1] for row in connection.execute("PRAGMA table_info(noor_staff)")}
-    if columns and "assignment_role" not in columns:
-        connection.execute(
-            "ALTER TABLE noor_staff ADD COLUMN assignment_role TEXT NOT NULL DEFAULT ''"
-        )
+    if not columns:
+        try:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS noor_staff (
+                    national_id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    mobile TEXT,
+                    specialty TEXT,
+                    role TEXT,
+                    updated_at TEXT,
+                    active INTEGER DEFAULT 1,
+                    assignment_role TEXT NOT NULL DEFAULT '',
+                    is_deleted INTEGER NOT NULL DEFAULT 0
+                )
+                """
+            )
+        except sqlite3.OperationalError:
+            return
+        return
+    for name, ddl in (
+        ("assignment_role", "ALTER TABLE noor_staff ADD COLUMN assignment_role TEXT NOT NULL DEFAULT ''"),
+        ("active", "ALTER TABLE noor_staff ADD COLUMN active INTEGER DEFAULT 1"),
+        ("is_deleted", "ALTER TABLE noor_staff ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0"),
+    ):
+        if name in columns:
+            continue
+        try:
+            connection.execute(ddl)
+        except sqlite3.OperationalError:
+            pass
 
 
 def ensure_job_performance_tables(connection) -> None:

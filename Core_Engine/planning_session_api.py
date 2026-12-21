@@ -450,9 +450,18 @@ def get_letterhead(x_session_token: str = Header(default="")):
     _require_user(x_session_token)
     connection = connect()
     try:
-        _ensure(connection)
-        connection.commit()
-        return _letter_payload(connection)
+        try:
+            _ensure(connection)
+            connection.commit()
+        except sqlite3.OperationalError:
+            try:
+                connection.rollback()
+            except sqlite3.Error:
+                pass
+        try:
+            return _letter_payload(connection)
+        except sqlite3.OperationalError:
+            return {"stamp_note": "", "files": {}}
     finally:
         connection.close()
 
