@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import sqlite3
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -32,6 +34,22 @@ IMPORTS = ROOT / "School_Data" / "imports"
 PENDING = IMPORTS / "_pending"
 BACKUP_DIR = ROOT / "School_Data" / "backups" / "2026-11-09_import_center"
 TIMETABLE_HASH = IMPORTS / "_timetable.sha256"
+_PENDING_FALLBACK = Path(tempfile.gettempdir()) / "school_import_pending"
+
+_EMPTY_SNAPSHOT = {
+    "ok": True,
+    "students": 0,
+    "empty_grade": 0,
+    "enriched": 0,
+    "classes": [],
+    "staff": 0,
+    "roles": [],
+    "empty_role": 0,
+    "timetable": 0,
+    "linked": 0,
+    "unlinked": 0,
+    "gaps": [],
+}
 
 
 class CommitBody(BaseModel):
@@ -47,6 +65,67 @@ class AssignBody(BaseModel):
 
 def _token(value: str) -> str:
     return str(value or "").strip()
+
+
+def _prepare_people_schema(connection) -> None:
+    """يضمن أعمدة الإثراء والحذف الناعم قبل قراءة مركز الاستيراد."""
+    try:
+        ensure_noor_students_enrichment_columns(connection)
+    except sqlite3.OperationalError:
+        pass
+    try:
+        from .retention import ensure_soft_delete
+
+        ensure_soft_delete(connection)
+    except sqlite3.OperationalError:
+        pass
+    try:
+        from .job_performance_api import ensure_assignment_role_column
+
+        ensure_assignment_role_column(connection)
+    except sqlite3.OperationalError:
+        pass
+
+
+def _table_columns(connection, table: str) -> set[str]:
+    try:
+        return {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
+    except sqlite3.OperationalError:
+        return set()
+
+
+def _alive_sql(connection, table: str) -> str:
+    if "is_deleted" in _table_columns(connection, table):
+        return "COALESCE(is_deleted, 0) = 0"
+    return "1=1"
+
+
+def _pending_dir() -> Path:
+    for candidate in (PENDING, _PENDING_FALLBACK):
+        try:
+            candidate.mkdir(parents=True, exist_ok=True)
+            probe = candidate / ".write-probe"
+            probe.write_text("1", encoding="utf-8")
+            probe.unlink(missing_ok=True)
+            return candidate
+        except OSError:
+            continue
+    raise HTTPException(status_code=400, detail="تعذر حفظ ملف المعاينة.")
+
+
+def _dump_json(payload: dict) -> str:
+    return json.dumps(payload, ensure_ascii=False, default=str)
+
+
+def _meta_path(token: str) -> Path | None:
+    key = str(token or "").strip()
+    if not key:
+        return None
+    for root in (PENDING, _PENDING_FALLBACK):
+        path = root / (key + ".json")
+        if path.is_file():
+            return path
+    return None
 
 
 def _require_principal(x_session_token: str) -> dict:
@@ -78,7 +157,8 @@ def ensure_nafes_timetable(connection=None) -> None:
                 section TEXT,
                 kind TEXT NOT NULL DEFAULT 'regular',
                 staff_id TEXT,
-                updated_at TEXT
+                updated_at TEXT,
+                is_deleted INTEGER NOT NULL DEFAULT 0
             )
             """
         )
@@ -88,6 +168,14 @@ def ensure_nafes_timetable(connection=None) -> None:
             ON nafes_timetable(teacher, day, period)
             """
         )
+        columns = _table_columns(connection, "nafes_timetable")
+        if columns and "is_deleted" not in columns:
+            try:
+                connection.execute(
+                    "ALTER TABLE nafes_timetable ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0"
+                )
+            except sqlite3.OperationalError:
+                pass
         if owns:
             connection.commit()
     finally:
@@ -100,6 +188,7 @@ def _attach_staff(records: list[dict]) -> tuple[list[dict], list[str], list[dict
     unmatched: list[str] = []
     report: list[dict] = []
     try:
+        _prepare_people_schema(connection)
         extra: dict[str, dict] = {}
         staff = []
         for row in connection.execute("SELECT national_id, name, specialty, role FROM noor_staff"):
@@ -152,6 +241,7 @@ def _attach_staff(records: list[dict]) -> tuple[list[dict], list[str], list[dict
 def _staff_options() -> list[dict]:
     connection = connect()
     try:
+        _prepare_people_schema(connection)
         rows = connection.execute(
             """
             SELECT national_id, name, specialty, role
@@ -160,6 +250,8 @@ def _staff_options() -> list[dict]:
             ORDER BY name
             """
         ).fetchall()
+    except sqlite3.OperationalError:
+        return []
     finally:
         connection.close()
     return [
@@ -282,10 +374,10 @@ def _analyze_bytes(kind: str, raw_name: str, raw: bytes) -> dict:
             "sheets": 0,
             "match_report": [],
         }
-    PENDING.mkdir(parents=True, exist_ok=True)
+    pending = _pending_dir()
     token = uuid.uuid4().hex
     suffix = Path(name).suffix.lower() or ".xlsx"
-    path = PENDING / (token + suffix)
+    path = pending / (token + suffix)
     path.write_bytes(raw)
     try:
         match_report = []
@@ -328,11 +420,13 @@ def _analyze_bytes(kind: str, raw_name: str, raw: bytes) -> dict:
         "file_hash": file_hash,
         "parsed": parsed,
     }
-    (PENDING / (token + ".json")).write_text(
-        json.dumps(payload, ensure_ascii=False),
-        encoding="utf-8",
-    )
-    records = parsed.get("records") or []
+    try:
+        (pending / (token + ".json")).write_text(_dump_json(payload), encoding="utf-8")
+        records = parsed.get("records") or []
+        staff_options = _staff_options() if kind == "matrix" else []
+    except (OSError, TypeError, ValueError, sqlite3.OperationalError) as error:
+        path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail="تعذر التحليل: " + str(error)[:240]) from error
     return {
         "token": token,
         "kind": kind,
@@ -352,7 +446,7 @@ def _analyze_bytes(kind: str, raw_name: str, raw: bytes) -> dict:
         "empty_sheets": parsed.get("empty_sheets") or [],
         "roles": _roles_payload(records) if kind == "teachers" else [],
         "match_report": parsed.get("match_report") or [],
-        "staff_options": _staff_options() if kind == "matrix" else [],
+        "staff_options": staff_options,
     }
 
 
@@ -360,8 +454,8 @@ def _preview_payload(token: str) -> dict:
     key = str(token or "").strip()
     if not key or not key.isalnum() or len(key) > 40:
         raise HTTPException(status_code=400, detail="رمز المعاينة غير صالح")
-    meta_path = PENDING / (key + ".json")
-    if not meta_path.is_file():
+    meta_path = _meta_path(key)
+    if not meta_path:
         raise HTTPException(status_code=404, detail="لا معاينة محفوظة. ارفع الملف أولاً.")
     payload = json.loads(meta_path.read_text(encoding="utf-8"))
     parsed = payload.get("parsed") or {}
@@ -398,6 +492,19 @@ async def analyze_import(
 ):
     """يقرأ ملفاً أو عدة ملفات ويعيد معاينة. لا يدرج في القاعدة."""
     _require_principal(x_session_token)
+    try:
+        return await _analyze_uploads(kind, file, files)
+    except HTTPException:
+        raise
+    except (OSError, sqlite3.OperationalError, TypeError, ValueError) as error:
+        raise HTTPException(status_code=400, detail="تعذر التحليل: " + str(error)[:240]) from error
+
+
+async def _analyze_uploads(
+    kind: str,
+    file: UploadFile | None,
+    files: list[UploadFile] | None,
+):
     uploads = [item for item in (files or []) if item is not None and item.filename]
     if file is not None and file.filename:
         uploads.append(file)
@@ -473,12 +580,17 @@ def import_preview(token: str = "", x_session_token: str = Header(default="")):
 
 
 def _backup_before_commit() -> str:
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     stamp_name = "school-" + stamp().replace(":", "") + ".db"
-    target = BACKUP_DIR / stamp_name
-    if DB_PATH.is_file():
-        shutil.copy2(DB_PATH, target)
-    return str(target)
+    for folder in (BACKUP_DIR, Path(tempfile.gettempdir()) / "school_import_backups"):
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            target = folder / stamp_name
+            if DB_PATH.is_file():
+                shutil.copy2(DB_PATH, target)
+            return str(target)
+        except OSError:
+            continue
+    return ""
 
 
 def _upsert_matrix(records: list[dict]) -> dict:
@@ -489,6 +601,8 @@ def _upsert_matrix(records: list[dict]) -> dict:
     moment = stamp()
     try:
         ensure_nafes_timetable(connection)
+        _prepare_people_schema(connection)
+        has_deleted = "is_deleted" in _table_columns(connection, "nafes_timetable")
         for row in records:
             teacher = str(row.get("teacher") or "").strip()
             day = str(row.get("day") or "").strip()
@@ -513,15 +627,14 @@ def _upsert_matrix(records: list[dict]) -> dict:
                 period,
             )
             if existing:
-                connection.execute(
-                    """
+                update_sql = """
                     UPDATE nafes_timetable
                     SET subject = ?, classroom = ?, grade = ?, section = ?, kind = ?,
-                        staff_id = ?, updated_at = ?, is_deleted = 0
+                        staff_id = ?, updated_at = ?{deleted}
                     WHERE teacher = ? AND day = ? AND period = ?
-                    """,
-                    values,
-                )
+                    """
+                deleted_sql = ", is_deleted = 0" if has_deleted else ""
+                connection.execute(update_sql.format(deleted=deleted_sql), values)
                 updated += 1
             else:
                 connection.execute(
@@ -549,6 +662,7 @@ def _upsert_people(kind: str, records: list[dict]) -> dict:
     ambiguous = []
     moment = stamp()
     try:
+        _prepare_people_schema(connection)
         if kind == "teachers":
             for row in records:
                 identity = str(row.get("national_id") or "").strip()
@@ -615,8 +729,8 @@ def _commit_one(token: str, backup: str) -> dict:
     key = str(token or "").strip()
     if not key or not key.isalnum() or len(key) > 40:
         raise HTTPException(status_code=400, detail="رمز المعاينة غير صالح")
-    meta_path = PENDING / (key + ".json")
-    if not meta_path.is_file():
+    meta_path = _meta_path(key)
+    if not meta_path:
         raise HTTPException(status_code=400, detail="لا معاينة محفوظة. حلّل الملف أولاً.")
     payload = json.loads(meta_path.read_text(encoding="utf-8"))
     kind = str(payload.get("kind") or "")
@@ -635,7 +749,7 @@ def _commit_one(token: str, backup: str) -> dict:
     else:
         raise HTTPException(status_code=400, detail="نوع غير معروف")
     xlsx = Path(str(payload.get("path") or ""))
-    if xlsx.is_file() and PENDING in xlsx.parents:
+    if xlsx.is_file() and (PENDING in xlsx.parents or _PENDING_FALLBACK in xlsx.parents):
         xlsx.unlink(missing_ok=True)
     meta_path.unlink(missing_ok=True)
     failed = result.get("failed") or []
@@ -660,36 +774,50 @@ def _commit_one(token: str, backup: str) -> dict:
 def _live_snapshot() -> dict:
     connection = connect()
     try:
-        ensure_noor_students_enrichment_columns(connection)
+        _prepare_people_schema(connection)
+        try:
+            connection.commit()
+        except sqlite3.OperationalError:
+            try:
+                connection.rollback()
+            except sqlite3.Error:
+                pass
+        alive_students = _alive_sql(connection, "noor_students")
+        alive_staff = _alive_sql(connection, "noor_staff")
+        alive_nafes = _alive_sql(connection, "nafes_timetable")
+        student_cols = _table_columns(connection, "noor_students")
         students = int(
             connection.execute(
-                "SELECT COUNT(*) FROM noor_students WHERE COALESCE(is_deleted, 0) = 0"
+                f"SELECT COUNT(*) FROM noor_students WHERE {alive_students}"
             ).fetchone()[0]
         )
         empty_grade = int(
             connection.execute(
-                """
+                f"""
                 SELECT COUNT(*) FROM noor_students
-                WHERE COALESCE(is_deleted, 0) = 0 AND (grade IS NULL OR grade = '')
+                WHERE {alive_students} AND (grade IS NULL OR grade = '')
                 """
             ).fetchone()[0]
         )
-        enriched = int(
-            connection.execute(
-                """
-                SELECT COUNT(*) FROM noor_students
-                WHERE COALESCE(is_deleted, 0) = 0
-                  AND enriched_at IS NOT NULL AND enriched_at != ''
-                """
-            ).fetchone()[0]
-        )
+        if "enriched_at" in student_cols:
+            enriched = int(
+                connection.execute(
+                    f"""
+                    SELECT COUNT(*) FROM noor_students
+                    WHERE {alive_students}
+                      AND enriched_at IS NOT NULL AND enriched_at != ''
+                    """
+                ).fetchone()[0]
+            )
+        else:
+            enriched = 0
         classes = [
             {"grade": row[0] or "", "classroom": row[1] or "", "count": row[2]}
             for row in connection.execute(
-                """
+                f"""
                 SELECT grade, classroom, COUNT(*)
                 FROM noor_students
-                WHERE COALESCE(is_deleted, 0) = 0
+                WHERE {alive_students}
                 GROUP BY grade, classroom
                 ORDER BY grade, classroom
                 """
@@ -698,19 +826,19 @@ def _live_snapshot() -> dict:
         roles = [
             {"role": row[0] or "(بلا صفة)", "count": row[1]}
             for row in connection.execute(
-                "SELECT role, COUNT(*) FROM noor_staff WHERE COALESCE(is_deleted, 0) = 0 GROUP BY role ORDER BY COUNT(*) DESC"
+                f"SELECT role, COUNT(*) FROM noor_staff WHERE {alive_staff} GROUP BY role ORDER BY COUNT(*) DESC"
             ).fetchall()
         ]
         staff = int(
             connection.execute(
-                "SELECT COUNT(*) FROM noor_staff WHERE COALESCE(is_deleted, 0) = 0"
+                f"SELECT COUNT(*) FROM noor_staff WHERE {alive_staff}"
             ).fetchone()[0]
         )
         empty_role = int(
             connection.execute(
-                """
+                f"""
                 SELECT COUNT(*) FROM noor_staff
-                WHERE COALESCE(is_deleted, 0) = 0 AND (role IS NULL OR trim(role) = '')
+                WHERE {alive_staff} AND (role IS NULL OR trim(role) = '')
                 """
             ).fetchone()[0]
         )
@@ -718,24 +846,26 @@ def _live_snapshot() -> dict:
         try:
             timetable = int(
                 connection.execute(
-                    "SELECT COUNT(*) FROM nafes_timetable WHERE COALESCE(is_deleted, 0) = 0"
+                    f"SELECT COUNT(*) FROM nafes_timetable WHERE {alive_nafes}"
                 ).fetchone()[0]
             )
-        except Exception:
+        except sqlite3.OperationalError:
             timetable = 0
         linked = 0
         try:
             linked = int(
                 connection.execute(
-                    """
+                    f"""
                     SELECT COUNT(*) FROM nafes_timetable
-                    WHERE COALESCE(is_deleted, 0) = 0
+                    WHERE {alive_nafes}
                       AND staff_id IS NOT NULL AND trim(staff_id) != ''
                     """
                 ).fetchone()[0]
             )
-        except Exception:
+        except sqlite3.OperationalError:
             linked = 0
+    except sqlite3.OperationalError:
+        return dict(_EMPTY_SNAPSHOT)
     finally:
         connection.close()
     return {
@@ -784,8 +914,8 @@ def assign_import_teacher(body: AssignBody, x_session_token: str = Header(defaul
         raise HTTPException(status_code=400, detail="رمز المعاينة غير صالح")
     if not teacher or not identity:
         raise HTTPException(status_code=400, detail="الاسم والهوية مطلوبان")
-    meta_path = PENDING / (key + ".json")
-    if not meta_path.is_file():
+    meta_path = _meta_path(key)
+    if not meta_path:
         raise HTTPException(status_code=404, detail="لا معاينة محفوظة. ارفع الملف أولاً.")
     connection = connect()
     try:
@@ -829,7 +959,7 @@ def assign_import_teacher(body: AssignBody, x_session_token: str = Header(defaul
     parsed["match_report"] = report
     parsed["unmatched_teachers"] = [name for name in unmatched if name != teacher]
     payload["parsed"] = parsed
-    meta_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    meta_path.write_text(_dump_json(payload), encoding="utf-8")
     return {
         "ok": True,
         "token": key,

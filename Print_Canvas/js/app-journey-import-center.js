@@ -39,6 +39,23 @@
     return fallback;
   }
 
+  function readJson(response, fallback) {
+    return response.text().then(function (text) {
+      var payload = {};
+      if (text) {
+        try {
+          payload = JSON.parse(text);
+        } catch (error) {
+          throw new Error(fallback);
+        }
+      }
+      if (!response.ok) {
+        throw new Error(apiError(payload, fallback));
+      }
+      return payload;
+    });
+  }
+
   function setStatus(text, isError) {
     var node = document.getElementById("aj-ic-status");
     if (!node) {
@@ -103,12 +120,7 @@
     }
     fetch("/api/session/import-center/snapshot", { headers: authHeaders() })
       .then(function (response) {
-        return response.json().then(function (payload) {
-          if (!response.ok) {
-            throw new Error(apiError(payload, "تعذر الملخص."));
-          }
-          return payload;
-        });
+        return readJson(response, "تعذر الملخص.");
       })
       .then(function (payload) {
         host.innerHTML = liveReport(payload);
@@ -315,12 +327,7 @@
       headers: authHeaders(),
       body: body
     }).then(function (response) {
-      return response.json().then(function (payload) {
-        if (!response.ok) {
-          throw new Error(apiError(payload, "تعذر التحليل."));
-        }
-        return payload;
-      });
+      return readJson(response, "تعذر التحليل.");
     }).then(function (payload) {
       tokens = ((payload.tokens && payload.tokens.length)
         ? payload.tokens.slice()
@@ -344,12 +351,7 @@
       headers: jsonHeaders(),
       body: JSON.stringify({ token: tokens[0], tokens: tokens })
     }).then(function (response) {
-      return response.json().then(function (payload) {
-        if (!response.ok) {
-          throw new Error(apiError(payload, "تعذر الإدراج."));
-        }
-        return payload;
-      });
+      return readJson(response, "تعذر الإدراج.");
     }).then(function (payload) {
       tokens = [];
       var commitBtn = document.getElementById("aj-ic-commit");
@@ -405,12 +407,7 @@
           national_id: btn.getAttribute("data-ic-nid") || ""
         })
       }).then(function (response) {
-        return response.json().then(function (payload) {
-          if (!response.ok) {
-            throw new Error(apiError(payload, "تعذر التعيين."));
-          }
-          return payload;
-        });
+        return readJson(response, "تعذر التعيين.");
       }).then(function (payload) {
         if (lastPayload) {
           lastPayload.match_report = payload.match_report || lastPayload.match_report;
