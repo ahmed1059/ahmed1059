@@ -93,6 +93,10 @@
   border-radius: 10px;
   padding: 12px 14px;
   margin: 0 0 14px;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
 }
 
 #view-nafes .aj-nafs-list ul {
@@ -117,6 +121,9 @@
   border: 1px solid #c9d7d3;
   padding: 8px 10px;
   text-align: right;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 #view-nafes .aj-nafs-table th {
@@ -146,6 +153,44 @@
   #view-nafes .aj-nafs-summary,
   #view-nafes .aj-nafs-domains {
     grid-template-columns: 1fr;
+  }
+}
+
+@media screen and (max-width: 820px) {
+  #view-nafes .aj-nafs-table,
+  #view-nafes .tpl-data-table {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  #view-nafes .tpl-data-table th,
+  #view-nafes .tpl-data-table td {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #view-nafes .aj-nafs-stem,
+  #view-nafes .aj-nafs-choices,
+  #view-nafes .aj-nafs-choices li,
+  #view-nafes .aj-nafs-why,
+  #view-nafes .aj-nafs-q {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  #view-nafes .math-atom,
+  #view-nafes .math-atom sup,
+  #view-nafes .aj-nafs-stem sup,
+  #view-nafes .aj-nafs-choices sup {
+    overflow: visible;
+    white-space: nowrap;
+  }
+
+  #view-nafes .aj-nafs-choices li {
+    flex-wrap: wrap;
+    min-width: 0;
   }
 }
 

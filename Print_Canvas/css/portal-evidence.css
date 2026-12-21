@@ -48,6 +48,9 @@ body.portal-evidence-page .login-actions-triple .btn-unified-secondary {
 
 body.portal-evidence-page .pev-table-wrap {
     overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
 }
 
 body.portal-evidence-page .pev-table {
@@ -65,6 +68,7 @@ body.portal-evidence-page .pev-table td {
     border-bottom: 1px solid #e2e8e6;
     text-align: right;
     vertical-align: middle;
+    overflow: visible;
 }
 
 body.portal-evidence-page .pev-date-cell {
@@ -98,4 +102,123 @@ body.portal-evidence-page .pev-id-cell {
     font-family: ui-monospace, monospace;
     direction: ltr;
     white-space: nowrap;
+    overflow: visible;
+}
+
+body.portal-evidence-page .pev-privacy-note {
+    margin: 10px 0 0;
+    color: #5c675f;
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: normal;
+    overflow: visible;
+}
+
+@media screen and (max-width: 820px) {
+    html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
+
+    body.portal-evidence-page .opening-stage {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    body.portal-evidence-page .login-identity {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        padding-inline: max(16px, env(safe-area-inset-right, 0px), env(safe-area-inset-left, 0px));
+    }
+
+    body.portal-evidence-page .login-identity-logo {
+        order: -1;
+        justify-self: center;
+    }
+
+    body.portal-evidence-page .login-identity-home {
+        justify-self: center;
+    }
+
+    body.portal-evidence-page .login-identity-lines {
+        justify-self: center;
+        text-align: center;
+        overflow: visible;
+        white-space: normal;
+    }
+
+    body.portal-evidence-page .login-board.wash-board {
+        align-items: flex-start;
+        padding: 16px max(12px, env(safe-area-inset-left, 0px)) 28px max(12px, env(safe-area-inset-right, 0px));
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    body.portal-evidence-page .login-sheet-wide {
+        width: min(920px, 100%);
+        min-width: 0;
+        max-width: 100%;
+        margin: 8px auto 24px;
+    }
+
+    body.portal-evidence-page .login-card {
+        min-width: 0;
+        max-width: 100%;
+        padding: 20px 14px 18px;
+        overflow: visible;
+    }
+
+    body.portal-evidence-page .login-card input,
+    body.portal-evidence-page .login-card select {
+        font-size: 16px;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    body.portal-evidence-page .login-card input[type="file"] {
+        height: auto;
+        min-height: 48px;
+        padding: 10px 12px;
+        white-space: normal;
+    }
+
+    body.portal-evidence-page .login-actions-row,
+    body.portal-evidence-page .login-actions-triple {
+        grid-template-columns: 1fr;
+    }
+
+    body.portal-evidence-page .login-card .btn-unified-primary,
+    body.portal-evidence-page .login-card .btn-unified-secondary {
+        min-height: 48px;
+        height: auto;
+        padding: 10px 12px;
+        white-space: normal;
+    }
+
+    body.portal-evidence-page .gate-lead,
+    body.portal-evidence-page .field-help,
+    body.portal-evidence-page .login-message,
+    body.portal-evidence-page .pev-privacy-note {
+        white-space: normal;
+        overflow: visible;
+        overflow-wrap: anywhere;
+    }
+
+    body.portal-evidence-page .pev-date-cell,
+    body.portal-evidence-page .pev-date,
+    body.portal-evidence-page .pev-date-part,
+    body.portal-evidence-page .pev-actions-cell,
+    body.portal-evidence-page .pev-id-cell {
+        white-space: nowrap;
+        overflow: visible;
+    }
+}
+
+@media screen and (min-width: 600px) and (max-width: 820px) {
+    body.portal-evidence-page .login-actions-row {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+
+    body.portal-evidence-page .login-actions-triple {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }

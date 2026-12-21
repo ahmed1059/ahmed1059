@@ -1,0 +1,13 @@
+{
+  "enabled": false,
+  "deploy": false,
+  "title": "إطلاق مقيّد للمملكة",
+  "https_required": true,
+  "isolated_env": true,
+  "asgi_load_diag": false,
+  "portal_evidence_store": "",
+  "privacy_notice_visible": true,
+  "forbidden_db": "School_Data/school_1059.db",
+  "forbidden_port": 8060,
+  "note": "قالب فقط. لا يُنشر ولا يُفعَّل بنسخه هنا. HTTPS إلزامي للزائر. متغيرات البيئة معزولة. ASGI_LOAD_DIAG مطفأ للزائر. مجلد الشواهد فارغ فيبقى التخزين مطفأ."
+}

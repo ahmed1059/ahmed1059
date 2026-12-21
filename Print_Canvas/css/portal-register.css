@@ -40,6 +40,9 @@ body.portal-register-page .login-card label {
 
 body.portal-register-page .reg-table-wrap {
     overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
 }
 
 body.portal-register-page .reg-table {
@@ -57,6 +60,7 @@ body.portal-register-page .reg-table td {
     border-bottom: 1px solid #e2e8e6;
     text-align: right;
     vertical-align: middle;
+    overflow: visible;
 }
 
 body.portal-register-page .reg-table .reg-date-cell {
@@ -144,14 +148,18 @@ body.portal-register-page .reg-checks {
 
 body.portal-register-page .reg-check {
     display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
+    flex: 1 1 auto;
+    align-items: flex-start;
     gap: 8px;
     margin: 10px 0 0;
+    max-width: 100%;
     color: #5c675f;
     font-size: 13px;
     font-weight: 700;
-    white-space: nowrap;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
 }
 
 body.portal-register-page .reg-check input {
@@ -187,5 +195,138 @@ body.portal-register-page .reg-map-note {
 @media (max-width: 390px) {
     body.portal-register-page .login-actions-row {
         grid-template-columns: 1fr;
+    }
+}
+
+/* جوّال ولوح: التفاف النص المطلوب بلا قص، والتاريخ المزدوج يبقى سطراً واحداً. */
+@media screen and (max-width: 820px) {
+    html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
+
+    body.portal-register-page .opening-stage {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    body.portal-register-page .login-identity {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        padding-inline: max(16px, env(safe-area-inset-right, 0px), env(safe-area-inset-left, 0px));
+    }
+
+    body.portal-register-page .login-identity-logo {
+        order: -1;
+        justify-self: center;
+    }
+
+    body.portal-register-page .login-identity-home {
+        justify-self: center;
+    }
+
+    body.portal-register-page .login-identity-lines {
+        justify-self: center;
+        text-align: center;
+        overflow: visible;
+        white-space: normal;
+    }
+
+    body.portal-register-page .login-board.wash-board {
+        align-items: flex-start;
+        padding: 16px max(12px, env(safe-area-inset-left, 0px)) 28px max(12px, env(safe-area-inset-right, 0px));
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    body.portal-register-page .login-sheet-wide,
+    body.portal-register-page .login-sheet-admin {
+        width: min(920px, 100%);
+        min-width: 0;
+        max-width: 100%;
+        margin: 8px auto 24px;
+    }
+
+    body.portal-register-page .login-card {
+        min-width: 0;
+        max-width: 100%;
+        padding: 20px 14px 18px;
+        overflow: visible;
+    }
+
+    body.portal-register-page .login-card input,
+    body.portal-register-page .login-card select {
+        font-size: 16px;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    body.portal-register-page .login-card input[type="file"] {
+        height: auto;
+        min-height: 48px;
+        padding: 10px 12px;
+        white-space: normal;
+    }
+
+    body.portal-register-page .portal-gate-tabs {
+        grid-template-columns: 1fr;
+    }
+
+    body.portal-register-page .portal-gate-tab {
+        min-height: 44px;
+        white-space: normal;
+        overflow: visible;
+    }
+
+    body.portal-register-page .login-actions-row {
+        grid-template-columns: 1fr;
+    }
+
+    body.portal-register-page .login-card .btn-unified-primary,
+    body.portal-register-page .login-card .btn-unified-secondary {
+        min-height: 48px;
+        height: auto;
+        padding: 10px 12px;
+        white-space: normal;
+    }
+
+    body.portal-register-page .login-badge {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        border-radius: 12px;
+        overflow: visible;
+    }
+
+    body.portal-register-page .reg-privacy-note,
+    body.portal-register-page .reg-map-note,
+    body.portal-register-page .gate-lead,
+    body.portal-register-page .field-help,
+    body.portal-register-page .login-message {
+        white-space: normal;
+        overflow: visible;
+        overflow-wrap: anywhere;
+    }
+
+    body.portal-register-page .reg-table .reg-handle-cell {
+        white-space: normal;
+        overflow: visible;
+        overflow-wrap: anywhere;
+    }
+
+    body.portal-register-page .reg-table .reg-date-cell,
+    body.portal-register-page .reg-table .reg-date,
+    body.portal-register-page .reg-table .reg-date-part,
+    body.portal-register-page .reg-table .reg-actions-cell {
+        white-space: nowrap;
+        overflow: visible;
+    }
+}
+
+@media screen and (min-width: 600px) and (max-width: 820px) {
+    body.portal-register-page .portal-gate-tabs {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    body.portal-register-page .login-actions-row {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     }
 }
