@@ -1,0 +1,101 @@
+/* شاشات بوابة الشواهد المعزولة — لا تلمس قالب الوثيقة الرسمية. */
+
+body.portal-evidence-page .login-board.wash-board {
+    align-items: flex-start;
+    overflow: auto;
+}
+
+body.portal-evidence-page .login-sheet-wide {
+    width: min(920px, 100%);
+    margin: 12px auto 32px;
+}
+
+body.portal-evidence-page .login-card .btn-unified-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
+body.portal-evidence-page .pev-group {
+    margin-top: 22px;
+}
+
+body.portal-evidence-page .pev-group h3 {
+    margin: 0 0 8px;
+    color: #0b5e56;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+body.portal-evidence-page .login-card label {
+    color: #5c675f;
+    font-size: 13px;
+}
+
+body.portal-evidence-page .login-actions-triple {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 18px;
+}
+
+body.portal-evidence-page .login-actions-triple .btn-unified-primary,
+body.portal-evidence-page .login-actions-triple .btn-unified-secondary {
+    height: 48px;
+}
+
+body.portal-evidence-page .pev-table-wrap {
+    overflow-x: auto;
+}
+
+body.portal-evidence-page .pev-table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: auto;
+    font-size: 13px;
+}
+
+body.portal-evidence-page .pev-table th,
+body.portal-evidence-page .pev-table td {
+    padding: 10px 8px;
+    border-bottom: 1px solid #e2e8e6;
+    text-align: right;
+    vertical-align: middle;
+}
+
+body.portal-evidence-page .pev-date-cell {
+    min-width: max-content;
+    padding-inline-end: 28px;
+    padding-inline-start: 12px;
+    white-space: nowrap;
+}
+
+body.portal-evidence-page .pev-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    white-space: nowrap;
+    unicode-bidi: isolate;
+}
+
+body.portal-evidence-page .pev-date-part {
+    white-space: nowrap;
+}
+
+body.portal-evidence-page .pev-actions-cell {
+    width: 1%;
+    min-width: max-content;
+    padding-inline-start: 12px;
+    padding-inline-end: 8px;
+    white-space: nowrap;
+}
+
+body.portal-evidence-page .pev-id-cell {
+    font-family: ui-monospace, monospace;
+    direction: ltr;
+    white-space: nowrap;
+}
