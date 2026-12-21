@@ -28,7 +28,7 @@
             <div class="wash-board-sheet login-sheet login-sheet-wide login-sheet-admin">
                 <div class="login-card">
                     <h2>اعتماد طلبات التسجيل</h2>
-                    <p class="gate-lead">للمدير فقط. الرمز يُعرض مرة ولا يُحفظ نصًا. معاينة قبل القبول.</p>
+                    <p class="gate-lead">للمدير فقط. رمز انضمام مشترك للمعلمين ورمز مشترك للطلاب، يُغيّران من هنا متى شاء. التسجيل يبقى معلّقاً حتى الاعتماد اليدوي.</p>
                     <p class="reg-privacy-note">ملاحظة خصوصية: الاعتماد في بيئة معزولة. لا هوية وطنية ولا جوال ولا بريد في هذا السجل، ولا يُنشأ حساب قبل الموافقة.</p>
 
                     <form id="admin-session" autocomplete="off">
@@ -41,14 +41,24 @@
                     </form>
 
                     <section class="reg-group">
-                        <h3>إصدار رمز انضمام</h3>
+                        <h3>رموز الانضمام المشتركة</h3>
+                        <form id="shared-code-form" autocomplete="off">
+                            <label for="shared-teacher">رمز انضمام المعلمين</label>
+                            <input id="shared-teacher" type="text" dir="ltr" maxlength="16" spellcheck="false" autocomplete="off">
+                            <label for="shared-student">رمز انضمام الطلاب</label>
+                            <input id="shared-student" type="text" dir="ltr" maxlength="16" spellcheck="false" autocomplete="off">
+                            <div class="login-actions login-actions-row">
+                                <button class="btn-unified-primary" type="submit">حفظ الرموز</button>
+                                <a class="btn-unified-secondary" href="login.html">العودة</a>
+                            </div>
+                        </form>
+                        <p id="shared-code-status" class="login-badge" hidden></p>
+                    </section>
+
+                    <section class="reg-group">
+                        <h3>إصدار رمز ولي الأمر</h3>
                         <form id="code-form" autocomplete="off">
-                            <label for="code-role">الدور</label>
-                            <select id="code-role">
-                                <option value="student">طالب</option>
-                                <option value="teacher">معلم</option>
-                                <option value="guardian">ولي أمر</option>
-                            </select>
+                            <input type="hidden" id="code-role" value="guardian">
                             <div class="login-actions login-actions-row">
                                 <button class="btn-unified-primary" type="submit">إصدار رمز</button>
                                 <button class="btn-unified-secondary" id="rotate-code" type="button">تدوير الرموز</button>
@@ -92,6 +102,6 @@
             </div>
         </main>
     </div>
-    <script src="js/portal-register-admin.js?v=r6"></script>
+    <script src="js/portal-register-admin.js?v=r7"></script>
 </body>
 </html>

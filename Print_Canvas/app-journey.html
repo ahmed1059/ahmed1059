@@ -1383,6 +1383,20 @@
         <h1>إدارة الحسابات</h1>
         <p class="aj-lede">بريد رسمي فريد أو وسم بديل. الاعتماد يدوي قبل أول دخول برمز تفعيل لمرة واحدة.</p>
         <p class="aj-status" id="aj-accounts-status" role="status"></p>
+        <form class="aj-form" id="aj-join-codes-form" autocomplete="off">
+          <h2 class="aj-group-title">رموز الانضمام المشتركة</h2>
+          <p class="aj-lede">رمز واحد للمعلمين ورمز واحد للطلاب. يُقرآن من الإعدادات أو البيئة، ويغيّرهما المدير متى شاء. التسجيل يبقى معلّقاً حتى الاعتماد اليدوي.</p>
+          <label class="aj-soft-label">رمز انضمام المعلمين
+            <input id="aj-join-teacher" name="teacher_code" type="text" maxlength="16" dir="ltr" spellcheck="false" autocomplete="off">
+          </label>
+          <label class="aj-soft-label">رمز انضمام الطلاب
+            <input id="aj-join-student" name="student_code" type="text" maxlength="16" dir="ltr" spellcheck="false" autocomplete="off">
+          </label>
+          <div class="aj-detail-actions">
+            <button type="submit" class="aj-detail-btn">حفظ رموز الانضمام</button>
+            <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-home">العودة</a>
+          </div>
+        </form>
         <form class="aj-form" id="aj-account-manual" autocomplete="off">
           <label class="aj-soft-label">وسم الدخول لمن لا يملك بريداً رسمياً
             <input id="aj-account-handle" name="handle" type="text" maxlength="40" autocomplete="off" required>
@@ -2040,7 +2054,7 @@
   <script src="js/app-journey-plan-111.js?v=aj175"></script>
   <script src="js/app-journey-env-evidence.js?v=aj136"></script>
   <script src="js/app-journey-pilot-support.js?v=aj1"></script>
-  <script src="js/app-journey-planning.js?v=aj129"></script>
+  <script src="js/app-journey-planning.js?v=aj130"></script>
   <script src="js/app-journey-committees.js?v=aj196"></script>
   <script src="js/app-journey-desk.js?v=aj119"></script>
   <script src="js/app-journey-students-lists.js?v=aj110"></script>

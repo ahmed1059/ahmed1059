@@ -473,7 +473,54 @@
     node.textContent = "رمز التفعيل لمرة واحدة (يُعرض هنا فقط، بلا إرسال بريد أو تلغرام): " + code;
   }
 
+  function loadJoinCodes() {
+    jsonFetch("/api/portal/register/admin/codes", { headers: authHeaders(), cache: "no-store" })
+      .then(function (body) {
+        (body.items || []).forEach(function (item) {
+          var input = document.getElementById(item.role === "teacher" ? "aj-join-teacher" : "aj-join-student");
+          if (input) {
+            input.value = item.code || "";
+          }
+        });
+      })
+      .catch(function (error) {
+        setStatus("aj-accounts-status", error.message, true);
+      });
+  }
+
+  function saveJoinCodes(event) {
+    event.preventDefault();
+    var teacher = String((document.getElementById("aj-join-teacher") || {}).value || "").trim();
+    var student = String((document.getElementById("aj-join-student") || {}).value || "").trim();
+    var jobs = [];
+    if (teacher) {
+      jobs.push(jsonFetch("/api/portal/register/admin/codes", {
+        method: "POST",
+        headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+        body: JSON.stringify({ role: "teacher", code: teacher })
+      }));
+    }
+    if (student) {
+      jobs.push(jsonFetch("/api/portal/register/admin/codes", {
+        method: "POST",
+        headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+        body: JSON.stringify({ role: "student", code: student })
+      }));
+    }
+    if (!jobs.length) {
+      toast("أدخل رمزاً واحداً على الأقل.", "error");
+      return;
+    }
+    Promise.all(jobs).then(function () {
+      toast("حُفظت رموز الانضمام المشتركة.", "success");
+      loadJoinCodes();
+    }).catch(function (error) {
+      toast(error.message, "error");
+    });
+  }
+
   function loadAccounts() {
+    loadJoinCodes();
     jsonFetch("/api/session/accounts", { headers: authHeaders(), cache: "no-store" })
       .then(function (body) {
         var list = document.getElementById("aj-accounts-list");
@@ -773,6 +820,11 @@
     if (manualForm) {
       manualForm.setAttribute("autocomplete", "off");
       manualForm.addEventListener("submit", saveManual);
+    }
+    var joinForm = document.getElementById("aj-join-codes-form");
+    if (joinForm) {
+      joinForm.setAttribute("autocomplete", "off");
+      joinForm.addEventListener("submit", saveJoinCodes);
     }
     var permForm = document.getElementById("aj-perm-form");
     if (permForm) {

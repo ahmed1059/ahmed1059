@@ -279,6 +279,9 @@
       sessionToken = String((input && input.value) || "").trim();
       loadRequests()
         .then(function () {
+          return loadSharedCodes();
+        })
+        .then(function () {
           showMessage("تم التحميل.", true);
         })
         .catch(function (error) {
@@ -287,8 +290,49 @@
     });
   }
 
+  function loadSharedCodes() {
+    return fetch("/api/portal/register/admin/codes", {
+      headers: headers(),
+      cache: "no-store"
+    }).then(function (response) {
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error(detail(body));
+        }
+        return body;
+      });
+    }).then(function (body) {
+      (body.items || []).forEach(function (item) {
+        var input = document.getElementById(item.role === "teacher" ? "shared-teacher" : "shared-student");
+        if (input) {
+          input.value = item.code || "";
+        }
+      });
+    });
+  }
+
+  function saveSharedRole(role, code) {
+    var text = String(code || "").trim();
+    if (!text) {
+      return Promise.resolve(null);
+    }
+    return fetch("/api/portal/register/admin/codes", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ role: role, code: text })
+    }).then(function (response) {
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error(detail(body));
+        }
+        return body;
+      });
+    });
+  }
+
   function issue(rotate) {
-    var role = document.getElementById("code-role").value;
+    var roleNode = document.getElementById("code-role");
+    var role = roleNode ? roleNode.value : "guardian";
     var url = rotate ? "/api/portal/register/admin/codes/rotate" : "/api/portal/register/admin/codes";
     return fetch(url, {
       method: "POST",
@@ -308,7 +352,7 @@
         if (badge) {
           badge.hidden = false;
           badge.textContent =
-            "الرمز لمرة واحدة: " +
+            "رمز ولي الأمر لمرة واحدة: " +
             body.code +
             " — ينتهي بعد " +
             (body.ttl_minutes_ar || toEastern(body.ttl_minutes)) +
@@ -334,6 +378,30 @@
       issue(true).catch(function (error) {
         showMessage(error.message || "تعذر التدوير.", false);
       });
+    });
+  }
+
+  var sharedForm = document.getElementById("shared-code-form");
+  if (sharedForm) {
+    sharedForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var teacher = document.getElementById("shared-teacher");
+      var student = document.getElementById("shared-student");
+      Promise.all([
+        saveSharedRole("teacher", teacher && teacher.value),
+        saveSharedRole("student", student && student.value)
+      ])
+        .then(function () {
+          var badge = document.getElementById("shared-code-status");
+          if (badge) {
+            badge.hidden = false;
+            badge.textContent = "حُفظت رموز الانضمام المشتركة.";
+          }
+          showMessage("حُفظت رموز الانضمام.", true);
+        })
+        .catch(function (error) {
+          showMessage(error.message || "تعذر حفظ الرموز.", false);
+        });
     });
   }
 

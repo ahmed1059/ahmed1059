@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -53,6 +54,15 @@ STATUS_AR = {
 }
 ROLES = ("student", "teacher", "guardian")
 ROLE_AR = {"student": "طالب", "teacher": "معلم", "guardian": "ولي أمر"}
+SHARED_ROLES = ("student", "teacher")
+SHARED_ENV = {
+    "student": "PORTAL_JOIN_CODE_STUDENT",
+    "teacher": "PORTAL_JOIN_CODE_TEACHER",
+}
+SHARED_DEFAULT = "saad2028"
+SHARED_MIN = 4
+SHARED_MAX = 16
+SHARED_CODE_RE = re.compile(r"^[A-Z0-9\-]+$")
 
 # صفوف مغلقة من هيكل المدرسة في المستودع (students-registry + زيارات 1–4). بلا اختراع طلاب.
 GRADES = ("الأول متوسط", "الثاني متوسط", "الثالث متوسط")
@@ -156,6 +166,14 @@ CREATE TABLE IF NOT EXISTS portal_join_codes (
 );
 CREATE INDEX IF NOT EXISTS ix_portal_join_codes_role ON portal_join_codes(role, expires_at);
 
+CREATE TABLE IF NOT EXISTS portal_join_settings (
+    role TEXT PRIMARY KEY,
+    code_hash TEXT NOT NULL,
+    code_plain TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    updater_hash TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS portal_registration_requests (
     receipt TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
@@ -245,6 +263,93 @@ def _hash_text(prefix: str, value: str) -> str:
 
 def hash_join_code(code: str) -> str:
     return _hash_text(CODE_PREFIX, western_digits(code).strip().upper())
+
+
+def normalize_join_code(code: Any) -> str:
+    return western_digits(code or "").strip().upper()
+
+
+def shared_code_env_name(role: str) -> str:
+    return SHARED_ENV.get(str(role or "").strip(), "")
+
+
+def _plain_is_simple(code: str) -> bool:
+    text = normalize_join_code(code)
+    if not (SHARED_MIN <= len(text) <= SHARED_MAX):
+        return False
+    return bool(SHARED_CODE_RE.fullmatch(text))
+
+
+def _hashes_match(left: str, right: str) -> bool:
+    a = str(left or "")
+    b = str(right or "")
+    if not a or not b:
+        return False
+    return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
+
+
+def _env_shared_plain(role: str) -> str:
+    name = shared_code_env_name(role)
+    if not name:
+        return ""
+    plain = normalize_join_code(os.environ.get(name) or "")
+    return plain if _plain_is_simple(plain) else ""
+
+
+def _effective_shared(connection: sqlite3.Connection, role: str) -> dict[str, str] | None:
+    row = connection.execute(
+        "SELECT code_hash, code_plain FROM portal_join_settings WHERE role = ? LIMIT 1",
+        (role,),
+    ).fetchone()
+    if row is not None:
+        plain = normalize_join_code(row["code_plain"] or "")
+        digest = str(row["code_hash"] or "")
+        if plain and _plain_is_simple(plain):
+            digest = hash_join_code(plain)
+        if digest:
+            return {"plain": plain, "hash": digest, "source": "settings"}
+    env_plain = _env_shared_plain(role)
+    if env_plain:
+        return {"plain": env_plain, "hash": hash_join_code(env_plain), "source": "env"}
+    default_plain = normalize_join_code(SHARED_DEFAULT)
+    if role in SHARED_ROLES and _plain_is_simple(default_plain):
+        return {"plain": default_plain, "hash": hash_join_code(default_plain), "source": "default"}
+    return None
+
+
+def _store_shared_code(
+    connection: sqlite3.Connection,
+    *,
+    role: str,
+    plaintext: str,
+    admin: dict[str, str],
+) -> dict[str, str]:
+    plain = normalize_join_code(plaintext)
+    if not _plain_is_simple(plain):
+        raise HTTPException(status_code=400, detail="رمز الانضمام المشترك غير صالح.")
+    digest = hash_join_code(plain)
+    now = _iso()
+    connection.execute(
+        """
+        INSERT INTO portal_join_settings(role, code_hash, code_plain, updated_at, updater_hash)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(role) DO UPDATE SET
+            code_hash = excluded.code_hash,
+            code_plain = excluded.code_plain,
+            updated_at = excluded.updated_at,
+            updater_hash = excluded.updater_hash
+        """,
+        (role, digest, plain, now, admin.get("actor_hash") or ""),
+    )
+    _audit(
+        connection,
+        receipt="",
+        action="shared_code_set",
+        actor_kind="admin",
+        actor_hash=admin.get("actor_hash") or "",
+        detail={"role": role, "source": "settings"},
+    )
+    return {"plain": plain, "hash": digest, "source": "settings"}
 
 
 def hash_actor(value: str) -> str:
@@ -648,6 +753,16 @@ def _consume_code(connection: sqlite3.Connection, code: str, role: str) -> int:
     return int(row["id"])
 
 
+def _accept_join_code(connection: sqlite3.Connection, code: str, role: str) -> int:
+    """رمز مشترك للمعلم/الطالب بلا استهلاك. ولي الأمر يبقى رمزاً لمرة واحدة."""
+    if role in SHARED_ROLES:
+        current = _effective_shared(connection, role)
+        if current is None or not _hashes_match(hash_join_code(code), current["hash"]):
+            raise HTTPException(status_code=400, detail=BAD_CODE)
+        return 0
+    return _consume_code(connection, code, role)
+
+
 def _insert_request(
     connection: sqlite3.Connection,
     *,
@@ -710,7 +825,7 @@ def _register(
     try:
         _guard_throttle(connection, throttle)
         try:
-            code_id = _consume_code(connection, join_code, code_role)
+            code_id = _accept_join_code(connection, join_code, code_role)
         except HTTPException as error:
             if error.status_code == 400:
                 _fail_throttle(connection, throttle)
@@ -1050,6 +1165,28 @@ def _admin_mutate(
     return body
 
 
+def _shared_code_item(connection: sqlite3.Connection, role: str) -> dict[str, Any]:
+    current = _effective_shared(connection, role)
+    return {
+        "role": role,
+        "role_ar": ROLE_AR[role],
+        "configured": bool(current),
+        "source": str((current or {}).get("source") or ""),
+        "code": str((current or {}).get("plain") or ""),
+    }
+
+
+@router.get("/api/portal/register/admin/codes")
+def list_join_codes(x_session_token: str = Header(default="")):
+    _require_admin(x_session_token)
+    connection = connect()
+    try:
+        items = [_shared_code_item(connection, role) for role in SHARED_ROLES]
+    finally:
+        connection.close()
+    return {"ok": True, "items": items}
+
+
 @router.post("/api/portal/register/admin/codes")
 def issue_join_code(
     payload: dict[str, Any] = Body(default_factory=dict),
@@ -1060,6 +1197,30 @@ def issue_join_code(
     role = str(payload.get("role") or "").strip()
     if role not in ROLES:
         raise HTTPException(status_code=400, detail="دور الرمز غير مسموح.")
+    if role in SHARED_ROLES:
+        plaintext = normalize_join_code(payload.get("code") or payload.get("join_code") or "")
+        if not plaintext:
+            raise HTTPException(status_code=400, detail="رمز الانضمام المشترك مطلوب.")
+        connection = connect()
+        try:
+            stored = _store_shared_code(connection, role=role, plaintext=plaintext, admin=admin)
+            connection.commit()
+            row = connection.execute(
+                "SELECT code_hash FROM portal_join_settings WHERE role = ?",
+                (role,),
+            ).fetchone()
+            if row and str(row["code_hash"] or "") == plaintext:
+                raise HTTPException(status_code=500, detail="رُفض تخزين سر نصي.")
+        finally:
+            connection.close()
+        return {
+            "ok": True,
+            "role": role,
+            "role_ar": ROLE_AR[role],
+            "configured": True,
+            "source": stored["source"],
+            "code": stored["plain"],
+        }
     try:
         ttl = int(western_digits(payload.get("ttl_minutes") or CODE_TTL_MINUTES))
     except (TypeError, ValueError):
@@ -1148,6 +1309,15 @@ def rotate_join_codes(
     role = str(payload.get("role") or "").strip()
     if role not in ROLES:
         raise HTTPException(status_code=400, detail="دور الرمز غير مسموح.")
+    if role in SHARED_ROLES:
+        issued = issue_join_code(
+            {"role": role, "code": payload.get("code") or payload.get("join_code") or ""},
+            x_session_token,
+        )
+        issued["rotated"] = True
+        issued["revoked_count"] = 1
+        issued["revoked_count_ar"] = to_eastern(1)
+        return issued
     connection = connect()
     try:
         revoked = _revoke_active_codes(connection, role, admin)
