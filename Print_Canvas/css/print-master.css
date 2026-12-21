@@ -825,4 +825,30 @@
     font-size: 8.5pt !important;
     line-height: 1.2 !important;
   }
+
+  body.app-journey.print-master.print-master-landscape.print-official-list .pm-document.aj-nafs-plan-print-doc,
+  body.app-journey.print-master.print-master-landscape.print-official-multi .pm-document.aj-nafs-plan-print-doc {
+    width: 297mm !important;
+    max-width: 297mm !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  body.app-journey.print-master.print-master-landscape .pm-document.aj-nafs-plan-print-doc .pm-stack {
+    min-height: 0 !important;
+  }
+
+  body.app-journey.print-master .pm-document.aj-nafs-plan-print-doc .pm-clearance {
+    height: 0 !important;
+    min-height: 0 !important;
+  }
+
+  body.app-journey.print-master .aj-nafs-plan-table thead {
+    display: table-header-group !important;
+  }
+
+  body.app-journey.print-master .aj-nafs-plan-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
 }
