@@ -36,6 +36,11 @@ FORBIDDEN_FILES = (
 ADMIN_TOKEN = "preg-admin-token"
 STAFF_TOKEN = "preg-staff-token"
 HANDLES = {"student": "طالب-أ", "teacher": "معلم-ب"}
+STUDENT_ENV = "STUENV4X"
+TEACHER_ENV = "TCHENV4X"
+STUDENT_SET = "STUSET5Y"
+TEACHER_SET = "TCHSET5Y"
+STUDENT_NEXT = "STUNXT6Z"
 
 
 def _sha(path: Path) -> str:
@@ -128,7 +133,16 @@ def _seed() -> None:
         connection.close()
 
 
+def _set_shared(role: str, code: str) -> str:
+    payload = preg.issue_join_code({"role": role, "code": code}, x_session_token=ADMIN_TOKEN)
+    if not payload.get("configured"):
+        raise AssertionError("shared join code was not stored")
+    return code
+
+
 def _issue(role: str) -> str:
+    if role in preg.SHARED_ROLES:
+        raise AssertionError("shared roles must use _set_shared")
     payload = preg.issue_join_code({"role": role, "ttl_minutes": 30}, x_session_token=ADMIN_TOKEN)
     code = str(payload.get("code") or "")
     if not code:
@@ -171,7 +185,8 @@ def _code_hashes() -> list[str]:
     connection = preg.connect()
     try:
         rows = connection.execute("SELECT code_hash FROM portal_join_codes").fetchall()
-        return [str(row[0]) for row in rows]
+        shared = connection.execute("SELECT code_hash FROM portal_join_settings").fetchall()
+        return [str(row[0]) for row in rows] + [str(row[0]) for row in shared]
     finally:
         connection.close()
 
@@ -211,6 +226,7 @@ def main() -> int:
         "/api/portal/register/options",
         "/api/portal/register/admin/approve",
         "/api/portal/register/admin/reject",
+        "/api/portal/register/admin/codes",
         "/api/portal/register/admin/codes/rotate",
     ):
         _assert(errors, path in routes, f"missing route {path}")
@@ -245,17 +261,59 @@ def main() -> int:
         ),
     )
 
-    stale_student = _issue("student")
-    rotated = preg.rotate_join_codes({"role": "student"}, x_session_token=ADMIN_TOKEN)
-    _assert(errors, bool(rotated.get("code")), "rotate did not issue code")
+    os.environ["PORTAL_JOIN_CODE_STUDENT"] = STUDENT_ENV
+    os.environ["PORTAL_JOIN_CODE_TEACHER"] = TEACHER_ENV
+    _expect_http(errors, "admin codes without session", 401, lambda: preg.list_join_codes(x_session_token=""))
+    _expect_http(errors, "non-principal codes", 403, lambda: preg.list_join_codes(x_session_token=STAFF_TOKEN))
     _expect_http(
         errors,
-        "rotated code rejected",
+        "shared student without code",
+        400,
+        lambda: preg.issue_join_code({"role": "student"}, x_session_token=ADMIN_TOKEN),
+    )
+    listed_env = preg.list_join_codes(x_session_token=ADMIN_TOKEN)
+    env_items = {str(item.get("role") or ""): item for item in (listed_env.get("items") or [])}
+    _assert(errors, env_items.get("student", {}).get("configured") is True, "env student code not configured")
+    _assert(errors, env_items.get("teacher", {}).get("configured") is True, "env teacher code not configured")
+    _assert(errors, env_items.get("student", {}).get("source") == "env", "student source not env")
+    public_options = json.dumps(preg.register_options(), ensure_ascii=False)
+    for secret in (STUDENT_ENV, TEACHER_ENV, STUDENT_SET, TEACHER_SET, STUDENT_NEXT):
+        _assert(errors, secret not in public_options, "public options leaked join code")
+
+    pending_env = preg.register_student(
+        _request(),
+        {
+            "join_code": STUDENT_ENV,
+            "handle": "طالب-ب",
+            "grade": "الأول متوسط",
+            "class_label": "أ",
+            "guardian_consent": True,
+        },
+    )
+    _assert(errors, pending_env.get("status") == "pending_guardian", "env student not pending")
+    reused_env = preg.register_student(
+        _request(),
+        {
+            "join_code": STUDENT_ENV,
+            "handle": "طالب-ج",
+            "grade": "الثاني متوسط",
+            "class_label": "ب",
+            "guardian_consent": True,
+        },
+    )
+    _assert(errors, reused_env.get("status") == "pending_guardian", "shared env code not reusable")
+    _assert(errors, STUDENT_ENV not in json.dumps(pending_env, ensure_ascii=False), "register leaked join code")
+
+    _set_shared("student", STUDENT_SET)
+    _set_shared("teacher", TEACHER_SET)
+    _expect_http(
+        errors,
+        "replaced env code rejected",
         400,
         lambda: preg.register_student(
             _request(),
             {
-                "join_code": stale_student,
+                "join_code": STUDENT_ENV,
                 "handle": HANDLES["student"],
                 "grade": "الأول متوسط",
                 "class_label": "أ",
@@ -263,15 +321,32 @@ def main() -> int:
             },
         ),
     )
-    student_code = str(rotated.get("code") or "")
+    rotated = preg.rotate_join_codes({"role": "student", "code": STUDENT_NEXT}, x_session_token=ADMIN_TOKEN)
+    _assert(errors, rotated.get("configured") is True, "rotate did not store shared code")
+    _expect_http(
+        errors,
+        "rotated shared code rejected",
+        400,
+        lambda: preg.register_student(
+            _request(),
+            {
+                "join_code": STUDENT_SET,
+                "handle": HANDLES["student"],
+                "grade": "الأول متوسط",
+                "class_label": "أ",
+                "guardian_consent": True,
+            },
+        ),
+    )
+    student_code = STUDENT_NEXT
     guardian_code = _issue("guardian")
-    teacher_code = _issue("teacher")
-    expired_code = _issue("student")
+    teacher_code = TEACHER_SET
+    expired_code = _issue("guardian")
     _expire_code(expired_code)
 
     hashes = _code_hashes()
     for plaintext in (student_code, guardian_code, teacher_code, expired_code):
-        _assert(errors, plaintext not in hashes, "join code stored as plaintext")
+        _assert(errors, plaintext not in hashes, "join code stored as hash column plaintext")
         _assert(errors, preg.hash_join_code(plaintext) in hashes, "join code hash missing")
 
     options = preg.register_options()
@@ -282,24 +357,6 @@ def main() -> int:
     _assert(errors, quality.get("bank_title") == "لجنة التحصيل الدراسي", "quality bank mapping")
     _assert(errors, quality.get("preview_label") == "جودة ← لجنة التحصيل الدراسي", "quality preview mapping")
     _assert(errors, len(options.get("committees") or []) == 4, "invented committee row")
-
-    expired_error = _expect_http(
-        errors,
-        "expired code",
-        400,
-        lambda: preg.register_student(
-            _request(),
-            {
-                "join_code": expired_code,
-                "handle": HANDLES["student"],
-                "grade": "الثالث متوسط",
-                "class_label": "أ",
-                "guardian_consent": True,
-            },
-        ),
-    )
-    if expired_error is not None:
-        _assert(errors, preg.EXPIRED_CODE in str(expired_error.detail), "expired detail")
 
     pending_student = preg.register_student(
         _request(),
@@ -335,6 +392,18 @@ def main() -> int:
     _assert(errors, unknown.get("status") == "unknown", "unknown status")
     _assert(errors, unknown.get("kind") == "", "unknown kind leaked")
     _assert(errors, "items" not in unknown, "public status listed items")
+
+    expired_error = _expect_http(
+        errors,
+        "expired code",
+        400,
+        lambda: preg.confirm_guardian(
+            _request(),
+            {"receipt": student_receipt, "join_code": expired_code},
+        ),
+    )
+    if expired_error is not None:
+        _assert(errors, preg.EXPIRED_CODE in str(expired_error.detail), "expired detail")
 
     guardian = preg.confirm_guardian(
         _request(),
@@ -413,7 +482,7 @@ def main() -> int:
     teacher_ok = preg.activate_request({"receipt": teacher_receipt})
     _assert(errors, teacher_ok.get("ok") is True, "approved teacher activate")
 
-    reject_code = _issue("teacher")
+    reject_code = teacher_code
     reject_reg = preg.register_teacher(
         _request(),
         {
@@ -446,7 +515,7 @@ def main() -> int:
     )
 
     actions = _audit_actions()
-    for needed in ("request", "approve", "reject", "revoke", "guardian_confirm", "committee_promotion"):
+    for needed in ("request", "approve", "reject", "revoke", "guardian_confirm", "committee_promotion", "shared_code_set"):
         _assert(errors, needed in actions, f"audit missing {needed}")
     _assert(errors, actions.count("request") >= 3, "audit request count")
     _assert(errors, actions.count("approve") >= 2, "audit approve count")
@@ -511,9 +580,26 @@ def main() -> int:
     js = (ROOT / "Print_Canvas" / "js" / "portal-register.js").read_text(encoding="utf-8")
     admin_js = (ROOT / "Print_Canvas" / "js" / "portal-register-admin.js").read_text(encoding="utf-8")
     css = (ROOT / "Print_Canvas" / "css" / "portal-register.css").read_text(encoding="utf-8")
+    aj_html = (ROOT / "Print_Canvas" / "app-journey.html").read_text(encoding="utf-8")
+    aj_js = (ROOT / "Print_Canvas" / "js" / "app-journey-planning.js").read_text(encoding="utf-8")
+    api_src = (ROOT / "Core_Engine" / "portal_registration_api.py").read_text(encoding="utf-8")
     for blob, label in ((html, "html"), (admin_html, "admin-html"), (js, "js"), (admin_js, "admin-js"), (css, "css")):
         _assert(errors, "localStorage" not in blob, f"{label} persists in the browser store")
         _assert(errors, "doc-official-header" not in blob, f"{label} uses official header")
+    _assert(errors, "localStorage." not in aj_html and "localStorage[" not in aj_html, "aj-html persists in the browser store")
+    _assert(errors, "localStorage." not in aj_js and "localStorage[" not in aj_js, "aj-js persists in the browser store")
+    _assert(errors, "doc-official-header" not in aj_html and "doc-official-header" not in aj_js, "journey uses official header")
+    _assert(errors, "PORTAL_JOIN_CODE_STUDENT" in api_src and "PORTAL_JOIN_CODE_TEACHER" in api_src, "env names missing")
+    _assert(errors, "portal_join_settings" in api_src, "settings table missing")
+    _assert(errors, 'id="aj-join-codes-form"' in aj_html, "signed-in join form missing")
+    _assert(errors, 'id="aj-join-teacher"' in aj_html and 'id="aj-join-student"' in aj_html, "signed-in join fields missing")
+    _assert(errors, "/api/portal/register/admin/codes" in aj_js, "signed-in join api missing")
+    _assert(errors, 'id="shared-code-form"' in admin_html, "admin shared form missing")
+    _assert(errors, "shared-teacher" in admin_html and "shared-student" in admin_html, "admin shared fields missing")
+    for secret in (STUDENT_ENV, TEACHER_ENV, STUDENT_SET, TEACHER_SET, STUDENT_NEXT):
+        _assert(errors, secret not in html and secret not in admin_html, "public html contains join code")
+        _assert(errors, secret not in js and secret not in admin_js, "public js contains join code")
+        _assert(errors, secret not in aj_html and secret not in aj_js, "admin journey contains join code")
     _assert(errors, 'dir="rtl"' in html and 'dir="rtl"' in admin_html, "rtl missing")
     _assert(errors, "wash-board" in html, "register missing wash-board")
     _assert(errors, "toEastern" in js and "٠١٢٣٤٥٦٧٨٩" in js, "eastern numerals missing")
