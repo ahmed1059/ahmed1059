@@ -203,6 +203,16 @@ def main() -> int:
     _expect_http(errors, "admin list without session", 401, lambda: preg.list_requests(x_session_token=""))
     _expect_http(errors, "non-principal list", 403, lambda: preg.list_requests(x_session_token=STAFF_TOKEN))
 
+    known_date = preg._display_when("2026-08-30T12:00:00+00:00")
+    _assert(
+        errors,
+        known_date == "١٧ ربيع الأول ١٤٤٨هـ ٣٠ أغسطس ٢٠٢٦م",
+        f"umm al-qura display {known_date!r}",
+    )
+    _assert(errors, preg._display_when("") == "", "empty date invented")
+    _assert(errors, preg._display_when("   ") == "", "blank date invented")
+    _assert(errors, preg._display_when("not-a-date") == "", "invalid date invented")
+
     _expect_http(
         errors,
         "nid payload",
@@ -304,6 +314,20 @@ def main() -> int:
         {"receipt": student_receipt, "join_code": guardian_code},
     )
     _assert(errors, guardian.get("status") == "pending_admin", "student not pending_admin")
+
+    listed = preg.list_requests(x_session_token=ADMIN_TOKEN)
+    listed_items = listed.get("items") or []
+    _assert(errors, bool(listed_items), "admin list empty")
+    shown_date = str(listed_items[0].get("created_at_ar") or "")
+    _assert(errors, "هـ" in shown_date and "م" in shown_date, "created_at_ar missing dual calendars")
+    _assert(errors, "\n" not in shown_date, "created_at_ar wrapped")
+    _assert(errors, ":" not in shown_date, "created_at_ar still clock ISO")
+    _assert(errors, any(ch in shown_date for ch in "٠١٢٣٤٥٦٧٨٩"), "created_at_ar missing eastern digits")
+    _assert(
+        errors,
+        not any("0" <= ch <= "9" for ch in shown_date),
+        "created_at_ar western digits",
+    )
 
     approved_student = preg.approve_request(
         {
@@ -471,6 +495,8 @@ def main() -> int:
     _assert(errors, "student-class" in html and "guardian_consent" in html, "student class/consent missing")
     _assert(errors, "teacher-committees" in html and "privacy_ack" in html, "teacher committees/privacy missing")
     _assert(errors, "preview-panel" in admin_html and "reject-reason" in admin_html, "admin preview missing")
+    _assert(errors, 'createElement("bdi")' in admin_js and 'setAttribute("dir", "rtl")' in admin_js, "date dir missing")
+    _assert(errors, ".reg-date" in css and "unicode-bidi: isolate" in css, "date isolate missing")
 
     app_py = (ROOT / "Core_Engine" / "app.py").read_text(encoding="utf-8")
     _assert(errors, app_py.count('"portal_registration_api"') == 1, "router registration missing or duplicated")

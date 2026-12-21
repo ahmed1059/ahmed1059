@@ -855,11 +855,71 @@ def _request_view(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
+HIJRI_MONTHS = (
+    "محرم",
+    "صفر",
+    "ربيع الأول",
+    "ربيع الآخر",
+    "جمادى الأولى",
+    "جمادى الآخرة",
+    "رجب",
+    "شعبان",
+    "رمضان",
+    "شوال",
+    "ذو القعدة",
+    "ذو الحجة",
+)
+GREGORIAN_MONTHS = (
+    "يناير",
+    "فبراير",
+    "مارس",
+    "أبريل",
+    "مايو",
+    "يونيو",
+    "يوليو",
+    "أغسطس",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر",
+)
+
+
+def _umm_al_qura_hijri(greg: datetime) -> tuple[int, int, int] | None:
+    """أم القرى عبر المحوّل نفسه في calendar_engine. لا يُخترع تاريخ عند الفشل."""
+    converter = None
+    try:
+        from .calendar_engine import Gregorian as converter
+    except Exception:
+        converter = None
+    if converter is None:
+        try:
+            from hijri_converter import Gregorian as converter
+        except Exception:
+            return None
+    try:
+        converted = converter(greg.year, greg.month, greg.day).to_hijri()
+    except Exception:
+        return None
+    return int(converted.day), int(converted.month), int(converted.year)
+
+
 def _display_when(iso: str) -> str:
-    moment = _parse_iso(iso)
-    if not moment:
-        return to_eastern(iso)
-    return to_eastern(moment.strftime("%Y-%m-%d %H:%M"))
+    text = str(iso or "").strip()
+    if not text:
+        return ""
+    moment = _parse_iso(text)
+    if moment is None:
+        return ""
+    hijri = _umm_al_qura_hijri(moment)
+    if hijri is None:
+        return ""
+    day_h, month_h, year_h = hijri
+    if not (1 <= month_h <= 12 and 1 <= moment.month <= 12):
+        return ""
+    hijri_text = f"{day_h} {HIJRI_MONTHS[month_h - 1]} {year_h}هـ"
+    greg_text = f"{moment.day} {GREGORIAN_MONTHS[moment.month - 1]} {moment.year}م"
+    return to_eastern(f"{hijri_text} {greg_text}")
 
 
 def _admin_mutate(

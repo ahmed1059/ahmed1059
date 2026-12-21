@@ -51,6 +51,13 @@ body.portal-register-page .reg-table td {
     text-align: right;
 }
 
+body.portal-register-page .reg-table .reg-date {
+    display: inline-block;
+    direction: rtl;
+    unicode-bidi: isolate;
+    white-space: nowrap;
+}
+
 body.portal-register-page .reg-actions {
     display: flex;
     flex-wrap: wrap;

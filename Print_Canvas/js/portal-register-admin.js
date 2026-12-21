@@ -208,7 +208,13 @@
         cell(item.kind_ar || item.kind);
         cell(item.status_ar || item.status);
         cell(item.handle);
-        cell(item.created_at_ar || item.created_at);
+        var dateTd = document.createElement("td");
+        var dateWrap = document.createElement("bdi");
+        dateWrap.className = "reg-date";
+        dateWrap.setAttribute("dir", "rtl");
+        dateWrap.textContent = item.created_at_ar || "";
+        dateTd.appendChild(dateWrap);
+        tr.appendChild(dateTd);
         var td = document.createElement("td");
         var wrap = document.createElement("div");
         wrap.className = "reg-actions";
