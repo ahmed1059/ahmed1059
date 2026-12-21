@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>بوابة الشواهد — منظومة الخطط المدرسية</title>
+    <link rel="stylesheet" href="css/fonts.css?v=font1">
+    <link rel="stylesheet" href="css/design-system.css">
+    <link rel="stylesheet" href="css/theme-core.css?v=space2">
+    <link rel="stylesheet" href="css/login-opening.css?v=open6">
+    <link rel="stylesheet" href="css/portal-evidence.css?v=e1">
+</head>
+<body class="login-page login-opening portal-evidence-page">
+    <div class="opening-stage">
+        <header class="login-identity">
+            <div class="login-identity-lines">
+                <span>المملكة العربية السعودية</span>
+                <span>وزارة التعليم</span>
+                <span>الإدارة العامة للتعليم بمنطقة المدينة المنورة</span>
+                <span>متوسطة سعد بن الربيع الأنصاري</span>
+            </div>
+            <img class="login-identity-logo" src="/assets/ministry_logo.png" alt="وزارة التعليم">
+            <a class="login-identity-home" href="login.html">الصفحة الرئيسية</a>
+        </header>
+
+        <main class="wash-board login-board" style="--wash-image:url('/assets/login/hero-steps.jpg')">
+            <div class="wash-board-art" aria-hidden="true"></div>
+            <div class="wash-board-sheet login-sheet login-sheet-wide">
+                <div class="login-card">
+                    <h2>بوابة الشواهد</h2>
+                    <p class="gate-lead">بيانات وصفية في السجل، والملف خارج القاعدة. بلا رابط عام دائم.</p>
+                    <p id="evidence-message" class="login-message" role="alert"></p>
+
+                    <form id="session-form" autocomplete="off">
+                        <label for="session-token">رمز الجلسة</label>
+                        <input id="session-token" type="password" dir="ltr" spellcheck="false" autocomplete="off">
+                        <div class="login-actions login-actions-row">
+                            <button class="btn-unified-primary" type="submit">تحميل الخيارات</button>
+                            <a class="btn-unified-secondary" href="login.html">العودة</a>
+                        </div>
+                    </form>
+
+                    <section class="pev-group">
+                        <h3>استرجاع الشواهد</h3>
+                        <form id="search-form" autocomplete="off">
+                            <label for="search-year">العام الدراسي</label>
+                            <select id="search-year" required></select>
+                            <label for="search-committee">اللجنة</label>
+                            <select id="search-committee"></select>
+                            <label for="search-standard">المعيار أو المؤشر</label>
+                            <select id="search-standard"></select>
+                            <label for="search-slot">الصف أو النشاط</label>
+                            <select id="search-slot"></select>
+                            <label for="search-id">معرّف الشاهد</label>
+                            <input id="search-id" type="text" dir="ltr" spellcheck="false">
+                            <div class="login-actions login-actions-row">
+                                <button class="btn-unified-primary" type="submit">عرض</button>
+                                <a class="btn-unified-secondary" href="login.html">العودة</a>
+                            </div>
+                        </form>
+                        <p id="results-count" class="gate-lead"></p>
+                        <div class="pev-table-wrap">
+                            <table class="pev-table">
+                                <thead>
+                                    <tr>
+                                        <th>المعرّف</th>
+                                        <th>اللجنة</th>
+                                        <th>المعيار</th>
+                                        <th>الصف أو النشاط</th>
+                                        <th>الحالة</th>
+                                        <th>التاريخ</th>
+                                        <th>إجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="results-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section class="pev-group">
+                        <h3>حفظ شاهد</h3>
+                        <form id="save-form" autocomplete="off">
+                            <label for="save-year">العام الدراسي</label>
+                            <select id="save-year" required></select>
+                            <label for="save-committee">اللجنة</label>
+                            <select id="save-committee"></select>
+                            <label for="save-standard">المعيار أو المؤشر</label>
+                            <select id="save-standard"></select>
+                            <label for="save-slot">الصف أو النشاط</label>
+                            <select id="save-slot"></select>
+                            <label for="save-status">الحالة</label>
+                            <select id="save-status"></select>
+                            <label for="save-file">الملف</label>
+                            <input id="save-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf">
+                            <p class="field-help">صور شائعة أو PDF فقط. يُضغط الملف وتُنزع بيانات الصورة غير اللازمة قبل الحفظ.</p>
+                            <div class="login-actions login-actions-triple">
+                                <button class="btn-unified-primary" type="submit">حفظ</button>
+                                <button class="btn-unified-secondary" id="save-cancel" type="button">إلغاء</button>
+                                <a class="btn-unified-secondary" href="login.html">العودة</a>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="js/portal-evidence.js?v=e1"></script>
+</body>
+</html>

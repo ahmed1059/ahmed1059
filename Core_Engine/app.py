@@ -815,6 +815,7 @@ for _router_module in (
     "beneficiary_satisfaction",
     "trial_admin_api",
     "portal_registration_api",
+    "portal_evidence_api",
 ):
     _include_optional_router(_router_module)
 
