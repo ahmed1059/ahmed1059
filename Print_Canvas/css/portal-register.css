@@ -47,7 +47,7 @@ body.portal-register-page .reg-table-wrap {
 
 body.portal-register-page .reg-table {
     width: max-content;
-    min-width: 100%;
+    min-width: max-content;
     border-collapse: separate;
     border-spacing: 0;
     table-layout: auto;
@@ -64,10 +64,13 @@ body.portal-register-page .reg-table td {
 }
 
 body.portal-register-page .reg-table .reg-date-cell {
+    width: max-content;
     min-width: max-content;
     padding-inline-end: 28px;
     padding-inline-start: 12px;
     white-space: nowrap;
+    overflow: visible;
+    overflow-wrap: normal;
 }
 
 body.portal-register-page .reg-table .reg-actions-cell {
@@ -83,18 +86,22 @@ body.portal-register-page .reg-table .reg-handle-cell {
 }
 
 body.portal-register-page .reg-table .reg-date {
-    display: inline-flex;
-    flex-flow: row nowrap;
-    align-items: baseline;
-    gap: 0.65em;
+    display: inline-block;
+    width: max-content;
+    min-width: max-content;
+    max-width: none;
     direction: rtl;
     unicode-bidi: isolate;
     white-space: nowrap;
+    overflow: visible;
+    overflow-wrap: normal;
 }
 
 body.portal-register-page .reg-table .reg-date-part {
-    display: inline-block;
-    flex: 0 0 auto;
+    display: inline;
+    width: auto;
+    min-width: 0;
+    max-width: none;
     direction: rtl;
     unicode-bidi: isolate;
     white-space: nowrap;
@@ -162,9 +169,25 @@ body.portal-register-page .reg-check {
     line-height: 1.6;
 }
 
-body.portal-register-page .reg-check input {
+body.portal-register-page .reg-checks .reg-check {
+    flex: 0 0 auto;
+    align-items: center;
+    max-width: none;
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+
+body.login-opening.portal-register-page .login-card .reg-check input[type="checkbox"] {
+    box-sizing: border-box;
     width: 18px;
     height: 18px;
+    min-width: 18px;
+    max-width: 18px;
+    padding: 0;
+    margin: 0;
+    flex: 0 0 18px;
+    align-self: center;
+    border-radius: 4px;
 }
 
 body.portal-register-page .field-help {
@@ -253,11 +276,26 @@ body.portal-register-page .reg-map-note {
         overflow: visible;
     }
 
-    body.portal-register-page .login-card input,
+    body.portal-register-page .login-card input:not([type="checkbox"]),
     body.portal-register-page .login-card select {
         font-size: 16px;
         max-width: 100%;
         min-width: 0;
+    }
+
+    body.login-opening.portal-register-page .login-card .reg-check input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        min-width: 18px;
+        max-width: 18px;
+        padding: 0;
+        flex: 0 0 18px;
+    }
+
+    body.portal-register-page .reg-checks .reg-check {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        overflow-wrap: normal;
     }
 
     body.portal-register-page .login-card input[type="file"] {
