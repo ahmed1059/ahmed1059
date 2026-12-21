@@ -260,7 +260,7 @@
       event.preventDefault();
       var consent = document.getElementById("account-consent");
       postJson("/api/accounts/register", {
-        official_email: westernDigits(document.getElementById("account-email").value || "").trim(),
+        official_email: String(document.getElementById("account-email").value || "").trim(),
         consent: !!(consent && consent.checked)
       })
         .then(function (result) {

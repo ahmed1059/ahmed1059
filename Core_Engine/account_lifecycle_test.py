@@ -125,6 +125,12 @@ def main() -> int:
     errors: list[str] = []
     before = {path: _sha(ROOT / path) for path in FORBIDDEN_FILES if (ROOT / path).is_file()}
     _assert(errors, not LIVE.samefile(TEMP_DB) if LIVE.is_file() else True, "temp db is live db")
+    os.environ["OWNER_NATIONAL_ID"] = "1008379958"
+    os.environ["OWNER_ADMIN_PASSWORD"] = "OwnerStable99x"
+    os.environ["OWNER_OFFICIAL_EMAIL"] = "principal.bound@moe.gov.sa"
+    os.environ["PORTAL_HMAC_SECRET"] = "hmac-isolated-principal-login-32x"
+    os.environ["PORTAL_ALLOW_LOCAL_SECRET"] = "1"
+    os.environ.pop("PORTAL_EVIDENCE_STORE", None)
     _seed()
 
     denied = None
@@ -231,6 +237,33 @@ def main() -> int:
     )
     _assert(errors, later.get("ok") is True and later.get("must_set_password") is False, "email login after set failed")
 
+    from Core_Engine.access import login as access_login, session_user
+
+    owner_nid_login = acc.login_account(
+        _request("/api/accounts/login"),
+        {"login_id": "١٠٠٨٣٧٩٩٥٨", "password": "OwnerStable99x"},
+    )
+    _assert(errors, bool(owner_nid_login.get("token")), "principal transitional nid login failed")
+    _assert(errors, str(owner_nid_login.get("role") or "").startswith("مدير"), "principal role missing after nid login")
+    _assert(errors, "OwnerStable99x" not in json.dumps(owner_nid_login, ensure_ascii=False), "password leaked in nid login")
+    _assert(errors, "principal.bound@moe.gov.sa" not in json.dumps(owner_nid_login, ensure_ascii=False), "email leaked in nid login")
+    refreshed = session_user(str(owner_nid_login.get("token") or ""))
+    _assert(errors, bool(refreshed) and str(refreshed.get("id") or "") == "1008379958", "session did not survive token reuse")
+
+    owner_email_login = acc.login_account(
+        _request("/api/accounts/login"),
+        {"login_id": "principal.bound@moe.gov.sa", "password": "OwnerStable99x"},
+    )
+    _assert(errors, bool(owner_email_login.get("token")), "principal bound-email login failed")
+    _assert(errors, str(owner_email_login.get("role") or "").startswith("مدير"), "principal role missing after email login")
+    _assert(errors, acc.owner_email_is_bound() is True, "bound official email flag false")
+    _assert(errors, "principal.bound@moe.gov.sa" not in json.dumps(owner_email_login, ensure_ascii=False), "email leaked in email login")
+
+    direct = access_login("1008379958", "OwnerStable99x")
+    _assert(errors, bool(direct and direct.get("token")), "direct /api/login path failed")
+    relogin = access_login("1008379958", "OwnerStable99x")
+    _assert(errors, bool(relogin and relogin.get("token")), "logout/login reuse failed")
+
     dup = None
     try:
         acc.register_account(
@@ -288,6 +321,9 @@ def main() -> int:
         _assert(errors, "doc-official-header" not in blob, f"{label} uses official header")
     _assert(errors, 'id="account-form"' in html and "consent" in html, "account form/consent missing")
     _assert(errors, "national_id" not in html.split("account-form")[1].split("</form>")[0] if "account-form" in html else False, "account form asks nid")
+    _assert(errors, 'id="national-id"' not in html, "register page mixed national-id")
+    _assert(errors, 'id="account-email"' not in login_html, "login page mixed account-email")
+    _assert(errors, "OWNER_ADMIN_PASSWORD" not in html and "OWNER_ADMIN_PASSWORD" not in login_html, "secret name in public html")
     _assert(errors, "/api/accounts/register" in js, "register endpoint missing in js")
     _assert(errors, "account-login-form" in login_html and "account-login-id" in login_html, "email login missing on login page")
     _assert(errors, login_html.find("account-login-form") < login_html.find("national-id"), "Madrasati email is not the primary login")
@@ -300,6 +336,11 @@ def main() -> int:
     login_js = (ROOT / "Print_Canvas" / "js" / "account-login.js").read_text(encoding="utf-8")
     _assert(errors, "/api/accounts/register" in login_js, "login register post missing")
     _assert(errors, "password" in login_js and "loginId" in login_js, "login client missing password check")
+    _assert(errors, 'getElementById("national-id")' not in login_js, "staff login reads national-id")
+    _assert(errors, 'getElementById("account-email")' not in login_js, "staff login reads account-email")
+    _assert(errors, '"/api/login"' in login_js, "transitional nid path missing in staff form")
+    mask_js = (ROOT / "Print_Canvas" / "js" / "national-id-mask.js").read_text(encoding="utf-8")
+    _assert(errors, "account-email" in mask_js, "mask does not skip account-email")
     _assert(errors, "aj-account-manual" in aj_html and "وسم" in aj_html, "manual add form missing")
     _assert(errors, "/api/accounts/admin/manual" in aj_js, "manual add api missing")
     _assert(errors, "login_id" in aj_js and "status_ar" in aj_js, "account cards not using login id")

@@ -21,6 +21,42 @@
     node.style.color = ok ? "#0b5e56" : "#8a1f1f";
   }
 
+  function westernDigits(value) {
+    var EASTERN = "٠١٢٣٤٥٦٧٨٩";
+    var PERSIAN = "۰۱۲۳۴۵۶۷۸۹";
+    var WESTERN = "0123456789";
+    var text = String(value == null ? "" : value);
+    var out = "";
+    var i;
+    var ch;
+    var idx;
+    for (i = 0; i < text.length; i += 1) {
+      ch = text.charAt(i);
+      idx = EASTERN.indexOf(ch);
+      if (idx >= 0) {
+        out += WESTERN.charAt(idx);
+        continue;
+      }
+      idx = PERSIAN.indexOf(ch);
+      if (idx >= 0) {
+        out += WESTERN.charAt(idx);
+        continue;
+      }
+      out += ch;
+    }
+    return out;
+  }
+
+  function looksLikeNationalId(value) {
+    var digits = westernDigits(value).replace(/\D/g, "");
+    return /^\d{10}$/.test(digits);
+  }
+
+  function readStaffLoginId() {
+    var field = document.getElementById("account-login-id");
+    return String(field && field.value ? field.value : "").trim();
+  }
+
   function enter(user) {
     var person = {
       id: user.id,
@@ -102,7 +138,7 @@
 
   form.addEventListener("submit", function (event) {
     event.preventDefault();
-    var loginId = String(document.getElementById("account-login-id").value || "").trim();
+    var loginId = readStaffLoginId();
     var secret = String(document.getElementById("account-login-secret").value || "");
     var pwdBox = document.getElementById("account-login-password-fields");
     var next = document.getElementById("account-login-new");
@@ -140,9 +176,25 @@
     var payload = looksLikeCode
       ? { login_id: loginId, activation_code: secret.trim().toUpperCase() }
       : { login_id: loginId, password: secret };
+    if (!looksLikeCode && looksLikeNationalId(loginId)) {
+      url = "/api/login";
+      payload = {
+        national_id: westernDigits(loginId).replace(/\D/g, ""),
+        password: secret
+      };
+    }
     post(url, payload)
       .then(function (user) {
         if (user.must_set_password || user.must_change_password) {
+          if (url === "/api/login" && typeof window.showPasswordChange === "function") {
+            window.showPasswordChange({
+              id: user.id,
+              name: user.name || "",
+              roles: user.roles && user.roles.length ? user.roles : [user.role || "منسوب"],
+              token: user.token || ""
+            });
+            return;
+          }
           activateToken = user.token || "";
           if (pwdBox) {
             pwdBox.hidden = false;

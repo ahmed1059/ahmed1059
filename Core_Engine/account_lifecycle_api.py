@@ -319,6 +319,7 @@ def ensure_account_schema(connection: sqlite3.Connection) -> None:
         WHERE login_handle IS NOT NULL AND trim(login_handle) != ''
         """
     )
+    bind_owner_official_email(connection)
 
 
 def _throttle_row(connection: sqlite3.Connection, key: str) -> sqlite3.Row | None:
@@ -423,6 +424,109 @@ def _issue_activation(connection: sqlite3.Connection, account_key: str) -> str:
     # لا تُحفظ الكلمة من الرمز كنص؛ الهاش للرمز فقط حتى يعيّن المستخدم كلمة خاصة.
     _ = hash_password
     return code
+
+
+def bound_owner_official_email() -> str:
+    """بريد مدرستي المربوط لحساب المدير من الأسرار فقط — بلا اختراع قيمة."""
+    from .app_secrets import OWNER_EMAIL_KEYS, read_secret
+
+    email = normalize_email(read_secret(*OWNER_EMAIL_KEYS))
+    if email and EMAIL_RE.fullmatch(email):
+        return email
+    return ""
+
+
+def owner_email_is_bound() -> bool:
+    """هل وُجد بريد مدير مربوط؟ بلا إعادة القيمة."""
+    return bool(bound_owner_official_email())
+
+
+def bind_owner_official_email(connection: sqlite3.Connection) -> None:
+    """يربط البريد الرسمي بحساب المدير إن وُجد السر ولم يُستخدم لشخص آخر."""
+    from .access import env_owner_credentials, owner_nid_valid
+
+    email = bound_owner_official_email()
+    if not email:
+        return
+    identity, _password, _display = env_owner_credentials()
+    if not owner_nid_valid(identity):
+        return
+    try:
+        taken = connection.execute(
+            "SELECT national_id FROM users WHERE lower(trim(COALESCE(official_email,''))) = ? LIMIT 1",
+            (email,),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return
+    if taken is not None and str(taken[0] or "") != identity:
+        return
+    try:
+        connection.execute(
+            """
+            UPDATE users
+            SET official_email = ?
+            WHERE national_id = ?
+              AND (
+                    official_email IS NULL
+                    OR trim(official_email) = ''
+                    OR lower(trim(official_email)) = ?
+                  )
+            """,
+            (email, identity, email),
+        )
+    except sqlite3.OperationalError:
+        return
+
+
+def _login_scan_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """يحذف معرّف الدخول وكلمة المرور من فحص الهوية حتى لا يُرفض المسار الانتقالي."""
+    scan = dict(payload or {})
+    for key in (
+        "login_id",
+        "official_email",
+        "email",
+        "handle",
+        "password",
+        "activation_code",
+        "code",
+    ):
+        scan.pop(key, None)
+    return scan
+
+
+def _transitional_or_bound_login(login_id: str, password: str) -> dict[str, Any] | None:
+    """دخول المدير من السجل الانتقالي أو البريد المربوط عبر access.login — بلا كشف أسرار."""
+    from .access import env_owner_credentials, login as access_login, owner_nid_valid, normalize_national_id
+
+    identity = ""
+    nid = normalize_national_id(login_id)
+    if owner_nid_valid(nid) and re.fullmatch(r"\d{10}", nid):
+        identity = nid
+    else:
+        email = normalize_email(login_id)
+        bound = bound_owner_official_email()
+        env_nid, _password, _display = env_owner_credentials()
+        if email and bound and email == bound and owner_nid_valid(env_nid):
+            identity = env_nid
+    if not identity or not password:
+        return None
+    result = access_login(identity, password)
+    if not result:
+        raise HTTPException(status_code=401, detail=BAD_LOGIN)
+    if result.get("error") == "locked":
+        raise HTTPException(status_code=403, detail=str(result.get("detail") or LOCKED))
+    role = str(result.get("role") or "منسوب")
+    roles = result.get("roles") if isinstance(result.get("roles"), list) else [role]
+    return {
+        "ok": True,
+        "token": str(result.get("token") or ""),
+        "must_change_password": bool(result.get("must_change_password")),
+        "must_set_password": False,
+        "id": str(result.get("id") or identity),
+        "role": role,
+        "roles": [str(item) for item in roles if item] or [role],
+        "name": str(result.get("name") or ""),
+    }
 
 
 def _user_by_login(connection: sqlite3.Connection, login_id: str) -> sqlite3.Row | None:
@@ -783,14 +887,17 @@ def login_account(request: Request, payload: dict[str, Any] = Body(default_facto
     from .access import verify_password
 
     attach_host_gates()
-    reject_public_identity(payload)
     login_id = str(payload.get("login_id") or payload.get("official_email") or payload.get("handle") or "").strip()
     password = str(payload.get("password") or "")
     code = western_digits(payload.get("activation_code") or payload.get("code") or "").strip().upper()
+    reject_public_identity(_login_scan_payload(payload if isinstance(payload, dict) else {}))
     if code and not password:
         return activate_account(request, {"login_id": login_id, "activation_code": code})
     if not login_id or not password:
         raise HTTPException(status_code=400, detail=BAD_LOGIN)
+    bound = _transitional_or_bound_login(login_id, password)
+    if bound is not None:
+        return bound
     connection = connect()
     throttle = _client_key(request) + ":login:" + hashlib.sha256(login_id.lower().encode("utf-8")).hexdigest()[:16]
     try:

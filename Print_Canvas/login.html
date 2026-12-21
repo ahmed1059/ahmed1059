@@ -47,7 +47,7 @@
                     <form id="account-login-form" autocomplete="off">
                         <p class="gate-lead">بريد مدرستي الرسمي هو معرّف الدخول. الحساب يبقى معلّقاً حتى يعتمد المدير، وأول دخول برمز تفعيل ثم كلمة خاصة ليست البريد.</p>
                         <label for="account-login-id">بريد مدرستي الرسمي</label>
-                        <input id="account-login-id" name="login_id" type="text" inputmode="email" dir="ltr" maxlength="120" spellcheck="false" autocomplete="off" placeholder="بريد مدرستي الرسمي">
+                        <input id="account-login-id" name="login_id" type="text" inputmode="email" dir="ltr" maxlength="120" spellcheck="false" autocomplete="off" data-lpignore="true" data-1p-ignore="true" placeholder="بريد مدرستي الرسمي">
                         <label for="account-login-secret">كلمة المرور أو رمز التفعيل لمرة واحدة</label>
                         <input id="account-login-secret" name="account-access-key" class="password-masked" type="text" autocomplete="off" spellcheck="false">
                         <p class="field-help">لا تُستخدم البريد كلمة مرور أولى. بعد الاعتماد يُدخل رمز التفعيل ثم تُعيَّن كلمة خاصة.</p>
@@ -69,7 +69,7 @@
                         <form id="account-register-form" autocomplete="off">
                             <p class="gate-lead">بريد مدرستي الرسمي مع موافقة صريحة. لا دخول قبل اعتماد المدير يدوياً، والبريد ليس كلمة المرور.</p>
                             <label for="account-register-email">بريد مدرستي الرسمي</label>
-                            <input id="account-register-email" name="official_email" type="text" inputmode="email" dir="ltr" maxlength="120" spellcheck="false" autocomplete="off">
+                            <input id="account-register-email" name="official_email" type="text" inputmode="email" dir="ltr" maxlength="120" spellcheck="false" autocomplete="off" data-lpignore="true" data-1p-ignore="true">
                             <label class="reg-check">
                                 <input id="account-register-consent" name="consent" type="checkbox" value="1">
                                 أوافق طوعاً على إنشاء حساب معلّق حتى يعتمد المدير، بلا سجل مدني.
@@ -171,9 +171,9 @@
             </nav>
         </footer>
     </div>
-    <script src="js/national-id-mask.js?v=m1"></script>
+    <script src="js/national-id-mask.js?v=m2"></script>
     <script src="js/login.js?v=open16"></script>
-    <script src="js/account-login.js?v=a4"></script>
+    <script src="js/account-login.js?v=a5"></script>
     <script src="js/portal-login.js?v=p3"></script>
     <script src="js/portal-directory-login.js?v=d3"></script>
 <script src="js/page-nav.js?v=nav1"></script>
