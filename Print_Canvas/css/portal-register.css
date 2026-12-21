@@ -1,0 +1,191 @@
+/* شاشات التسجيل الذاتي المعزولة — لا تلمس قالب الوثيقة الرسمية. */
+
+body.portal-register-page .login-board.wash-board {
+    align-items: flex-start;
+    overflow: auto;
+}
+
+body.portal-register-page .login-sheet-wide {
+    width: min(720px, 100%);
+    margin: 12px auto 32px;
+}
+
+body.portal-register-page .login-sheet-admin {
+    width: min(920px, 100%);
+}
+
+body.portal-register-page .login-card .btn-unified-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
+body.portal-register-page .reg-group {
+    margin-top: 22px;
+}
+
+body.portal-register-page .reg-group h3 {
+    margin: 0 0 8px;
+    color: #0b5e56;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+body.portal-register-page .login-card label {
+    color: #5c675f;
+    font-size: 13px;
+}
+
+body.portal-register-page .reg-table-wrap {
+    overflow-x: auto;
+}
+
+body.portal-register-page .reg-table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: auto;
+    font-size: 13px;
+}
+
+body.portal-register-page .reg-table th,
+body.portal-register-page .reg-table td {
+    padding: 10px 8px;
+    border-bottom: 1px solid #e2e8e6;
+    text-align: right;
+    vertical-align: middle;
+}
+
+body.portal-register-page .reg-table .reg-date-cell {
+    min-width: max-content;
+    padding-inline-end: 28px;
+    padding-inline-start: 12px;
+    white-space: nowrap;
+}
+
+body.portal-register-page .reg-table .reg-actions-cell {
+    width: 1%;
+    min-width: max-content;
+    padding-inline-start: 12px;
+    padding-inline-end: 8px;
+    white-space: nowrap;
+}
+
+body.portal-register-page .reg-table .reg-handle-cell {
+    white-space: nowrap;
+}
+
+body.portal-register-page .reg-table .reg-date {
+    display: inline-flex;
+    flex-flow: row nowrap;
+    align-items: baseline;
+    gap: 0.65em;
+    direction: rtl;
+    unicode-bidi: isolate;
+    white-space: nowrap;
+}
+
+body.portal-register-page .reg-table .reg-date-part {
+    display: inline-block;
+    flex: 0 0 auto;
+    direction: rtl;
+    unicode-bidi: isolate;
+    white-space: nowrap;
+}
+
+body.portal-register-page .reg-actions {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+}
+
+body.portal-register-page .reg-actions button {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid #005a53;
+    background: #ffffff;
+    color: #0b5e56;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+body.portal-register-page .reg-actions button[data-act="approve"] {
+    background: #005a53;
+    color: #ffffff;
+}
+
+body.portal-register-page .reg-set {
+    margin: 14px 0 8px;
+    padding: 8px 10px 4px;
+    border: 1px solid #e2e8e6;
+    border-radius: 12px;
+}
+
+body.portal-register-page .reg-set legend {
+    color: #0b5e56;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+body.portal-register-page .reg-checks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 16px;
+}
+
+body.portal-register-page .reg-check {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 0;
+    color: #5c675f;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+body.portal-register-page .reg-check input {
+    width: 18px;
+    height: 18px;
+}
+
+body.portal-register-page .field-help {
+    margin: 6px 0 0;
+    color: #5c675f;
+    font-size: 12px;
+}
+
+#preview-panel {
+    padding-top: 8px;
+    border-top: 1px solid #e2e8e6;
+    overflow: visible;
+}
+
+#preview-fields {
+    overflow: visible;
+}
+
+body.portal-register-page .reg-privacy-note,
+body.portal-register-page .reg-map-note {
+    margin: 10px 0 0;
+    color: #5c675f;
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: normal;
+}
+
+@media (max-width: 390px) {
+    body.portal-register-page .login-actions-row {
+        grid-template-columns: 1fr;
+    }
+}

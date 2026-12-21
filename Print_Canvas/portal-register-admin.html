@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>اعتماد التسجيل — منظومة الخطط المدرسية</title>
+    <link rel="stylesheet" href="css/fonts.css?v=font1">
+    <link rel="stylesheet" href="css/design-system.css">
+    <link rel="stylesheet" href="css/theme-core.css?v=space2">
+    <link rel="stylesheet" href="css/login-opening.css?v=open6">
+    <link rel="stylesheet" href="css/portal-register.css?v=r6">
+</head>
+<body class="login-page login-opening portal-register-page">
+    <div class="opening-stage">
+        <header class="login-identity">
+            <div class="login-identity-lines">
+                <span>المملكة العربية السعودية</span>
+                <span>وزارة التعليم</span>
+                <span>الإدارة العامة للتعليم بمنطقة المدينة المنورة</span>
+                <span>متوسطة سعد بن الربيع الأنصاري</span>
+            </div>
+            <img class="login-identity-logo" src="/assets/ministry_logo.png" alt="وزارة التعليم">
+            <a class="login-identity-home" href="login.html">الصفحة الرئيسية</a>
+        </header>
+
+        <main class="wash-board login-board" style="--wash-image:url('/assets/login/hero-steps.jpg')">
+            <div class="wash-board-art" aria-hidden="true"></div>
+            <div class="wash-board-sheet login-sheet login-sheet-wide login-sheet-admin">
+                <div class="login-card">
+                    <h2>اعتماد طلبات التسجيل</h2>
+                    <p class="gate-lead">للمدير فقط. الرمز يُعرض مرة ولا يُحفظ نصًا. معاينة قبل القبول.</p>
+
+                    <form id="admin-session" autocomplete="off">
+                        <label for="admin-token">رمز جلسة المدير</label>
+                        <input id="admin-token" type="password" dir="ltr" spellcheck="false" autocomplete="off">
+                        <div class="login-actions login-actions-row">
+                            <button class="btn-unified-primary" type="submit">تحميل الطلبات</button>
+                            <a class="btn-unified-secondary" href="login.html">العودة</a>
+                        </div>
+                    </form>
+
+                    <section class="reg-group">
+                        <h3>إصدار رمز انضمام</h3>
+                        <form id="code-form" autocomplete="off">
+                            <label for="code-role">الدور</label>
+                            <select id="code-role">
+                                <option value="student">طالب</option>
+                                <option value="teacher">معلم</option>
+                                <option value="guardian">ولي أمر</option>
+                            </select>
+                            <div class="login-actions login-actions-row">
+                                <button class="btn-unified-primary" type="submit">إصدار رمز</button>
+                                <button class="btn-unified-secondary" id="rotate-code" type="button">تدوير الرموز</button>
+                            </div>
+                        </form>
+                        <p id="issued-code" class="login-badge" hidden></p>
+                    </section>
+
+                    <section class="reg-group" id="preview-panel" hidden>
+                        <h3>معاينة قبل الاعتماد</h3>
+                        <p id="preview-summary" class="gate-lead"></p>
+                        <div id="preview-fields"></div>
+                        <label for="reject-reason">سبب الرفض المختصر</label>
+                        <input id="reject-reason" type="text" maxlength="80" spellcheck="false">
+                        <div class="login-actions login-actions-row">
+                            <button class="btn-unified-primary" id="preview-approve" type="button">اعتماد بعد التعديل</button>
+                            <button class="btn-unified-secondary" id="preview-reject" type="button">رفض</button>
+                        </div>
+                    </section>
+
+                    <section class="reg-group">
+                        <h3>الطلبات</h3>
+                        <p id="requests-count" class="gate-lead"></p>
+                        <div class="reg-table-wrap">
+                            <table class="reg-table">
+                                <thead>
+                                    <tr>
+                                        <th>النوع</th>
+                                        <th>الحالة</th>
+                                        <th>اللقب</th>
+                                        <th>التاريخ</th>
+                                        <th>إجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="requests-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                    <p id="admin-message" class="login-message" role="alert"></p>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="js/portal-register-admin.js?v=r6"></script>
+</body>
+</html>

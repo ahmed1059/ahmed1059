@@ -814,6 +814,7 @@ for _router_module in (
     "nafs_survey_stats",
     "beneficiary_satisfaction",
     "trial_admin_api",
+    "portal_registration_api",
 ):
     _include_optional_router(_router_module)
 

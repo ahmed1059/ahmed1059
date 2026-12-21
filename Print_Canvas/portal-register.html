@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>التسجيل الذاتي — منظومة الخطط المدرسية</title>
+    <link rel="stylesheet" href="css/fonts.css?v=font1">
+    <link rel="stylesheet" href="css/design-system.css">
+    <link rel="stylesheet" href="css/theme-core.css?v=space2">
+    <link rel="stylesheet" href="css/login-opening.css?v=open6">
+    <link rel="stylesheet" href="css/portal-register.css?v=r6">
+</head>
+<body class="login-page login-opening portal-register-page">
+    <div class="opening-stage">
+        <header class="login-identity">
+            <div class="login-identity-lines">
+                <span>المملكة العربية السعودية</span>
+                <span>وزارة التعليم</span>
+                <span>الإدارة العامة للتعليم بمنطقة المدينة المنورة</span>
+                <span>متوسطة سعد بن الربيع الأنصاري</span>
+            </div>
+            <img class="login-identity-logo" src="/assets/ministry_logo.png" alt="وزارة التعليم">
+            <a class="login-identity-home" href="login.html">الصفحة الرئيسية</a>
+        </header>
+
+        <main class="wash-board login-board" style="--wash-image:url('/assets/login/hero-steps.jpg')">
+            <div class="wash-board-art" aria-hidden="true"></div>
+            <div class="wash-board-sheet login-sheet login-sheet-wide">
+                <div class="login-card portal-gate">
+                    <h2>التسجيل الذاتي</h2>
+                    <p class="gate-lead">رمز انضمام قصير العمر، ثم اعتماد المدير. بلا هوية وطنية.</p>
+                    <p class="reg-privacy-note">ملاحظة خصوصية: يُحفظ الحد الأدنى لاعتماد المدير في بيئة معزولة. لا هوية وطنية ولا جوال ولا بريد، ولا يُنشأ حساب قبل الموافقة.</p>
+                    <div class="portal-gate-tabs" role="tablist" aria-label="نوع التسجيل">
+                        <button type="button" class="portal-gate-tab is-active" role="tab" aria-selected="true" data-gate="student">طالب</button>
+                        <button type="button" class="portal-gate-tab" role="tab" aria-selected="false" data-gate="teacher">معلم</button>
+                        <button type="button" class="portal-gate-tab" role="tab" aria-selected="false" data-gate="status">متابعة الطلب</button>
+                    </div>
+
+                    <form id="student-form" class="portal-gate-panel is-active" data-gate-panel="student" autocomplete="off">
+                        <label for="student-code">رمز انضمام الطالب</label>
+                        <input id="student-code" name="join_code" type="text" dir="ltr" maxlength="16" spellcheck="false">
+                        <label for="student-handle">اللقب الظاهر</label>
+                        <input id="student-handle" name="handle" type="text" maxlength="40" spellcheck="false">
+                        <label for="student-grade">الصف</label>
+                        <select id="student-grade" name="grade" required></select>
+                        <label for="student-class">الفصل</label>
+                        <select id="student-class" name="class_label" required></select>
+                        <label class="reg-check">
+                            <input id="student-consent" name="guardian_consent" type="checkbox" value="1">
+                            أقر بموافقة ولي الأمر على تسجيل قاصر، بلا إرسال هوية أو جوال.
+                        </label>
+                        <div class="login-actions login-actions-row">
+                            <button class="btn-unified-primary" type="submit">إرسال الطلب</button>
+                            <a class="btn-unified-secondary" href="login.html">العودة</a>
+                        </div>
+                    </form>
+
+                    <form id="teacher-form" class="portal-gate-panel" data-gate-panel="teacher" autocomplete="off">
+                        <label for="teacher-code">رمز انضمام المعلم</label>
+                        <input id="teacher-code" name="join_code" type="text" dir="ltr" maxlength="16" spellcheck="false">
+                        <label for="teacher-handle">اللقب الظاهر</label>
+                        <input id="teacher-handle" name="handle" type="text" maxlength="40" spellcheck="false">
+                        <label for="teacher-specialty">التخصص</label>
+                        <select id="teacher-specialty" name="specialty" required></select>
+                        <fieldset class="reg-set">
+                            <legend>المواد المسندة</legend>
+                            <div id="teacher-subjects" class="reg-checks"></div>
+                        </fieldset>
+                        <fieldset class="reg-set">
+                            <legend>الصفوف المسندة</legend>
+                            <div id="teacher-grades" class="reg-checks"></div>
+                        </fieldset>
+                        <fieldset class="reg-set">
+                            <legend>الفصول المسندة</legend>
+                            <div id="teacher-classes" class="reg-checks"></div>
+                        </fieldset>
+                        <fieldset class="reg-set">
+                            <legend>لجان مقترحة</legend>
+                            <div id="teacher-committees" class="reg-checks"></div>
+                        </fieldset>
+                        <label for="teacher-contact">وسم التواصل المهني</label>
+                        <input id="teacher-contact" name="contact_label" type="text" maxlength="40" spellcheck="false" placeholder="مثال: مكتب المعلمين">
+                        <p class="field-help">بلا جوال وبلا بريد.</p>
+                        <label class="reg-check">
+                            <input id="teacher-privacy" name="privacy_ack" type="checkbox" value="1">
+                            أقر بأن البيانات المعروضة للمدير حدها الأدنى، وبلا هوية وطنية.
+                        </label>
+                        <div class="login-actions login-actions-row">
+                            <button class="btn-unified-primary" type="submit">إرسال الطلب</button>
+                            <a class="btn-unified-secondary" href="login.html">العودة</a>
+                        </div>
+                    </form>
+
+                    <form id="status-form" class="portal-gate-panel" data-gate-panel="status" autocomplete="off">
+                        <label for="status-receipt">رمز المتابعة</label>
+                        <input id="status-receipt" name="receipt" type="text" dir="ltr" spellcheck="false">
+                        <label for="guardian-code">رمز ولي الأمر <span class="field-optional">(إن لزم)</span></label>
+                        <input id="guardian-code" name="guardian_code" type="text" dir="ltr" maxlength="16" spellcheck="false">
+                        <div class="login-actions login-actions-row">
+                            <button class="btn-unified-primary" type="submit">عرض الحالة</button>
+                            <button class="btn-unified-secondary" id="guardian-confirm" type="button">تأكيد ولي الأمر</button>
+                        </div>
+                    </form>
+
+                    <p id="register-message" class="login-message" role="alert"></p>
+                    <p id="register-receipt" class="login-badge" hidden></p>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="js/portal-register.js?v=r6"></script>
+</body>
+</html>
