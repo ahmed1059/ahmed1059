@@ -58,7 +58,7 @@
     var chosen = selected || [];
     items.forEach(function (item) {
       var value = valueKey ? item[valueKey] : item;
-      var labelText = labelKey ? item[labelKey] : item;
+      var labelText = labelKey ? item[labelKey] || item.label || value : item;
       var label = document.createElement("label");
       label.className = "reg-check";
       var input = document.createElement("input");
@@ -151,8 +151,13 @@
         "assign-committees",
         assignment.committees || payload.committees || [],
         "key",
-        "label"
+        "preview_label"
       );
+      var mapNote = document.createElement("p");
+      mapNote.className = "reg-map-note";
+      mapNote.textContent =
+        "لا لجنة جودة مستقلة في البنك. اختيار جودة يعني لجنة التحصيل الدراسي، بلا صف لجنة جديد.";
+      fields.appendChild(mapNote);
     }
   }
 
@@ -207,7 +212,10 @@
         }
         cell(item.kind_ar || item.kind);
         cell(item.status_ar || item.status);
-        cell(item.handle);
+        var handleTd = document.createElement("td");
+        handleTd.className = "reg-handle-cell";
+        handleTd.textContent = toEastern(item.handle || "");
+        tr.appendChild(handleTd);
         var dateTd = document.createElement("td");
         dateTd.className = "reg-date-cell";
         var dateWrap = document.createElement("span");
@@ -236,6 +244,7 @@
         dateTd.appendChild(dateWrap);
         tr.appendChild(dateTd);
         var td = document.createElement("td");
+        td.className = "reg-actions-cell";
         var wrap = document.createElement("div");
         wrap.className = "reg-actions";
         var preview = document.createElement("button");

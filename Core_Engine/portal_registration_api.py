@@ -72,10 +72,30 @@ SUBJECTS = (
 )
 # مفاتيح بنك اللجان. جودة ← التحصيل لأن لا لجنة «جودة» في البنك. الكتابة إلى committee_seat مؤجلة (تتطلب هوية).
 COMMITTEE_SUGGESTIONS = (
-    {"key": "activity", "label": "نشاط", "bank_title": "لجنة النشاط الطلابي"},
-    {"key": "excellence", "label": "موهوبين", "bank_title": "لجنة التميز"},
-    {"key": "guidance", "label": "توجيه", "bank_title": "لجنة التوجيه والإرشاد"},
-    {"key": "achievement", "label": "جودة", "bank_title": "لجنة التحصيل الدراسي"},
+    {
+        "key": "activity",
+        "label": "نشاط",
+        "bank_title": "لجنة النشاط الطلابي",
+        "preview_label": "نشاط ← لجنة النشاط الطلابي",
+    },
+    {
+        "key": "excellence",
+        "label": "موهوبين",
+        "bank_title": "لجنة التميز",
+        "preview_label": "موهوبين ← لجنة التميز",
+    },
+    {
+        "key": "guidance",
+        "label": "توجيه",
+        "bank_title": "لجنة التوجيه والإرشاد",
+        "preview_label": "توجيه ← لجنة التوجيه والإرشاد",
+    },
+    {
+        "key": "achievement",
+        "label": "جودة",
+        "bank_title": "لجنة التحصيل الدراسي",
+        "preview_label": "جودة ← لجنة التحصيل الدراسي",
+    },
 )
 COMMITTEE_KEYS = frozenset(item["key"] for item in COMMITTEE_SUGGESTIONS)
 DIRECTORY_TABLES = ("noor_students", "noor_staff", "portal_sessions", "committee_seat")

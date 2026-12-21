@@ -202,6 +202,13 @@ def main() -> int:
 
     _expect_http(errors, "admin list without session", 401, lambda: preg.list_requests(x_session_token=""))
     _expect_http(errors, "non-principal list", 403, lambda: preg.list_requests(x_session_token=STAFF_TOKEN))
+    _expect_http(
+        errors,
+        "admin preview without session",
+        401,
+        lambda: preg.request_preview("reg_pending_token", x_session_token=""),
+    )
+    _assert(errors, hasattr(preg, "router") and preg.router is not None, "registration router missing")
 
     known_date = preg._display_when("2026-08-30T12:00:00+00:00")
     _assert(
@@ -255,6 +262,11 @@ def main() -> int:
     options = preg.register_options()
     _assert(errors, "الأول متوسط" in options.get("grades", []), "grade catalog")
     _assert(errors, "أ" in options.get("classes", []), "class catalog")
+    quality = next((item for item in options.get("committees") or [] if item.get("key") == "achievement"), {})
+    _assert(errors, quality.get("label") == "جودة", "quality label")
+    _assert(errors, quality.get("bank_title") == "لجنة التحصيل الدراسي", "quality bank mapping")
+    _assert(errors, quality.get("preview_label") == "جودة ← لجنة التحصيل الدراسي", "quality preview mapping")
+    _assert(errors, len(options.get("committees") or []) == 4, "invented committee row")
 
     expired_error = _expect_http(
         errors,
@@ -494,7 +506,10 @@ def main() -> int:
     _assert(errors, "المملكة العربية السعودية" in html, "identity column missing")
     _assert(errors, "student-class" in html and "guardian_consent" in html, "student class/consent missing")
     _assert(errors, "teacher-committees" in html and "privacy_ack" in html, "teacher committees/privacy missing")
+    _assert(errors, "reg-privacy-note" in html, "privacy note missing")
     _assert(errors, "preview-panel" in admin_html and "reject-reason" in admin_html, "admin preview missing")
+    _assert(errors, "جودة ← لجنة التحصيل الدراسي" in admin_js or "preview_label" in admin_js, "quality map missing in preview")
+    _assert(errors, "reg-actions-cell" in admin_js and "reg-actions-cell" in css, "actions cell missing")
     _assert(errors, 'createElement("bdi")' in admin_js and 'setAttribute("dir", "rtl")' in admin_js, "date dir missing")
     _assert(errors, "reg-date-cell" in admin_js and "reg-date-part" in admin_js, "date cell split missing")
     _assert(errors, ".reg-date-cell" in css and "white-space: nowrap" in css, "date nowrap missing")

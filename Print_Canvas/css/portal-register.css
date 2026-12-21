@@ -45,22 +45,36 @@ body.portal-register-page .reg-table-wrap {
 body.portal-register-page .reg-table {
     width: max-content;
     min-width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     table-layout: auto;
     font-size: 13px;
 }
 
 body.portal-register-page .reg-table th,
 body.portal-register-page .reg-table td {
-    padding: 8px 6px;
+    padding: 10px 8px;
     border-bottom: 1px solid #e2e8e6;
     text-align: right;
     vertical-align: middle;
 }
 
 body.portal-register-page .reg-table .reg-date-cell {
+    min-width: max-content;
+    padding-inline-end: 28px;
+    padding-inline-start: 12px;
+    white-space: nowrap;
+}
+
+body.portal-register-page .reg-table .reg-actions-cell {
     width: 1%;
     min-width: max-content;
+    padding-inline-start: 12px;
+    padding-inline-end: 8px;
+    white-space: nowrap;
+}
+
+body.portal-register-page .reg-table .reg-handle-cell {
     white-space: nowrap;
 }
 
@@ -83,14 +97,16 @@ body.portal-register-page .reg-table .reg-date-part {
 }
 
 body.portal-register-page .reg-actions {
-    display: flex;
-    flex-wrap: wrap;
+    display: inline-flex;
+    flex-wrap: nowrap;
     gap: 6px;
 }
 
 body.portal-register-page .reg-actions button {
+    box-sizing: border-box;
+    flex: 0 0 auto;
     height: 32px;
-    padding: 0 10px;
+    padding: 0 12px;
     border-radius: 8px;
     border: 1px solid #005a53;
     background: #ffffff;
@@ -122,17 +138,20 @@ body.portal-register-page .reg-set legend {
 body.portal-register-page .reg-checks {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 12px;
+    align-items: flex-start;
+    gap: 8px 16px;
 }
 
 body.portal-register-page .reg-check {
-    display: flex;
+    display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: 8px;
     margin: 10px 0 0;
     color: #5c675f;
     font-size: 13px;
     font-weight: 700;
+    white-space: nowrap;
 }
 
 body.portal-register-page .reg-check input {
@@ -149,6 +168,20 @@ body.portal-register-page .field-help {
 #preview-panel {
     padding-top: 8px;
     border-top: 1px solid #e2e8e6;
+    overflow: visible;
+}
+
+#preview-fields {
+    overflow: visible;
+}
+
+body.portal-register-page .reg-privacy-note,
+body.portal-register-page .reg-map-note {
+    margin: 10px 0 0;
+    color: #5c675f;
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: normal;
 }
 
 @media (max-width: 390px) {
