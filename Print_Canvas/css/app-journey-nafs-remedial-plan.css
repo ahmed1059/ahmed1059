@@ -59,6 +59,7 @@
   unicode-bidi: isolate-override;
   white-space: nowrap;
   vertical-align: baseline;
+  overflow: visible;
 }
 .nafs-remedial-plan .etec-code {
   direction: ltr;
@@ -107,6 +108,24 @@
 .nafs-remedial-plan .nrp-success,
 .nafs-remedial-plan .nrp-gap {
   margin: 2mm 0;
+}
+
+@media screen and (max-width: 820px) {
+  .nafs-remedial-plan,
+  .nafs-remedial-plan p,
+  .nafs-remedial-plan li,
+  .nafs-remedial-plan .nrp-label,
+  .nafs-remedial-plan .nrp-block {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .nafs-remedial-plan .math-atom,
+  .nafs-remedial-plan .math-atom sup {
+    overflow: visible;
+    white-space: nowrap;
+  }
 }
 
 @media print {
