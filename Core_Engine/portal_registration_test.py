@@ -85,6 +85,12 @@ def _seed() -> None:
             CREATE TABLE IF NOT EXISTS noor_students (national_id TEXT);
             CREATE TABLE IF NOT EXISTS noor_staff (national_id TEXT);
             CREATE TABLE IF NOT EXISTS portal_sessions (token TEXT);
+            CREATE TABLE IF NOT EXISTS committee_seat (
+                committee_id TEXT NOT NULL,
+                national_id TEXT NOT NULL,
+                seat TEXT NOT NULL,
+                PRIMARY KEY (committee_id, national_id)
+            );
             """
         )
         created = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
@@ -132,10 +138,7 @@ def _expire_code(code: str) -> None:
 def _counts() -> dict[str, int]:
     connection = preg.connect()
     try:
-        out = {}
-        for name in ("noor_students", "noor_staff", "portal_sessions"):
-            out[name] = int(connection.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0])
-        return out
+        return preg.directory_counts(connection)
     finally:
         connection.close()
 
@@ -190,8 +193,10 @@ def main() -> int:
         "/api/portal/register/student",
         "/api/portal/register/teacher",
         "/api/portal/register/status",
+        "/api/portal/register/options",
         "/api/portal/register/admin/approve",
         "/api/portal/register/admin/reject",
+        "/api/portal/register/admin/codes/rotate",
     ):
         _assert(errors, path in routes, f"missing route {path}")
 
@@ -208,7 +213,25 @@ def main() -> int:
         ),
     )
 
-    student_code = _issue("student")
+    stale_student = _issue("student")
+    rotated = preg.rotate_join_codes({"role": "student"}, x_session_token=ADMIN_TOKEN)
+    _assert(errors, bool(rotated.get("code")), "rotate did not issue code")
+    _expect_http(
+        errors,
+        "rotated code rejected",
+        400,
+        lambda: preg.register_student(
+            _request(),
+            {
+                "join_code": stale_student,
+                "handle": HANDLES["student"],
+                "grade": "الأول متوسط",
+                "class_label": "أ",
+                "guardian_consent": True,
+            },
+        ),
+    )
+    student_code = str(rotated.get("code") or "")
     guardian_code = _issue("guardian")
     teacher_code = _issue("teacher")
     expired_code = _issue("student")
@@ -219,13 +242,23 @@ def main() -> int:
         _assert(errors, plaintext not in hashes, "join code stored as plaintext")
         _assert(errors, preg.hash_join_code(plaintext) in hashes, "join code hash missing")
 
+    options = preg.register_options()
+    _assert(errors, "الأول متوسط" in options.get("grades", []), "grade catalog")
+    _assert(errors, "أ" in options.get("classes", []), "class catalog")
+
     expired_error = _expect_http(
         errors,
         "expired code",
         400,
         lambda: preg.register_student(
             _request(),
-            {"join_code": expired_code, "handle": HANDLES["student"], "grade_label": "٣/١"},
+            {
+                "join_code": expired_code,
+                "handle": HANDLES["student"],
+                "grade": "الثالث متوسط",
+                "class_label": "أ",
+                "guardian_consent": True,
+            },
         ),
     )
     if expired_error is not None:
@@ -233,7 +266,13 @@ def main() -> int:
 
     pending_student = preg.register_student(
         _request(),
-        {"join_code": student_code, "handle": HANDLES["student"], "grade_label": "٣/١"},
+        {
+            "join_code": student_code,
+            "handle": HANDLES["student"],
+            "grade": "الثالث متوسط",
+            "class_label": "أ",
+            "guardian_consent": True,
+        },
     )
     student_receipt = str(pending_student.get("receipt") or "")
     _assert(errors, pending_student.get("status") == "pending_guardian", "student not pending_guardian")
@@ -266,14 +305,31 @@ def main() -> int:
     )
     _assert(errors, guardian.get("status") == "pending_admin", "student not pending_admin")
 
-    approved_student = preg.approve_request({"receipt": student_receipt}, x_session_token=ADMIN_TOKEN)
+    approved_student = preg.approve_request(
+        {
+            "receipt": student_receipt,
+            "assignment": {"grade": "الثالث متوسط", "class_label": "ب"},
+        },
+        x_session_token=ADMIN_TOKEN,
+    )
     _assert(errors, approved_student.get("status") == "approved", "student not approved")
+    _assert(errors, (approved_student.get("assignment") or {}).get("class_label") == "ب", "student class not adjusted")
     student_ok = preg.activate_request({"receipt": student_receipt})
     _assert(errors, student_ok.get("session") is False, "session issued before directory")
 
     pending_teacher = preg.register_teacher(
         _request(),
-        {"join_code": teacher_code, "handle": HANDLES["teacher"], "specialty_label": "رياضيات"},
+        {
+            "join_code": teacher_code,
+            "handle": HANDLES["teacher"],
+            "specialty": "الرياضيات",
+            "subjects": ["الرياضيات"],
+            "grades": ["الثالث متوسط"],
+            "classes": ["أ"],
+            "committees": ["activity", "excellence"],
+            "contact_label": "مكتب المعلمين",
+            "privacy_ack": True,
+        },
     )
     teacher_receipt = str(pending_teacher.get("receipt") or "")
     _assert(errors, pending_teacher.get("status") == "pending_admin", "teacher not pending_admin")
@@ -284,17 +340,43 @@ def main() -> int:
         lambda: preg.activate_request({"receipt": teacher_receipt}),
     )
 
-    preg.approve_request({"receipt": teacher_receipt}, x_session_token=ADMIN_TOKEN)
+    teacher_approve = preg.approve_request(
+        {
+            "receipt": teacher_receipt,
+            "assignment": {
+                "specialty": "الرياضيات",
+                "subjects": ["الرياضيات"],
+                "grades": ["الثاني متوسط", "الثالث متوسط"],
+                "classes": ["أ", "ب"],
+                "committees": ["activity", "guidance"],
+            },
+        },
+        x_session_token=ADMIN_TOKEN,
+    )
+    _assert(errors, teacher_approve.get("status") == "approved", "teacher not approved")
+    _assert(
+        errors,
+        (teacher_approve.get("assignment") or {}).get("committees") == ["activity", "guidance"],
+        "teacher committees not adjusted",
+    )
     teacher_ok = preg.activate_request({"receipt": teacher_receipt})
     _assert(errors, teacher_ok.get("ok") is True, "approved teacher activate")
 
     reject_code = _issue("teacher")
     reject_reg = preg.register_teacher(
         _request(),
-        {"join_code": reject_code, "handle": "معلم-ج", "specialty_label": "علوم"},
+        {
+            "join_code": reject_code,
+            "handle": "معلم-ج",
+            "specialty": "العلوم",
+            "privacy_ack": True,
+        },
     )
     reject_receipt = str(reject_reg.get("receipt") or "")
-    rejected = preg.reject_request({"receipt": reject_receipt}, x_session_token=ADMIN_TOKEN)
+    rejected = preg.reject_request(
+        {"receipt": reject_receipt, "reason": "نقص بيانات الصف"},
+        x_session_token=ADMIN_TOKEN,
+    )
     _assert(errors, rejected.get("status") == "rejected", "reject status")
     _expect_http(
         errors,
@@ -313,7 +395,7 @@ def main() -> int:
     )
 
     actions = _audit_actions()
-    for needed in ("request", "approve", "reject", "revoke", "guardian_confirm"):
+    for needed in ("request", "approve", "reject", "revoke", "guardian_confirm", "committee_promotion"):
         _assert(errors, needed in actions, f"audit missing {needed}")
     _assert(errors, actions.count("request") >= 3, "audit request count")
     _assert(errors, actions.count("approve") >= 2, "audit approve count")
@@ -348,7 +430,12 @@ def main() -> int:
             400,
             lambda: preg.register_teacher(
                 _request(),
-                {"join_code": "NOTACODE", "handle": HANDLES["teacher"]},
+                {
+                    "join_code": "NOTACODE",
+                    "handle": HANDLES["teacher"],
+                    "specialty": "الرياضيات",
+                    "privacy_ack": True,
+                },
             ),
         )
     _expect_http(
@@ -357,7 +444,12 @@ def main() -> int:
         429,
         lambda: preg.register_teacher(
             _request(),
-            {"join_code": "NOTACODE", "handle": HANDLES["teacher"]},
+            {
+                "join_code": "NOTACODE",
+                "handle": HANDLES["teacher"],
+                "specialty": "الرياضيات",
+                "privacy_ack": True,
+            },
         ),
     )
     if locked is not None:
@@ -376,9 +468,13 @@ def main() -> int:
     _assert(errors, "toEastern" in js and "٠١٢٣٤٥٦٧٨٩" in js, "eastern numerals missing")
     _assert(errors, "العودة" in html and "العودة" in admin_html, "return button missing")
     _assert(errors, "المملكة العربية السعودية" in html, "identity column missing")
+    _assert(errors, "student-class" in html and "guardian_consent" in html, "student class/consent missing")
+    _assert(errors, "teacher-committees" in html and "privacy_ack" in html, "teacher committees/privacy missing")
+    _assert(errors, "preview-panel" in admin_html and "reject-reason" in admin_html, "admin preview missing")
 
     app_py = (ROOT / "Core_Engine" / "app.py").read_text(encoding="utf-8")
-    _assert(errors, "portal_registration_api" not in app_py, "app.py was modified")
+    _assert(errors, app_py.count('"portal_registration_api"') == 1, "router registration missing or duplicated")
+    _assert(errors, '"trial_admin_api",\n    "portal_registration_api",' in app_py, "router not in optional list")
     this_src = Path(__file__).read_text(encoding="utf-8")
     host = "Core_Engine" + ".app"
     _assert(errors, ("from " + host) not in this_src, "test imported the host app")

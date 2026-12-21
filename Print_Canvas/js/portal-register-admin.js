@@ -4,6 +4,8 @@
 
   var EASTERN = "٠١٢٣٤٥٦٧٨٩";
   var sessionToken = "";
+  var catalog = { grades: [], classes: [], subjects: [], committees: [] };
+  var current = null;
 
   function toEastern(value) {
     return String(value == null ? "" : value).replace(/\d/g, function (ch) {
@@ -33,6 +35,146 @@
       return body.detail;
     }
     return "تعذر إتمام الإجراء.";
+  }
+
+  function fillSelect(select, items, selected) {
+    if (!select) {
+      return;
+    }
+    select.textContent = "";
+    items.forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = item;
+      option.textContent = item;
+      if (item === selected) {
+        option.selected = true;
+      }
+      select.appendChild(option);
+    });
+  }
+
+  function fillChecks(host, items, name, selected, valueKey, labelKey) {
+    host.textContent = "";
+    var chosen = selected || [];
+    items.forEach(function (item) {
+      var value = valueKey ? item[valueKey] : item;
+      var labelText = labelKey ? item[labelKey] : item;
+      var label = document.createElement("label");
+      label.className = "reg-check";
+      var input = document.createElement("input");
+      input.type = "checkbox";
+      input.name = name;
+      input.value = value;
+      input.checked = chosen.indexOf(value) !== -1;
+      label.appendChild(input);
+      label.appendChild(document.createTextNode(" " + labelText));
+      host.appendChild(label);
+    });
+  }
+
+  function checkedValues(root, name) {
+    var out = [];
+    Array.prototype.forEach.call(root.querySelectorAll('input[name="' + name + '"]:checked'), function (input) {
+      out.push(input.value);
+    });
+    return out;
+  }
+
+  function paintPreview(item) {
+    current = item;
+    var panel = document.getElementById("preview-panel");
+    var summary = document.getElementById("preview-summary");
+    var fields = document.getElementById("preview-fields");
+    if (!panel || !fields) {
+      return;
+    }
+    panel.hidden = !item;
+    if (!item) {
+      return;
+    }
+    var payload = item.payload || {};
+    var assignment = item.assignment || {};
+    var extra = "";
+    if (item.kind === "student" && payload.guardian_consent) {
+      extra = " — إقرار ولي الأمر";
+    }
+    if (item.kind === "teacher" && payload.contact_label) {
+      extra = " — " + payload.contact_label;
+    }
+    summary.textContent =
+      (item.kind_ar || item.kind) +
+      " — " +
+      (item.status_ar || item.status) +
+      " — " +
+      (item.handle || "") +
+      extra;
+    fields.textContent = "";
+    function addSelect(id, labelText, items, selected) {
+      var wrap = document.createElement("div");
+      var lab = document.createElement("label");
+      lab.setAttribute("for", id);
+      lab.textContent = labelText;
+      var select = document.createElement("select");
+      select.id = id;
+      fillSelect(select, items, selected);
+      wrap.appendChild(lab);
+      wrap.appendChild(select);
+      fields.appendChild(wrap);
+    }
+    if (item.kind === "student") {
+      addSelect("assign-grade", "الصف", catalog.grades, assignment.grade || payload.grade || item.grade);
+      addSelect("assign-class", "الفصل", catalog.classes, assignment.class_label || payload.class_label || item.class_label);
+    } else {
+      addSelect("assign-specialty", "التخصص", catalog.subjects, assignment.specialty || payload.specialty);
+      var subjectsHost = document.createElement("div");
+      subjectsHost.id = "assign-subjects";
+      subjectsHost.className = "reg-checks";
+      fields.appendChild(subjectsHost);
+      fillChecks(subjectsHost, catalog.subjects, "assign-subjects", assignment.subjects || payload.subjects || []);
+      var gradesHost = document.createElement("div");
+      gradesHost.id = "assign-grades";
+      gradesHost.className = "reg-checks";
+      fields.appendChild(gradesHost);
+      fillChecks(gradesHost, catalog.grades, "assign-grades", assignment.grades || payload.grades || []);
+      var classesHost = document.createElement("div");
+      classesHost.id = "assign-classes";
+      classesHost.className = "reg-checks";
+      fields.appendChild(classesHost);
+      fillChecks(classesHost, catalog.classes, "assign-classes", assignment.classes || payload.classes || []);
+      var committeesHost = document.createElement("div");
+      committeesHost.id = "assign-committees";
+      committeesHost.className = "reg-checks";
+      fields.appendChild(committeesHost);
+      fillChecks(
+        committeesHost,
+        catalog.committees,
+        "assign-committees",
+        assignment.committees || payload.committees || [],
+        "key",
+        "label"
+      );
+    }
+  }
+
+  function readAssignment() {
+    if (!current) {
+      return {};
+    }
+    if (current.kind === "student") {
+      return {
+        grade: document.getElementById("assign-grade").value,
+        class_label: document.getElementById("assign-class").value
+      };
+    }
+    var fields = document.getElementById("preview-fields");
+    return {
+      specialty: document.getElementById("assign-specialty").value,
+      subjects: checkedValues(fields, "assign-subjects"),
+      grades: checkedValues(fields, "assign-grades"),
+      classes: checkedValues(fields, "assign-classes"),
+      committees: checkedValues(fields, "assign-committees"),
+      contact_label: (current.payload && current.payload.contact_label) || ""
+    };
   }
 
   function loadRequests() {
@@ -70,24 +212,29 @@
         var td = document.createElement("td");
         var wrap = document.createElement("div");
         wrap.className = "reg-actions";
-        [
-          ["approve", "اعتماد"],
-          ["reject", "رفض"],
-          ["revoke", "إبطال"]
-        ].forEach(function (pair) {
-          var btn = document.createElement("button");
-          btn.type = "button";
-          btn.setAttribute("data-act", pair[0]);
-          btn.setAttribute("data-receipt", item.receipt || "");
-          btn.textContent = pair[1];
-          wrap.appendChild(btn);
-        });
+        var preview = document.createElement("button");
+        preview.type = "button";
+        preview.setAttribute("data-act", "preview");
+        preview.textContent = "معاينة";
+        preview._item = item;
+        wrap.appendChild(preview);
         td.appendChild(wrap);
         tr.appendChild(td);
         tbody.appendChild(tr);
       });
     });
   }
+
+  fetch("/api/portal/register/options", { headers: { Accept: "application/json" }, cache: "no-store" })
+    .then(function (response) {
+      return response.json();
+    })
+    .then(function (body) {
+      catalog = body || catalog;
+    })
+    .catch(function () {
+      showMessage("تعذر تحميل الخيارات.", false);
+    });
 
   var sessionForm = document.getElementById("admin-session");
   if (sessionForm) {
@@ -105,40 +252,53 @@
     });
   }
 
+  function issue(rotate) {
+    var role = document.getElementById("code-role").value;
+    var url = rotate ? "/api/portal/register/admin/codes/rotate" : "/api/portal/register/admin/codes";
+    return fetch(url, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ role: role })
+    })
+      .then(function (response) {
+        return response.json().then(function (body) {
+          if (!response.ok) {
+            throw new Error(detail(body));
+          }
+          return body;
+        });
+      })
+      .then(function (body) {
+        var badge = document.getElementById("issued-code");
+        if (badge) {
+          badge.hidden = false;
+          badge.textContent =
+            "الرمز لمرة واحدة: " +
+            body.code +
+            " — ينتهي بعد " +
+            (body.ttl_minutes_ar || toEastern(body.ttl_minutes)) +
+            " دقيقة";
+        }
+        showMessage(rotate ? "دُوِّرت الرموز." : "صُدر الرمز.", true);
+      });
+  }
+
   var codeForm = document.getElementById("code-form");
   if (codeForm) {
     codeForm.addEventListener("submit", function (event) {
       event.preventDefault();
-      var role = document.getElementById("code-role").value;
-      fetch("/api/portal/register/admin/codes", {
-        method: "POST",
-        headers: headers(),
-        body: JSON.stringify({ role: role })
-      })
-        .then(function (response) {
-          return response.json().then(function (body) {
-            if (!response.ok) {
-              throw new Error(detail(body));
-            }
-            return body;
-          });
-        })
-        .then(function (body) {
-          var badge = document.getElementById("issued-code");
-          if (badge) {
-            badge.hidden = false;
-            badge.textContent =
-              "الرمز لمرة واحدة: " +
-              body.code +
-              " — ينتهي بعد " +
-              (body.ttl_minutes_ar || toEastern(body.ttl_minutes)) +
-              " دقيقة";
-          }
-          showMessage("صُدر الرمز.", true);
-        })
-        .catch(function (error) {
-          showMessage(error.message || "تعذر الإصدار.", false);
-        });
+      issue(false).catch(function (error) {
+        showMessage(error.message || "تعذر الإصدار.", false);
+      });
+    });
+  }
+
+  var rotateBtn = document.getElementById("rotate-code");
+  if (rotateBtn) {
+    rotateBtn.addEventListener("click", function () {
+      issue(true).catch(function (error) {
+        showMessage(error.message || "تعذر التدوير.", false);
+      });
     });
   }
 
@@ -149,12 +309,20 @@
       if (!btn) {
         return;
       }
-      var act = btn.getAttribute("data-act");
-      var receipt = btn.getAttribute("data-receipt") || "";
-      fetch("/api/portal/register/admin/" + act, {
+      paintPreview(btn._item);
+    });
+  }
+
+  var approveBtn = document.getElementById("preview-approve");
+  if (approveBtn) {
+    approveBtn.addEventListener("click", function () {
+      if (!current) {
+        return;
+      }
+      fetch("/api/portal/register/admin/approve", {
         method: "POST",
         headers: headers(),
-        body: JSON.stringify({ receipt: receipt })
+        body: JSON.stringify({ receipt: current.receipt, assignment: readAssignment() })
       })
         .then(function (response) {
           return response.json().then(function (body) {
@@ -168,10 +336,42 @@
           return loadRequests();
         })
         .then(function () {
-          showMessage("تم الإجراء.", true);
+          showMessage("تم الاعتماد.", true);
         })
         .catch(function (error) {
-          showMessage(error.message || "تعذر الإجراء.", false);
+          showMessage(error.message || "تعذر الاعتماد.", false);
+        });
+    });
+  }
+
+  var rejectBtn = document.getElementById("preview-reject");
+  if (rejectBtn) {
+    rejectBtn.addEventListener("click", function () {
+      if (!current) {
+        return;
+      }
+      var reason = String((document.getElementById("reject-reason") || {}).value || "").trim();
+      fetch("/api/portal/register/admin/reject", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ receipt: current.receipt, reason: reason })
+      })
+        .then(function (response) {
+          return response.json().then(function (body) {
+            if (!response.ok) {
+              throw new Error(detail(body));
+            }
+            return body;
+          });
+        })
+        .then(function () {
+          return loadRequests();
+        })
+        .then(function () {
+          showMessage("تم الرفض.", true);
+        })
+        .catch(function (error) {
+          showMessage(error.message || "تعذر الرفض.", false);
         });
     });
   }

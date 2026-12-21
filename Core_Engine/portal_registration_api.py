@@ -1,9 +1,10 @@
 # تسجيل ذاتي للمعلم والطالب باعتماد المدير — وحدة معزولة.
-# لا تُحمَّل من app.py في هذا الفرع. الاختبار يركّب الراوتر على تطبيق مستقل.
-# لا تفتح School_Data/school_1059.db ولا تكتب صفوف noor_* ولا جلسات قبل approved.
+# تُحمَّل من قائمة الراوترات في app.py دون أي تعديل آخر هناك.
+# لا تفتح School_Data/school_1059.db ولا تكتب صفوف noor_* ولا جلسات ولا مقاعد لجان قبل approved.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -52,6 +53,32 @@ STATUS_AR = {
 }
 ROLES = ("student", "teacher", "guardian")
 ROLE_AR = {"student": "طالب", "teacher": "معلم", "guardian": "ولي أمر"}
+
+# صفوف مغلقة من هيكل المدرسة في المستودع (students-registry + زيارات 1–4). بلا اختراع طلاب.
+GRADES = ("الأول متوسط", "الثاني متوسط", "الثالث متوسط")
+CLASSES = ("أ", "ب", "ج", "د")
+# مواد التخصص من خيارات الحوكمة المحفوظة — ليست أسماء أشخاص.
+SUBJECTS = (
+    "لغتي الخالدة",
+    "الرياضيات",
+    "العلوم",
+    "اللغة الإنجليزية",
+    "الدراسات الإسلامية",
+    "الاجتماعيات",
+    "المهارات الرقمية",
+    "التربية الفنية",
+    "التربية البدنية",
+    "المهارات الحياتية",
+)
+# مفاتيح بنك اللجان. جودة ← التحصيل لأن لا لجنة «جودة» في البنك. الكتابة إلى committee_seat مؤجلة (تتطلب هوية).
+COMMITTEE_SUGGESTIONS = (
+    {"key": "activity", "label": "نشاط", "bank_title": "لجنة النشاط الطلابي"},
+    {"key": "excellence", "label": "موهوبين", "bank_title": "لجنة التميز"},
+    {"key": "guidance", "label": "توجيه", "bank_title": "لجنة التوجيه والإرشاد"},
+    {"key": "achievement", "label": "جودة", "bank_title": "لجنة التحصيل الدراسي"},
+)
+COMMITTEE_KEYS = frozenset(item["key"] for item in COMMITTEE_SUGGESTIONS)
+DIRECTORY_TABLES = ("noor_students", "noor_staff", "portal_sessions", "committee_seat")
 
 FORBIDDEN_KEYS = frozenset(
     {
@@ -115,6 +142,10 @@ CREATE TABLE IF NOT EXISTS portal_registration_requests (
     status TEXT NOT NULL,
     handle TEXT NOT NULL DEFAULT '',
     grade_label TEXT NOT NULL DEFAULT '',
+    class_label TEXT NOT NULL DEFAULT '',
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    assignment_json TEXT NOT NULL DEFAULT '{}',
+    reject_reason TEXT NOT NULL DEFAULT '',
     join_code_id INTEGER,
     guardian_confirmed_at TEXT NOT NULL DEFAULT '',
     reviewed_at TEXT NOT NULL DEFAULT '',
@@ -228,6 +259,21 @@ def connect() -> sqlite3.Connection:
 
 def ensure_tables(connection: sqlite3.Connection) -> None:
     connection.executescript(SCHEMA)
+    columns = {
+        str(row[1])
+        for row in connection.execute("PRAGMA table_info(portal_registration_requests)")
+    }
+    extra = {
+        "class_label": "TEXT NOT NULL DEFAULT ''",
+        "payload_json": "TEXT NOT NULL DEFAULT '{}'",
+        "assignment_json": "TEXT NOT NULL DEFAULT '{}'",
+        "reject_reason": "TEXT NOT NULL DEFAULT ''",
+    }
+    for name, definition in extra.items():
+        if name not in columns:
+            connection.execute(
+                f"ALTER TABLE portal_registration_requests ADD COLUMN {name} {definition}"
+            )
 
 
 def _norm_key(key: Any) -> str:
@@ -301,6 +347,126 @@ def _client_key(request: Request | None) -> str:
     return _hash_text(THROTTLE_PREFIX, host or "unknown")
 
 
+def catalog_options() -> dict[str, Any]:
+    return {
+        "ok": True,
+        "grades": list(GRADES),
+        "classes": list(CLASSES),
+        "subjects": list(SUBJECTS),
+        "specialties": list(SUBJECTS),
+        "committees": [dict(item) for item in COMMITTEE_SUGGESTIONS],
+    }
+
+
+def _dump(payload: dict[str, Any]) -> str:
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
+def _load_json(value: Any) -> dict[str, Any]:
+    if isinstance(value, dict):
+        return value
+    text = str(value or "").strip()
+    if not text:
+        return {}
+    try:
+        loaded = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def _truthy(value: Any) -> bool:
+    if value is True or value == 1:
+        return True
+    text = str(value or "").strip().lower()
+    return text in {"1", "true", "yes", "on", "موافق", "نعم"}
+
+
+def _pick_grade(value: Any) -> str:
+    text = " ".join(str(value or "").strip().split())
+    if text in GRADES:
+        return text
+    raise HTTPException(status_code=400, detail="الصف غير مسموح.")
+
+
+def _pick_class(value: Any) -> str:
+    text = str(value or "").strip()
+    if text in CLASSES:
+        return text
+    raise HTTPException(status_code=400, detail="الفصل غير مسموح.")
+
+
+def _pick_subject(value: Any) -> str:
+    text = " ".join(str(value or "").strip().split())
+    if text in SUBJECTS:
+        return text
+    raise HTTPException(status_code=400, detail="المادة غير مسموحة.")
+
+
+def _pick_list(values: Any, picker) -> list[str]:
+    if values is None:
+        return []
+    if isinstance(values, str):
+        values = [part.strip() for part in values.split(",") if part.strip()]
+    if not isinstance(values, (list, tuple)):
+        raise HTTPException(status_code=400, detail="القائمة غير صالحة.")
+    out: list[str] = []
+    for item in values:
+        chosen = picker(item)
+        if chosen not in out:
+            out.append(chosen)
+    return out
+
+
+def _pick_committees(values: Any) -> list[str]:
+    raw = values if not isinstance(values, str) else [part.strip() for part in values.split(",") if part.strip()]
+    if raw is None:
+        return []
+    if not isinstance(raw, (list, tuple)):
+        raise HTTPException(status_code=400, detail="اللجان غير صالحة.")
+    out: list[str] = []
+    for item in raw:
+        key = str(item or "").strip()
+        if key not in COMMITTEE_KEYS:
+            raise HTTPException(status_code=400, detail="اللجنة المقترحة غير مسموحة.")
+        if key not in out:
+            out.append(key)
+    return out
+
+
+def _student_payload(payload: dict[str, Any], *, assignment: bool = False) -> dict[str, Any]:
+    grade = _pick_grade(payload.get("grade") or payload.get("grade_label"))
+    class_label = _pick_class(payload.get("class_label") or payload.get("class"))
+    body: dict[str, Any] = {"grade": grade, "class_label": class_label}
+    if not assignment:
+        if not _truthy(payload.get("guardian_consent")):
+            raise HTTPException(status_code=400, detail="إقرار موافقة ولي الأمر مطلوب.")
+        body["guardian_consent"] = True
+    return body
+
+
+def _teacher_payload(payload: dict[str, Any], *, assignment: bool = False) -> dict[str, Any]:
+    specialty = _pick_subject(payload.get("specialty") or payload.get("specialty_label"))
+    subjects = _pick_list(payload.get("subjects"), _pick_subject) or [specialty]
+    grades = _pick_list(payload.get("grades"), _pick_grade)
+    classes = _pick_list(payload.get("classes") or payload.get("class_labels"), _pick_class)
+    committees = _pick_committees(payload.get("committees"))
+    contact_label = _clean_label(payload.get("contact_label") or "")
+    body: dict[str, Any] = {
+        "specialty": specialty,
+        "subjects": subjects,
+        "grades": grades,
+        "classes": classes,
+        "committees": committees,
+        "contact_label": contact_label,
+    }
+    if not assignment:
+        if not _truthy(payload.get("privacy_ack")):
+            raise HTTPException(status_code=400, detail="إقرار الخصوصية مطلوب.")
+        body["privacy_ack"] = True
+    return body
+
+
 def _audit(
     connection: sqlite3.Connection,
     *,
@@ -310,8 +476,6 @@ def _audit(
     actor_hash: str = "",
     detail: dict[str, Any] | None = None,
 ) -> None:
-    import json
-
     connection.execute(
         """
         INSERT INTO portal_audit_log(receipt, action, actor_kind, actor_hash, detail_json, created_at)
@@ -415,8 +579,9 @@ def _load_request(connection: sqlite3.Connection, receipt: str) -> sqlite3.Row |
         return None
     return connection.execute(
         """
-        SELECT receipt, kind, status, handle, grade_label, join_code_id,
-               guardian_confirmed_at, reviewed_at, created_at, updated_at
+        SELECT receipt, kind, status, handle, grade_label, class_label, payload_json,
+               assignment_json, reject_reason, join_code_id, guardian_confirmed_at,
+               reviewed_at, created_at, updated_at
         FROM portal_registration_requests WHERE receipt = ? LIMIT 1
         """,
         (token,),
@@ -455,6 +620,8 @@ def _insert_request(
     status: str,
     handle: str,
     grade_label: str,
+    class_label: str,
+    payload: dict[str, Any],
     join_code_id: int,
 ) -> str:
     receipt = _new_receipt()
@@ -462,11 +629,11 @@ def _insert_request(
     connection.execute(
         """
         INSERT INTO portal_registration_requests(
-            receipt, kind, status, handle, grade_label, join_code_id,
-            created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            receipt, kind, status, handle, grade_label, class_label, payload_json,
+            join_code_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (receipt, kind, status, handle, grade_label, join_code_id, now, now),
+        (receipt, kind, status, handle, grade_label, class_label, _dump(payload), join_code_id, now, now),
     )
     return receipt
 
@@ -479,10 +646,14 @@ def _count_table(connection: sqlite3.Connection, name: str) -> int:
     return int(row[0] if row else 0)
 
 
-def _assert_no_directory_or_session(connection: sqlite3.Connection) -> None:
-    for name in ("noor_students", "noor_staff", "portal_sessions"):
-        if _count_table(connection, name):
-            raise HTTPException(status_code=409, detail="رُفضت الكتابة على سجل الدليل أو الجلسات.")
+def directory_counts(connection: sqlite3.Connection) -> dict[str, int]:
+    return {name: _count_table(connection, name) for name in DIRECTORY_TABLES}
+
+
+def _assert_no_directory_write(before: dict[str, int], after: dict[str, int]) -> None:
+    for name in DIRECTORY_TABLES:
+        if after.get(name, 0) != before.get(name, 0):
+            raise HTTPException(status_code=409, detail="رُفضت الكتابة على سجل الدليل أو الجلسات أو اللجان.")
 
 
 def _register(
@@ -492,14 +663,13 @@ def _register(
     kind: str,
     code_role: str,
     status: str,
-    label_key: str,
 ) -> dict[str, Any]:
     reject_public_pii(payload)
     join_code = western_digits(payload.get("join_code") or "").strip().upper()
     handle = _clean_handle(payload.get("handle"))
-    grade_label = _clean_label(payload.get(label_key) or payload.get("grade_label") or "")
     if not join_code:
         raise HTTPException(status_code=400, detail="رمز الانضمام مطلوب.")
+    fields = _student_payload(payload) if kind == "student" else _teacher_payload(payload)
     connection = connect()
     throttle = _client_key(request)
     try:
@@ -512,13 +682,15 @@ def _register(
                 connection.commit()
             raise
         _clear_throttle(connection, throttle)
-        _assert_no_directory_or_session(connection)
+        before = directory_counts(connection)
         receipt = _insert_request(
             connection,
             kind=kind,
             status=status,
             handle=handle,
-            grade_label=grade_label,
+            grade_label=str(fields.get("grade") or fields.get("specialty") or ""),
+            class_label=str(fields.get("class_label") or ""),
+            payload=fields,
             join_code_id=code_id,
         )
         _audit(
@@ -528,12 +700,19 @@ def _register(
             actor_kind="public",
             detail={"kind": kind, "status": status},
         )
+        _assert_no_directory_write(before, directory_counts(connection))
         connection.commit()
     finally:
         connection.close()
     body = _public_status(status, kind)
     body["receipt"] = receipt
+    body["follow_code"] = receipt
     return body
+
+
+@router.get("/api/portal/register/options")
+def register_options():
+    return catalog_options()
 
 
 @router.post("/api/portal/register/student")
@@ -544,7 +723,6 @@ def register_student(request: Request, payload: dict[str, Any] = Body(default_fa
         kind="student",
         code_role="student",
         status="pending_guardian",
-        label_key="grade_label",
     )
 
 
@@ -556,7 +734,6 @@ def register_teacher(request: Request, payload: dict[str, Any] = Body(default_fa
         kind="teacher",
         code_role="teacher",
         status="pending_admin",
-        label_key="specialty_label",
     )
 
 
@@ -642,7 +819,7 @@ def activate_request(payload: dict[str, Any] = Body(default_factory=dict)):
             )
             connection.commit()
             raise HTTPException(status_code=403, detail=UNAPPROVED)
-        _assert_no_directory_or_session(connection)
+        before = directory_counts(connection)
         _audit(
             connection,
             receipt=receipt,
@@ -650,13 +827,51 @@ def activate_request(payload: dict[str, Any] = Body(default_factory=dict)):
             actor_kind="public",
             detail={"kind": kind, "status": "approved"},
         )
+        _assert_no_directory_write(before, directory_counts(connection))
         connection.commit()
     finally:
         connection.close()
     return {"ok": True, "activated": True, "session": False}
 
 
-def _admin_mutate(receipt: str, *, action: str, from_status: tuple[str, ...], to_status: str, admin: dict[str, str]):
+def _request_view(row: sqlite3.Row) -> dict[str, Any]:
+    payload = _load_json(row["payload_json"] if "payload_json" in row.keys() else {})
+    assignment = _load_json(row["assignment_json"] if "assignment_json" in row.keys() else {})
+    kind = str(row["kind"] or "")
+    return {
+        "receipt": str(row["receipt"] or ""),
+        "kind": kind,
+        "kind_ar": ROLE_AR.get(kind, ""),
+        "status": str(row["status"] or ""),
+        "status_ar": STATUS_AR.get(str(row["status"] or ""), STATUS_AR["unknown"]),
+        "handle": str(row["handle"] or ""),
+        "grade": payload.get("grade") or str(row["grade_label"] or ""),
+        "class_label": payload.get("class_label") or str(row["class_label"] or ""),
+        "payload": payload,
+        "assignment": assignment,
+        "reject_reason": str(row["reject_reason"] or ""),
+        "created_at": str(row["created_at"] or ""),
+        "created_at_ar": _display_when(str(row["created_at"] or "")),
+    }
+
+
+def _display_when(iso: str) -> str:
+    moment = _parse_iso(iso)
+    if not moment:
+        return to_eastern(iso)
+    return to_eastern(moment.strftime("%Y-%m-%d %H:%M"))
+
+
+def _admin_mutate(
+    receipt: str,
+    *,
+    action: str,
+    from_status: tuple[str, ...],
+    to_status: str,
+    admin: dict[str, str],
+    reason: str = "",
+    assignment_raw: dict[str, Any] | None = None,
+):
     token = str(receipt or "").strip()
     if not token:
         raise HTTPException(status_code=400, detail="الإيصال مطلوب.")
@@ -669,14 +884,42 @@ def _admin_mutate(receipt: str, *, action: str, from_status: tuple[str, ...], to
         kind = str(row["kind"] or "")
         if current not in from_status:
             raise HTTPException(status_code=409, detail="حالة الطلب لا تسمح بهذا الإجراء.")
+        payload = _load_json(row["payload_json"] if "payload_json" in row.keys() else {})
+        assignment: dict[str, Any] = {}
+        if to_status == "approved":
+            source = dict(payload)
+            if assignment_raw:
+                source.update(assignment_raw)
+            assignment = _student_payload(source, assignment=True) if kind == "student" else _teacher_payload(source, assignment=True)
+        if to_status == "rejected":
+            reason = " ".join(str(reason or "").strip().split())
+            if len(reason) < 4 or len(reason) > 80:
+                raise HTTPException(status_code=400, detail="سبب الرفض مطلوب في سطر قصير.")
+            reject_public_pii({"reason": reason})
         now = _iso()
+        before = directory_counts(connection)
         connection.execute(
             """
             UPDATE portal_registration_requests
-            SET status = ?, reviewed_at = ?, reviewer_hash = ?, updated_at = ?
+            SET status = ?, reviewed_at = ?, reviewer_hash = ?, updated_at = ?,
+                reject_reason = ?, assignment_json = ?,
+                grade_label = CASE WHEN ? != '' THEN ? ELSE grade_label END,
+                class_label = CASE WHEN ? != '' THEN ? ELSE class_label END
             WHERE receipt = ?
             """,
-            (to_status, now, admin["actor_hash"], now, token),
+            (
+                to_status,
+                now,
+                admin["actor_hash"],
+                now,
+                reason if to_status == "rejected" else "",
+                _dump(assignment) if assignment else str(row["assignment_json"] or "{}"),
+                str(assignment.get("grade") or assignment.get("specialty") or ""),
+                str(assignment.get("grade") or assignment.get("specialty") or ""),
+                str(assignment.get("class_label") or ""),
+                str(assignment.get("class_label") or ""),
+                token,
+            ),
         )
         _audit(
             connection,
@@ -684,12 +927,32 @@ def _admin_mutate(receipt: str, *, action: str, from_status: tuple[str, ...], to
             action=action,
             actor_kind="admin",
             actor_hash=admin["actor_hash"],
-            detail={"kind": kind, "from": current, "to": to_status},
+            detail={"kind": kind, "from": current, "to": to_status, "reason": reason},
         )
+        if to_status == "approved" and kind == "teacher":
+            committees = list(assignment.get("committees") or payload.get("committees") or [])
+            _audit(
+                connection,
+                receipt=token,
+                action="committee_promotion",
+                actor_kind="admin",
+                actor_hash=admin["actor_hash"],
+                detail={
+                    "deferred": True,
+                    "reason": "committee_seat requires national_id",
+                    "committees": committees,
+                },
+            )
+        _assert_no_directory_write(before, directory_counts(connection))
         connection.commit()
     finally:
         connection.close()
-    return _public_status(to_status, kind)
+    body = _public_status(to_status, kind)
+    if assignment:
+        body["assignment"] = assignment
+    if reason:
+        body["reject_reason"] = reason
+    return body
 
 
 @router.post("/api/portal/register/admin/codes")
@@ -758,6 +1021,78 @@ def issue_join_code(
     }
 
 
+def _revoke_active_codes(connection: sqlite3.Connection, role: str, admin: dict[str, str]) -> int:
+    cursor = connection.execute(
+        """
+        UPDATE portal_join_codes
+        SET revoked = 1
+        WHERE role = ? AND revoked = 0 AND use_count < max_uses
+        """,
+        (role,),
+    )
+    count = int(cursor.rowcount or 0)
+    if count:
+        _audit(
+            connection,
+            receipt="",
+            action="code_revoke",
+            actor_kind="admin",
+            actor_hash=admin["actor_hash"],
+            detail={"role": role, "count": count},
+        )
+    return count
+
+
+@router.post("/api/portal/register/admin/codes/rotate")
+def rotate_join_codes(
+    payload: dict[str, Any] = Body(default_factory=dict),
+    x_session_token: str = Header(default=""),
+):
+    admin = _require_admin(x_session_token)
+    reject_public_pii(payload)
+    role = str(payload.get("role") or "").strip()
+    if role not in ROLES:
+        raise HTTPException(status_code=400, detail="دور الرمز غير مسموح.")
+    connection = connect()
+    try:
+        revoked = _revoke_active_codes(connection, role, admin)
+        _audit(
+            connection,
+            receipt="",
+            action="code_rotate",
+            actor_kind="admin",
+            actor_hash=admin["actor_hash"],
+            detail={"role": role, "revoked": revoked},
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    issued = issue_join_code({"role": role, "ttl_minutes": payload.get("ttl_minutes")}, x_session_token)
+    issued["rotated"] = True
+    issued["revoked_count"] = revoked
+    issued["revoked_count_ar"] = to_eastern(revoked)
+    return issued
+
+
+@router.post("/api/portal/register/admin/codes/revoke")
+def revoke_join_codes(
+    payload: dict[str, Any] = Body(default_factory=dict),
+    x_session_token: str = Header(default=""),
+):
+    admin = _require_admin(x_session_token)
+    reject_public_pii(payload)
+    role = str(payload.get("role") or "").strip()
+    if role not in ROLES:
+        raise HTTPException(status_code=400, detail="دور الرمز غير مسموح.")
+    connection = connect()
+    try:
+        count = _revoke_active_codes(connection, role, admin)
+        connection.commit()
+    finally:
+        connection.close()
+    return {"ok": True, "revoked_count": count, "revoked_count_ar": to_eastern(count)}
+
+
 @router.get("/api/portal/register/admin/requests")
 def list_requests(x_session_token: str = Header(default="")):
     _require_admin(x_session_token)
@@ -765,7 +1100,8 @@ def list_requests(x_session_token: str = Header(default="")):
     try:
         rows = connection.execute(
             """
-            SELECT receipt, kind, status, handle, grade_label, created_at, updated_at
+            SELECT receipt, kind, status, handle, grade_label, class_label, payload_json,
+                   assignment_json, reject_reason, created_at, updated_at
             FROM portal_registration_requests
             ORDER BY created_at DESC
             LIMIT 200
@@ -773,22 +1109,21 @@ def list_requests(x_session_token: str = Header(default="")):
         ).fetchall()
     finally:
         connection.close()
-    items = []
-    for row in rows:
-        items.append(
-            {
-                "receipt": str(row["receipt"] or ""),
-                "kind": str(row["kind"] or ""),
-                "kind_ar": ROLE_AR.get(str(row["kind"] or ""), ""),
-                "status": str(row["status"] or ""),
-                "status_ar": STATUS_AR.get(str(row["status"] or ""), STATUS_AR["unknown"]),
-                "handle": str(row["handle"] or ""),
-                "grade_label": str(row["grade_label"] or ""),
-                "created_at": str(row["created_at"] or ""),
-                "created_at_ar": to_eastern(row["created_at"] or ""),
-            }
-        )
+    items = [_request_view(row) for row in rows]
     return {"ok": True, "count": len(items), "count_ar": to_eastern(len(items)), "items": items}
+
+
+@router.get("/api/portal/register/admin/requests/{receipt}")
+def request_preview(receipt: str, x_session_token: str = Header(default="")):
+    _require_admin(x_session_token)
+    connection = connect()
+    try:
+        row = _load_request(connection, receipt)
+    finally:
+        connection.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="الطلب غير موجود.")
+    return {"ok": True, "item": _request_view(row)}
 
 
 @router.post("/api/portal/register/admin/approve")
@@ -798,12 +1133,16 @@ def approve_request(
 ):
     admin = _require_admin(x_session_token)
     reject_public_pii(payload)
+    assignment = payload.get("assignment")
+    if assignment is not None and not isinstance(assignment, dict):
+        raise HTTPException(status_code=400, detail="تعديل الإسناد غير صالح.")
     return _admin_mutate(
         str(payload.get("receipt") or ""),
         action="approve",
         from_status=("pending_admin",),
         to_status="approved",
         admin=admin,
+        assignment_raw=assignment,
     )
 
 
@@ -820,6 +1159,7 @@ def reject_request(
         from_status=("pending_guardian", "pending_admin"),
         to_status="rejected",
         admin=admin,
+        reason=str(payload.get("reason") or payload.get("reject_reason") or ""),
     )
 
 

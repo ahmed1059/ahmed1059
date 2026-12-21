@@ -5,6 +5,12 @@
   var EASTERN = "٠١٢٣٤٥٦٧٨٩";
   var WESTERN = "0123456789";
   var PERSIAN = "۰۱۲۳۴۵۶۷۸۹";
+  var catalog = {
+    grades: [],
+    classes: [],
+    subjects: [],
+    committees: []
+  };
 
   function toEastern(value) {
     return String(value == null ? "" : value).replace(/\d/g, function (ch) {
@@ -55,13 +61,60 @@
       return;
     }
     node.hidden = false;
-    node.textContent = "الإيصال: " + receipt + " — " + toEastern(statusAr || "");
+    node.textContent = "رمز المتابعة: " + receipt + " — " + toEastern(statusAr || "");
+  }
+
+  function fillSelect(select, items, blank) {
+    if (!select) {
+      return;
+    }
+    select.textContent = "";
+    if (blank) {
+      var empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = blank;
+      select.appendChild(empty);
+    }
+    items.forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = item;
+      option.textContent = item;
+      select.appendChild(option);
+    });
+  }
+
+  function fillChecks(host, items, name, valueKey, labelKey) {
+    if (!host) {
+      return;
+    }
+    host.textContent = "";
+    items.forEach(function (item) {
+      var value = valueKey ? item[valueKey] : item;
+      var labelText = labelKey ? item[labelKey] : item;
+      var label = document.createElement("label");
+      label.className = "reg-check";
+      var input = document.createElement("input");
+      input.type = "checkbox";
+      input.name = name;
+      input.value = value;
+      label.appendChild(input);
+      label.appendChild(document.createTextNode(" " + labelText));
+      host.appendChild(label);
+    });
+  }
+
+  function checkedValues(root, name) {
+    var out = [];
+    Array.prototype.forEach.call(root.querySelectorAll('input[name="' + name + '"]:checked'), function (input) {
+      out.push(input.value);
+    });
+    return out;
   }
 
   function readForm(form) {
     var payload = {};
     Array.prototype.forEach.call(form.elements, function (el) {
-      if (!el.name) {
+      if (!el.name || el.type === "checkbox") {
         return;
       }
       payload[el.name] = westernDigits(el.value || "").trim();
@@ -91,6 +144,26 @@
     return body.status_ar || "تعذر إتمام الطلب.";
   }
 
+  function applyCatalog(data) {
+    catalog = data || catalog;
+    fillSelect(document.getElementById("student-grade"), catalog.grades || [], "اختر الصف");
+    fillSelect(document.getElementById("student-class"), catalog.classes || [], "اختر الفصل");
+    fillSelect(document.getElementById("teacher-specialty"), catalog.subjects || catalog.specialties || [], "اختر التخصص");
+    fillChecks(document.getElementById("teacher-subjects"), catalog.subjects || [], "subjects");
+    fillChecks(document.getElementById("teacher-grades"), catalog.grades || [], "grades");
+    fillChecks(document.getElementById("teacher-classes"), catalog.classes || [], "classes");
+    fillChecks(document.getElementById("teacher-committees"), catalog.committees || [], "committees", "key", "label");
+  }
+
+  fetch("/api/portal/register/options", { headers: { Accept: "application/json" }, cache: "no-store" })
+    .then(function (response) {
+      return response.json();
+    })
+    .then(applyCatalog)
+    .catch(function () {
+      showMessage("تعذر تحميل الخيارات المغلقة.", false);
+    });
+
   Array.prototype.forEach.call(document.querySelectorAll(".portal-gate-tab"), function (tab) {
     tab.addEventListener("click", function () {
       var gate = tab.getAttribute("data-gate");
@@ -105,25 +178,23 @@
     });
   });
 
-  function bindRegister(formId, url) {
-    var form = document.getElementById(formId);
-    if (!form) {
-      return;
-    }
-    form.addEventListener("submit", function (event) {
+  var studentForm = document.getElementById("student-form");
+  if (studentForm) {
+    studentForm.addEventListener("submit", function (event) {
       event.preventDefault();
-      var payload = readForm(form);
-      postJson(url, payload)
+      var payload = readForm(studentForm);
+      payload.guardian_consent = document.getElementById("student-consent").checked;
+      postJson("/api/portal/register/student", payload)
         .then(function (result) {
           if (!result.ok) {
             showMessage(detail(result.body), false);
             return;
           }
           showMessage(result.body.status_ar || "أُرسل الطلب.", true);
-          showReceipt(result.body.receipt, result.body.status_ar);
+          showReceipt(result.body.follow_code || result.body.receipt, result.body.status_ar);
           var statusInput = document.getElementById("status-receipt");
-          if (statusInput && result.body.receipt) {
-            statusInput.value = result.body.receipt;
+          if (statusInput && (result.body.follow_code || result.body.receipt)) {
+            statusInput.value = result.body.follow_code || result.body.receipt;
           }
         })
         .catch(function () {
@@ -132,8 +203,30 @@
     });
   }
 
-  bindRegister("student-form", "/api/portal/register/student");
-  bindRegister("teacher-form", "/api/portal/register/teacher");
+  var teacherForm = document.getElementById("teacher-form");
+  if (teacherForm) {
+    teacherForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var payload = readForm(teacherForm);
+      payload.subjects = checkedValues(teacherForm, "subjects");
+      payload.grades = checkedValues(teacherForm, "grades");
+      payload.classes = checkedValues(teacherForm, "classes");
+      payload.committees = checkedValues(teacherForm, "committees");
+      payload.privacy_ack = document.getElementById("teacher-privacy").checked;
+      postJson("/api/portal/register/teacher", payload)
+        .then(function (result) {
+          if (!result.ok) {
+            showMessage(detail(result.body), false);
+            return;
+          }
+          showMessage(result.body.status_ar || "أُرسل الطلب.", true);
+          showReceipt(result.body.follow_code || result.body.receipt, result.body.status_ar);
+        })
+        .catch(function () {
+          showMessage("تعذر الاتصال.", false);
+        });
+    });
+  }
 
   var statusForm = document.getElementById("status-form");
   if (statusForm) {

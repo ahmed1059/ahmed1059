@@ -75,6 +75,51 @@ body.portal-register-page .reg-actions button[data-act="approve"] {
     color: #ffffff;
 }
 
+body.portal-register-page .reg-set {
+    margin: 14px 0 8px;
+    padding: 8px 10px 4px;
+    border: 1px solid #e2e8e6;
+    border-radius: 12px;
+}
+
+body.portal-register-page .reg-set legend {
+    color: #0b5e56;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+body.portal-register-page .reg-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+}
+
+body.portal-register-page .reg-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 0;
+    color: #5c675f;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+body.portal-register-page .reg-check input {
+    width: 18px;
+    height: 18px;
+}
+
+body.portal-register-page .field-help {
+    margin: 6px 0 0;
+    color: #5c675f;
+    font-size: 12px;
+}
+
+#preview-panel {
+    padding-top: 8px;
+    border-top: 1px solid #e2e8e6;
+}
+
 @media (max-width: 390px) {
     body.portal-register-page .login-actions-row {
         grid-template-columns: 1fr;
