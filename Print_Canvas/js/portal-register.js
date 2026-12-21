@@ -41,6 +41,14 @@
     return out;
   }
 
+  function statusLookupUrl(receipt) {
+    var text = String(receipt || "").trim();
+    if (text.slice(0, 4) === "acc_") {
+      return "/api/accounts/status?receipt=" + encodeURIComponent(text);
+    }
+    return "/api/portal/register/status?receipt=" + encodeURIComponent(text);
+  }
+
   function showMessage(text, ok) {
     var node = document.getElementById("register-message");
     if (!node) {
@@ -237,7 +245,7 @@
     statusForm.addEventListener("submit", function (event) {
       event.preventDefault();
       var receipt = westernDigits(document.getElementById("status-receipt").value || "").trim();
-      fetch("/api/portal/register/status?receipt=" + encodeURIComponent(receipt), {
+      fetch(statusLookupUrl(receipt), {
         headers: { Accept: "application/json" },
         cache: "no-store"
       })
@@ -260,7 +268,7 @@
       event.preventDefault();
       var consent = document.getElementById("account-consent");
       postJson("/api/accounts/register", {
-        official_email: westernDigits(document.getElementById("account-email").value || "").trim(),
+        official_email: String(document.getElementById("account-email").value || "").trim(),
         consent: !!(consent && consent.checked)
       })
         .then(function (result) {

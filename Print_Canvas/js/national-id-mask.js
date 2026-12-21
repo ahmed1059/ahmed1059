@@ -49,6 +49,12 @@
     if (!input || input.getAttribute("data-nid-armed") === "1") {
       return;
     }
+    var kind = String(input.getAttribute("type") || "").toLowerCase();
+    var mode = String(input.getAttribute("inputmode") || "").toLowerCase();
+    var fieldId = String(input.id || "");
+    if (kind === "email" || mode === "email" || fieldId === "account-email" || fieldId.indexOf("email") >= 0) {
+      return;
+    }
     input.setAttribute("data-nid-armed", "1");
     input.setAttribute("autocomplete", "off");
     input.setAttribute("autocorrect", "off");

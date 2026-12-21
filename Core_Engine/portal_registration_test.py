@@ -94,6 +94,21 @@ def _seed() -> None:
             """
         )
         created = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        # شكل جدول تدقيق المالك بلا receipt — يجب ألا يمنع إصدار الرمز بعد دخول المدير.
+        connection.executescript(
+            """
+            DROP TABLE IF EXISTS portal_audit_log;
+            CREATE TABLE portal_audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                actor_nid TEXT NOT NULL DEFAULT '',
+                actor_name TEXT NOT NULL DEFAULT '',
+                action TEXT NOT NULL,
+                target TEXT NOT NULL DEFAULT '',
+                detail_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            );
+            """
+        )
         connection.execute(
             "INSERT INTO users(national_id, name, role, password_hash, is_active) VALUES ('1000000001', '', 'مدير المدرسة', '', 1)"
         )

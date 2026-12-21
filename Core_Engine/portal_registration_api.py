@@ -278,6 +278,21 @@ def connect() -> sqlite3.Connection:
 
 
 def ensure_tables(connection: sqlite3.Connection) -> None:
+    audit_cols = {
+        str(row[1])
+        for row in connection.execute("PRAGMA table_info(portal_audit_log)")
+    }
+    if audit_cols and "receipt" not in audit_cols:
+        # جدول تدقيق المالك موجود سلفاً بلا عمود receipt — لا تُسقط الفهرس عند إصدار الرمز.
+        for name, definition in (
+            ("receipt", "TEXT NOT NULL DEFAULT ''"),
+            ("actor_kind", "TEXT NOT NULL DEFAULT ''"),
+            ("actor_hash", "TEXT NOT NULL DEFAULT ''"),
+        ):
+            if name not in audit_cols:
+                connection.execute(
+                    f"ALTER TABLE portal_audit_log ADD COLUMN {name} {definition}"
+                )
     connection.executescript(SCHEMA)
     columns = {
         str(row[1])

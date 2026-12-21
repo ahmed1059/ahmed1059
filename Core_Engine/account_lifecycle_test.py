@@ -125,6 +125,12 @@ def main() -> int:
     errors: list[str] = []
     before = {path: _sha(ROOT / path) for path in FORBIDDEN_FILES if (ROOT / path).is_file()}
     _assert(errors, not LIVE.samefile(TEMP_DB) if LIVE.is_file() else True, "temp db is live db")
+    os.environ["OWNER_NATIONAL_ID"] = "1008379958"
+    os.environ["OWNER_ADMIN_PASSWORD"] = "OwnerStable99x"
+    os.environ["OWNER_OFFICIAL_EMAIL"] = "principal.bound@moe.gov.sa"
+    os.environ["PORTAL_HMAC_SECRET"] = "hmac-isolated-principal-login-32x"
+    os.environ["PORTAL_ALLOW_LOCAL_SECRET"] = "1"
+    os.environ.pop("PORTAL_EVIDENCE_STORE", None)
     _seed()
 
     denied = None
@@ -209,6 +215,7 @@ def main() -> int:
     eq_email = None
     try:
         acc.set_own_password(
+            _request("/api/accounts/password"),
             {
                 "password": "staff.one@moe.gov.sa",
                 "confirm": "staff.one@moe.gov.sa",
@@ -221,6 +228,7 @@ def main() -> int:
     _assert(errors, eq_email is not None and eq_email.status_code == 400, "password=email not rejected")
 
     set_ok = acc.set_own_password(
+        _request("/api/accounts/password"),
         {"password": "OwnPass99x", "confirm": "OwnPass99x", "activation_code": code},
         x_session_token=token,
     )
@@ -230,6 +238,33 @@ def main() -> int:
         {"login_id": "staff.one@moe.gov.sa", "password": "OwnPass99x"},
     )
     _assert(errors, later.get("ok") is True and later.get("must_set_password") is False, "email login after set failed")
+
+    from Core_Engine.access import login as access_login, session_user
+
+    owner_nid_login = acc.login_account(
+        _request("/api/accounts/login"),
+        {"login_id": "١٠٠٨٣٧٩٩٥٨", "password": "OwnerStable99x"},
+    )
+    _assert(errors, bool(owner_nid_login.get("token")), "principal transitional nid login failed")
+    _assert(errors, str(owner_nid_login.get("role") or "").startswith("مدير"), "principal role missing after nid login")
+    _assert(errors, "OwnerStable99x" not in json.dumps(owner_nid_login, ensure_ascii=False), "password leaked in nid login")
+    _assert(errors, "principal.bound@moe.gov.sa" not in json.dumps(owner_nid_login, ensure_ascii=False), "email leaked in nid login")
+    refreshed = session_user(str(owner_nid_login.get("token") or ""))
+    _assert(errors, bool(refreshed) and str(refreshed.get("id") or "") == "1008379958", "session did not survive token reuse")
+
+    owner_email_login = acc.login_account(
+        _request("/api/accounts/login"),
+        {"login_id": "principal.bound@moe.gov.sa", "password": "OwnerStable99x"},
+    )
+    _assert(errors, bool(owner_email_login.get("token")), "principal bound-email login failed")
+    _assert(errors, str(owner_email_login.get("role") or "").startswith("مدير"), "principal role missing after email login")
+    _assert(errors, acc.owner_email_is_bound() is True, "bound official email flag false")
+    _assert(errors, "principal.bound@moe.gov.sa" not in json.dumps(owner_email_login, ensure_ascii=False), "email leaked in email login")
+
+    direct = access_login("1008379958", "OwnerStable99x")
+    _assert(errors, bool(direct and direct.get("token")), "direct /api/login path failed")
+    relogin = access_login("1008379958", "OwnerStable99x")
+    _assert(errors, bool(relogin and relogin.get("token")), "logout/login reuse failed")
 
     dup = None
     try:
@@ -250,6 +285,7 @@ def main() -> int:
         {"login_id": "وسم-بلا-بريد", "activation_code": handle_code},
     )
     acc.set_own_password(
+        _request("/api/accounts/password"),
         {"password": "HandlePass9", "confirm": "HandlePass9", "activation_code": handle_code},
         x_session_token=str(handle_first.get("token") or ""),
     )
@@ -288,7 +324,12 @@ def main() -> int:
         _assert(errors, "doc-official-header" not in blob, f"{label} uses official header")
     _assert(errors, 'id="account-form"' in html and "consent" in html, "account form/consent missing")
     _assert(errors, "national_id" not in html.split("account-form")[1].split("</form>")[0] if "account-form" in html else False, "account form asks nid")
+    _assert(errors, 'id="national-id"' not in html, "register page mixed national-id")
+    _assert(errors, 'id="account-email"' not in login_html, "login page mixed account-email")
+    _assert(errors, "OWNER_ADMIN_PASSWORD" not in html and "OWNER_ADMIN_PASSWORD" not in login_html, "secret name in public html")
     _assert(errors, "/api/accounts/register" in js, "register endpoint missing in js")
+    _assert(errors, "/api/accounts/status" in js, "staff follow-up status path missing")
+    _assert(errors, "/api/portal/register/status" in js, "student follow-up status path missing")
     _assert(errors, "account-login-form" in login_html and "account-login-id" in login_html, "email login missing on login page")
     _assert(errors, login_html.find("account-login-form") < login_html.find("national-id"), "Madrasati email is not the primary login")
     _assert(errors, login_html.find("account-login-form") < login_html.find("account-register-form"), "register is before Madrasati login")
@@ -300,6 +341,11 @@ def main() -> int:
     login_js = (ROOT / "Print_Canvas" / "js" / "account-login.js").read_text(encoding="utf-8")
     _assert(errors, "/api/accounts/register" in login_js, "login register post missing")
     _assert(errors, "password" in login_js and "loginId" in login_js, "login client missing password check")
+    _assert(errors, 'getElementById("national-id")' not in login_js, "staff login reads national-id")
+    _assert(errors, 'getElementById("account-email")' not in login_js, "staff login reads account-email")
+    _assert(errors, '"/api/login"' in login_js, "transitional nid path missing in staff form")
+    mask_js = (ROOT / "Print_Canvas" / "js" / "national-id-mask.js").read_text(encoding="utf-8")
+    _assert(errors, "account-email" in mask_js, "mask does not skip account-email")
     _assert(errors, "aj-account-manual" in aj_html and "وسم" in aj_html, "manual add form missing")
     _assert(errors, "/api/accounts/admin/manual" in aj_js, "manual add api missing")
     _assert(errors, "login_id" in aj_js and "status_ar" in aj_js, "account cards not using login id")
@@ -355,11 +401,22 @@ def main() -> int:
     _assert(errors, ("from " + host) not in life_src, "lifecycle imported host app")
     _assert(errors, "from Core_Engine import app" not in life_src, "lifecycle imported app module")
     _assert(errors, "attach_host_gates" in life_src, "host gate attach missing")
+    _assert(errors, "_with_host_session_cookie" in life_src, "session cookie attach missing")
+    _assert(errors, "_attach_session_cookie" in life_src, "host cookie helper not referenced")
+    _assert(errors, 'href="login.html">العودة</a>' in html.split('id="status-form"', 1)[-1].split("</form>", 1)[0], "follow-up tab missing return")
 
     dummy = type("Host", (), {})()
     dummy._API_ANON_OPEN = {"/api/login"}
     dummy._PASSWORD_OPEN = {"/api/login"}
     dummy._PUBLIC_STATIC_EXACT = {"/login.html"}
+
+    def fake_attach(response, request, token):
+        tok = str(token or "")
+        if tok:
+            response.set_cookie(key="saad_session", value=tok, httponly=True, samesite="lax", path="/")
+        return response
+
+    dummy._attach_session_cookie = fake_attach
     previous = sys.modules.get(host)
     sys.modules[host] = dummy
     try:
@@ -370,6 +427,62 @@ def main() -> int:
         _assert(errors, "/api/portal/register/options" in dummy._API_ANON_OPEN, "portal register options not attached")
         _assert(errors, "/api/accounts/password" in dummy._PASSWORD_OPEN, "limited password path not attached")
         _assert(errors, "/portal-register.html" in dummy._PUBLIC_STATIC_EXACT, "register html not public")
+        from fastapi import FastAPI
+
+        mini = FastAPI()
+        mini.include_router(acc.router)
+        body = json.dumps(
+            {"login_id": "principal.bound@moe.gov.sa", "password": "OwnerStable99x"}
+        ).encode("utf-8")
+        messages: list[dict] = []
+        sent = False
+
+        async def receive():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            messages.append(message)
+
+        import asyncio
+
+        asyncio.run(
+            mini(
+                {
+                    "type": "http",
+                    "asgi": {"version": "3.0"},
+                    "http_version": "1.1",
+                    "method": "POST",
+                    "scheme": "http",
+                    "path": "/api/accounts/login",
+                    "raw_path": b"/api/accounts/login",
+                    "query_string": b"",
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(body)).encode("ascii")),
+                    ],
+                    "client": ("127.0.0.1", 9),
+                    "server": ("isolated", 0),
+                },
+                receive,
+                send,
+            )
+        )
+        start = next((item for item in messages if item.get("type") == "http.response.start"), None)
+        raw = b"".join(item.get("body", b"") for item in messages if item.get("type") == "http.response.body")
+        status = start.get("status") if start else None
+        header_map = {
+            key.decode("latin1").lower(): value.decode("latin1")
+            for key, value in (start.get("headers") or [])
+        } if start else {}
+        cookie_header = header_map.get("set-cookie") or ""
+        text = raw.decode("utf-8", errors="ignore")
+        _assert(errors, status == 200, "http email login not 200")
+        _assert(errors, "saad_session=" in cookie_header, "http email login missing session cookie")
+        _assert(errors, "principal.bound@moe.gov.sa" not in text, "http email login leaked email")
     finally:
         if previous is None:
             sys.modules.pop(host, None)
