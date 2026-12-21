@@ -51,7 +51,7 @@ def _sha(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _request(path: str = "/api/portal/register/student") -> Request:
+def _request(path: str = "/api/portal/register/student", client_host: str = "127.0.0.1") -> Request:
     return Request(
         {
             "type": "http",
@@ -63,7 +63,7 @@ def _request(path: str = "/api/portal/register/student") -> Request:
             "raw_path": path.encode("ascii"),
             "query_string": b"",
             "headers": [],
-            "client": ("127.0.0.1", 9),
+            "client": (client_host, 9),
             "server": ("isolated", 0),
         }
     )
@@ -263,47 +263,46 @@ def main() -> int:
 
     os.environ.pop("PORTAL_JOIN_CODE_STUDENT", None)
     os.environ.pop("PORTAL_JOIN_CODE_TEACHER", None)
-    listed_default = preg.list_join_codes(x_session_token=ADMIN_TOKEN)
-    default_items = {str(item.get("role") or ""): item for item in (listed_default.get("items") or [])}
-    _assert(errors, default_items.get("student", {}).get("configured") is True, "default student code not configured")
-    _assert(errors, default_items.get("teacher", {}).get("configured") is True, "default teacher code not configured")
-    _assert(errors, default_items.get("student", {}).get("source") == "default", "student source not default")
-    _assert(errors, default_items.get("teacher", {}).get("source") == "default", "teacher source not default")
+    listed_empty = preg.list_join_codes(x_session_token=ADMIN_TOKEN)
+    empty_items = {str(item.get("role") or ""): item for item in (listed_empty.get("items") or [])}
+    _assert(errors, empty_items.get("student", {}).get("configured") is False, "unset student code still configured")
+    _assert(errors, empty_items.get("teacher", {}).get("configured") is False, "unset teacher code still configured")
+    _assert(errors, empty_items.get("student", {}).get("source") == "", "unset student source not empty")
+    _assert(errors, empty_items.get("teacher", {}).get("source") == "", "unset teacher source not empty")
+    _assert(errors, empty_items.get("student", {}).get("code") == "", "unset student code not empty")
+    _assert(errors, empty_items.get("teacher", {}).get("code") == "", "unset teacher code not empty")
     public_before = json.dumps(preg.register_options(), ensure_ascii=False)
-    _assert(errors, preg.SHARED_DEFAULT not in public_before, "public options leaked default join code")
-    pending_default = preg.register_student(
-        _request(),
-        {
-            "join_code": preg.SHARED_DEFAULT,
-            "handle": "طالب-د",
-            "grade": "الأول متوسط",
-            "class_label": "أ",
-            "guardian_consent": True,
-        },
-    )
-    _assert(errors, pending_default.get("status") == "pending_guardian", "default student not pending")
-    _assert(errors, preg.SHARED_DEFAULT not in json.dumps(pending_default, ensure_ascii=False), "register leaked default join code")
+    for secret in (STUDENT_ENV, TEACHER_ENV, STUDENT_SET, TEACHER_SET, STUDENT_NEXT):
+        _assert(errors, secret not in public_before, "public options leaked join code before env")
+    unset_probe = "UNSET1X"
     _expect_http(
         errors,
-        "default student activate",
-        403,
-        lambda: preg.activate_request({"receipt": str(pending_default.get("receipt") or "")}),
+        "unset student join rejected",
+        400,
+        lambda: preg.register_student(
+            _request("/api/portal/register/student", "10.0.0.9"),
+            {
+                "join_code": unset_probe,
+                "handle": "طالب-د",
+                "grade": "الأول متوسط",
+                "class_label": "أ",
+                "guardian_consent": True,
+            },
+        ),
     )
-    pending_teacher_default = preg.register_teacher(
-        _request(),
-        {
-            "join_code": preg.normalize_join_code(preg.SHARED_DEFAULT),
-            "handle": "معلم-د",
-            "specialty": "الرياضيات",
-            "privacy_ack": True,
-        },
-    )
-    _assert(errors, pending_teacher_default.get("status") == "pending_admin", "default teacher not pending")
     _expect_http(
         errors,
-        "default teacher activate",
-        403,
-        lambda: preg.activate_request({"receipt": str(pending_teacher_default.get("receipt") or "")}),
+        "unset teacher join rejected",
+        400,
+        lambda: preg.register_teacher(
+            _request("/api/portal/register/teacher", "10.0.0.9"),
+            {
+                "join_code": unset_probe,
+                "handle": "معلم-د",
+                "specialty": "الرياضيات",
+                "privacy_ack": True,
+            },
+        ),
     )
 
     os.environ["PORTAL_JOIN_CODE_STUDENT"] = STUDENT_ENV
@@ -322,7 +321,7 @@ def main() -> int:
     _assert(errors, env_items.get("teacher", {}).get("configured") is True, "env teacher code not configured")
     _assert(errors, env_items.get("student", {}).get("source") == "env", "student source not env")
     public_options = json.dumps(preg.register_options(), ensure_ascii=False)
-    for secret in (STUDENT_ENV, TEACHER_ENV, STUDENT_SET, TEACHER_SET, STUDENT_NEXT, preg.SHARED_DEFAULT):
+    for secret in (STUDENT_ENV, TEACHER_ENV, STUDENT_SET, TEACHER_SET, STUDENT_NEXT):
         _assert(errors, secret not in public_options, "public options leaked join code")
 
     pending_env = preg.register_student(
@@ -636,12 +635,14 @@ def main() -> int:
     _assert(errors, "doc-official-header" not in aj_html and "doc-official-header" not in aj_js, "journey uses official header")
     _assert(errors, "PORTAL_JOIN_CODE_STUDENT" in api_src and "PORTAL_JOIN_CODE_TEACHER" in api_src, "env names missing")
     _assert(errors, "portal_join_settings" in api_src, "settings table missing")
+    _assert(errors, "SHARED_DEFAULT" not in api_src, "hardcoded shared default remains")
+    _assert(errors, 'source": "default"' not in api_src and "source': 'default'" not in api_src, "default source branch remains")
     _assert(errors, 'id="aj-join-codes-form"' in aj_html, "signed-in join form missing")
     _assert(errors, 'id="aj-join-teacher"' in aj_html and 'id="aj-join-student"' in aj_html, "signed-in join fields missing")
     _assert(errors, "/api/portal/register/admin/codes" in aj_js, "signed-in join api missing")
     _assert(errors, 'id="shared-code-form"' in admin_html, "admin shared form missing")
     _assert(errors, "shared-teacher" in admin_html and "shared-student" in admin_html, "admin shared fields missing")
-    for secret in (STUDENT_ENV, TEACHER_ENV, STUDENT_SET, TEACHER_SET, STUDENT_NEXT, preg.SHARED_DEFAULT, preg.normalize_join_code(preg.SHARED_DEFAULT)):
+    for secret in (STUDENT_ENV, TEACHER_ENV, STUDENT_SET, TEACHER_SET, STUDENT_NEXT):
         _assert(errors, secret not in html and secret not in admin_html, "public html contains join code")
         _assert(errors, secret not in js and secret not in admin_js, "public js contains join code")
         _assert(errors, secret not in aj_html and secret not in aj_js, "admin journey contains join code")

@@ -59,7 +59,6 @@ SHARED_ENV = {
     "student": "PORTAL_JOIN_CODE_STUDENT",
     "teacher": "PORTAL_JOIN_CODE_TEACHER",
 }
-SHARED_DEFAULT = "saad2028"
 SHARED_MIN = 4
 SHARED_MAX = 16
 SHARED_CODE_RE = re.compile(r"^[A-Z0-9\-]+$")
@@ -311,9 +310,6 @@ def _effective_shared(connection: sqlite3.Connection, role: str) -> dict[str, st
     env_plain = _env_shared_plain(role)
     if env_plain:
         return {"plain": env_plain, "hash": hash_join_code(env_plain), "source": "env"}
-    default_plain = normalize_join_code(SHARED_DEFAULT)
-    if role in SHARED_ROLES and _plain_is_simple(default_plain):
-        return {"plain": default_plain, "hash": hash_join_code(default_plain), "source": "default"}
     return None
 
 
