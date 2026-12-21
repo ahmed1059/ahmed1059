@@ -853,10 +853,9 @@ body.portal-student {
   margin-bottom: 1px;
 }
 .math-atom {
-  /* LTR isolate: الأساس يساراً والأس مرفوعاً يمينه (٣⁵) داخل جملة عربية RTL */
-  display: inline-flex;
-  align-items: baseline;
-  direction: ltr;
+  /* حرف ثم أس مشرقي مرفوع ملاصق */
+  display: inline;
+  direction: rtl;
   unicode-bidi: isolate;
   white-space: nowrap;
   vertical-align: baseline;
@@ -869,29 +868,7 @@ body.portal-student {
   margin-inline: 1px;
 }
 .math-atom sup,
-.flip-face.back .flip-body .math-atom sup,
-.flip-face.back .flip-body > sup,
-.q-stem .math-atom sup,
-.q-choice .math-atom sup {
-  display: inline-block;
-  font-size: 0.65em;
-  line-height: 1;
-  vertical-align: baseline;
-  position: relative;
-  top: -0.85em;
-  padding-inline: 1px;
-  white-space: nowrap;
-}
-.trap-ex .math-atom,
-.trap-tile .math-atom {
-  display: inline;
-  direction: rtl;
-  unicode-bidi: isolate;
-  white-space: nowrap;
-  vertical-align: baseline;
-}
-.trap-ex .math-atom sup,
-.trap-tile .math-atom sup {
+.flip-face.back .flip-body > sup {
   display: inline;
   font-size: 0.65em;
   line-height: 1;
@@ -2181,29 +2158,6 @@ body.theme-day .portal-top-gamer {
 .frac { display: inline-block; vertical-align: middle; text-align: center; line-height: 1.05; margin: 0 2px; }
 .frac .num, .frac .den { display: block; padding: 0 4px; }
 .frac .num { border-bottom: 1.5px solid currentColor; }
-
-.q-stem sup,
-.q-choice sup,
-.trap-rationale sup {
-  display: inline-block;
-  font-size: 0.65em;
-  line-height: 1;
-  vertical-align: baseline;
-  position: relative;
-  top: -0.85em;
-  padding-inline: 1px;
-  white-space: nowrap;
-}
-.trap-ex sup,
-.trap-tile sup {
-  display: inline;
-  font-size: 0.65em;
-  line-height: 1;
-  vertical-align: super;
-  position: static;
-  top: auto;
-  padding-inline: 0;
-}
 
 .trap-ex .frac,
 .trap-rationale .frac,
