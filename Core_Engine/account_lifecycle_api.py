@@ -868,7 +868,7 @@ def activate_account(request: Request, payload: dict[str, Any] = Body(default_fa
         token = _mint_opaque_session(connection, identity, limited=1)
         _clear_throttle(connection, throttle)
         connection.commit()
-        return {
+        body = {
             "ok": True,
             "token": token,
             "must_change_password": True,
@@ -878,6 +878,7 @@ def activate_account(request: Request, payload: dict[str, Any] = Body(default_fa
             "roles": [str(row["role"] or "منسوب")],
             "name": "",
         }
+        return _with_host_session_cookie(request, body)
     finally:
         connection.close()
 
@@ -897,7 +898,7 @@ def login_account(request: Request, payload: dict[str, Any] = Body(default_facto
         raise HTTPException(status_code=400, detail=BAD_LOGIN)
     bound = _transitional_or_bound_login(login_id, password)
     if bound is not None:
-        return bound
+        return _with_host_session_cookie(request, bound)
     connection = connect()
     throttle = _client_key(request) + ":login:" + hashlib.sha256(login_id.lower().encode("utf-8")).hexdigest()[:16]
     try:
@@ -928,7 +929,7 @@ def login_account(request: Request, payload: dict[str, Any] = Body(default_facto
         token = _mint_opaque_session(connection, identity, limited=0)
         _clear_throttle(connection, throttle)
         connection.commit()
-        return {
+        body = {
             "ok": True,
             "token": token,
             "must_change_password": False,
@@ -938,12 +939,14 @@ def login_account(request: Request, payload: dict[str, Any] = Body(default_facto
             "roles": [str(row["role"] or "منسوب")],
             "name": "",
         }
+        return _with_host_session_cookie(request, body)
     finally:
         connection.close()
 
 
 @router.post("/api/accounts/password")
 def set_own_password(
+    request: Request,
     payload: dict[str, Any] = Body(default_factory=dict),
     x_session_token: str = Header(default=""),
 ):
@@ -999,7 +1002,7 @@ def set_own_password(
             pass
         token = _mint_opaque_session(connection, identity, limited=0)
         connection.commit()
-        return {
+        body = {
             "ok": True,
             "token": token,
             "must_change_password": False,
@@ -1009,6 +1012,7 @@ def set_own_password(
             "roles": [str(row["role"] or "منسوب")],
             "name": "",
         }
+        return _with_host_session_cookie(request, body)
     finally:
         connection.close()
 
@@ -1173,6 +1177,22 @@ ANON_PATHS = (
 )
 LIMITED_PASSWORD_PATH = "/api/accounts/password"
 PUBLIC_HTML_PATHS = ("/portal-register.html",)
+
+
+def _with_host_session_cookie(request: Request | None, body: dict[str, Any]) -> dict[str, Any] | JSONResponse:
+    """يربط كعكة الجلسة بمساعد المضيف إن وُجد — بلا استيراد app.py."""
+    token = str((body or {}).get("token") or "").strip()
+    if request is None or not token:
+        return body
+    import sys
+
+    host = sys.modules.get("Core_Engine.app")
+    attach = getattr(host, "_attach_session_cookie", None) if host is not None else None
+    if not callable(attach):
+        return body
+    response = JSONResponse(body)
+    attach(response, request, token)
+    return response
 
 
 def attach_host_gates() -> None:

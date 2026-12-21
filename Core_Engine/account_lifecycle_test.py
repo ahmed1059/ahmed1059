@@ -215,6 +215,7 @@ def main() -> int:
     eq_email = None
     try:
         acc.set_own_password(
+            _request("/api/accounts/password"),
             {
                 "password": "staff.one@moe.gov.sa",
                 "confirm": "staff.one@moe.gov.sa",
@@ -227,6 +228,7 @@ def main() -> int:
     _assert(errors, eq_email is not None and eq_email.status_code == 400, "password=email not rejected")
 
     set_ok = acc.set_own_password(
+        _request("/api/accounts/password"),
         {"password": "OwnPass99x", "confirm": "OwnPass99x", "activation_code": code},
         x_session_token=token,
     )
@@ -283,6 +285,7 @@ def main() -> int:
         {"login_id": "وسم-بلا-بريد", "activation_code": handle_code},
     )
     acc.set_own_password(
+        _request("/api/accounts/password"),
         {"password": "HandlePass9", "confirm": "HandlePass9", "activation_code": handle_code},
         x_session_token=str(handle_first.get("token") or ""),
     )
@@ -398,11 +401,22 @@ def main() -> int:
     _assert(errors, ("from " + host) not in life_src, "lifecycle imported host app")
     _assert(errors, "from Core_Engine import app" not in life_src, "lifecycle imported app module")
     _assert(errors, "attach_host_gates" in life_src, "host gate attach missing")
+    _assert(errors, "_with_host_session_cookie" in life_src, "session cookie attach missing")
+    _assert(errors, "_attach_session_cookie" in life_src, "host cookie helper not referenced")
+    _assert(errors, 'href="login.html">العودة</a>' in html.split('id="status-form"', 1)[-1].split("</form>", 1)[0], "follow-up tab missing return")
 
     dummy = type("Host", (), {})()
     dummy._API_ANON_OPEN = {"/api/login"}
     dummy._PASSWORD_OPEN = {"/api/login"}
     dummy._PUBLIC_STATIC_EXACT = {"/login.html"}
+
+    def fake_attach(response, request, token):
+        tok = str(token or "")
+        if tok:
+            response.set_cookie(key="saad_session", value=tok, httponly=True, samesite="lax", path="/")
+        return response
+
+    dummy._attach_session_cookie = fake_attach
     previous = sys.modules.get(host)
     sys.modules[host] = dummy
     try:
@@ -413,6 +427,62 @@ def main() -> int:
         _assert(errors, "/api/portal/register/options" in dummy._API_ANON_OPEN, "portal register options not attached")
         _assert(errors, "/api/accounts/password" in dummy._PASSWORD_OPEN, "limited password path not attached")
         _assert(errors, "/portal-register.html" in dummy._PUBLIC_STATIC_EXACT, "register html not public")
+        from fastapi import FastAPI
+
+        mini = FastAPI()
+        mini.include_router(acc.router)
+        body = json.dumps(
+            {"login_id": "principal.bound@moe.gov.sa", "password": "OwnerStable99x"}
+        ).encode("utf-8")
+        messages: list[dict] = []
+        sent = False
+
+        async def receive():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            messages.append(message)
+
+        import asyncio
+
+        asyncio.run(
+            mini(
+                {
+                    "type": "http",
+                    "asgi": {"version": "3.0"},
+                    "http_version": "1.1",
+                    "method": "POST",
+                    "scheme": "http",
+                    "path": "/api/accounts/login",
+                    "raw_path": b"/api/accounts/login",
+                    "query_string": b"",
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(body)).encode("ascii")),
+                    ],
+                    "client": ("127.0.0.1", 9),
+                    "server": ("isolated", 0),
+                },
+                receive,
+                send,
+            )
+        )
+        start = next((item for item in messages if item.get("type") == "http.response.start"), None)
+        raw = b"".join(item.get("body", b"") for item in messages if item.get("type") == "http.response.body")
+        status = start.get("status") if start else None
+        header_map = {
+            key.decode("latin1").lower(): value.decode("latin1")
+            for key, value in (start.get("headers") or [])
+        } if start else {}
+        cookie_header = header_map.get("set-cookie") or ""
+        text = raw.decode("utf-8", errors="ignore")
+        _assert(errors, status == 200, "http email login not 200")
+        _assert(errors, "saad_session=" in cookie_header, "http email login missing session cookie")
+        _assert(errors, "principal.bound@moe.gov.sa" not in text, "http email login leaked email")
     finally:
         if previous is None:
             sys.modules.pop(host, None)
