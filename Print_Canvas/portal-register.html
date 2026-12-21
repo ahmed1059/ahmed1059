@@ -28,11 +28,13 @@
             <div class="wash-board-sheet login-sheet login-sheet-wide">
                 <div class="login-card portal-gate">
                     <h2>التسجيل الذاتي</h2>
-                    <p class="gate-lead">رمز انضمام قصير العمر، ثم اعتماد المدير. بلا هوية وطنية.</p>
-                    <p class="reg-privacy-note">ملاحظة خصوصية: يُحفظ الحد الأدنى لاعتماد المدير في بيئة معزولة. لا هوية وطنية ولا جوال ولا بريد، ولا يُنشأ حساب قبل الموافقة.</p>
+                    <p class="gate-lead">تسجيل طوعي بموافقة صريحة. الحساب يبقى معلّقاً حتى يعتمد المدير. بلا سجل مدني.</p>
+                    <p class="reg-privacy-note">ملاحظة خصوصية: يُحفظ الحد الأدنى لاعتماد المدير في بيئة معزولة. لا هوية وطنية ولا أسماء شخصية على هذه الشاشة، ولا دخول قبل الموافقة.</p>
                     <div class="portal-gate-tabs" role="tablist" aria-label="نوع التسجيل">
                         <button type="button" class="portal-gate-tab is-active" role="tab" aria-selected="true" data-gate="student">طالب</button>
                         <button type="button" class="portal-gate-tab" role="tab" aria-selected="false" data-gate="teacher">معلم</button>
+                        <button type="button" class="portal-gate-tab" role="tab" aria-selected="false" data-gate="account">حساب منسوب</button>
+                        <button type="button" class="portal-gate-tab" role="tab" aria-selected="false" data-gate="activate">تفعيل الدخول</button>
                         <button type="button" class="portal-gate-tab" role="tab" aria-selected="false" data-gate="status">متابعة الطلب</button>
                     </div>
 
@@ -91,6 +93,38 @@
                         </div>
                     </form>
 
+                    <form id="account-form" class="portal-gate-panel" data-gate-panel="account" autocomplete="off">
+                        <label for="account-email">بريد مدرستي الرسمي</label>
+                        <input id="account-email" name="official_email" type="email" dir="ltr" maxlength="120" spellcheck="false" autocomplete="off">
+                        <p class="field-help">معرّف الدخول بعد اعتماد المدير. بلا سجل مدني، والبريد ليس كلمة المرور.</p>
+                        <label class="reg-check">
+                            <input id="account-consent" name="consent" type="checkbox" value="1">
+                            أوافق طوعاً على إنشاء حساب معلّق إلى أن يعتمد المدير يدوياً، وأقر بأنني لا أرسل سجلاً مدنياً.
+                        </label>
+                        <div class="login-actions login-actions-row">
+                            <button class="btn-unified-primary" type="submit">إرسال الطلب</button>
+                            <a class="btn-unified-secondary" href="login.html">العودة</a>
+                        </div>
+                    </form>
+
+                    <form id="activate-form" class="portal-gate-panel" data-gate-panel="activate" autocomplete="off">
+                        <label for="activate-login">بريد مدرستي الرسمي أو وسم الدخول</label>
+                        <input id="activate-login" name="login_id" type="text" dir="ltr" maxlength="120" spellcheck="false" autocomplete="off">
+                        <label for="activate-code">رمز التفعيل لمرة واحدة</label>
+                        <input id="activate-code" name="activation_code" type="text" dir="ltr" maxlength="16" spellcheck="false" autocomplete="off">
+                        <div id="activate-password-fields" hidden>
+                            <label for="activate-password">كلمة المرور الخاصة</label>
+                            <input id="activate-password" class="password-masked" type="text" autocomplete="off" spellcheck="false">
+                            <label for="activate-password-confirm">تأكيد كلمة المرور</label>
+                            <input id="activate-password-confirm" class="password-masked" type="text" autocomplete="off" spellcheck="false">
+                            <p class="field-help">ثمانية أحرف على الأقل، ولا تطابق البريد أو الوسم.</p>
+                        </div>
+                        <div class="login-actions login-actions-row">
+                            <button class="btn-unified-primary" id="activate-submit" type="submit">تفعيل وتعيين الكلمة</button>
+                            <a class="btn-unified-secondary" href="login.html">العودة</a>
+                        </div>
+                    </form>
+
                     <form id="status-form" class="portal-gate-panel" data-gate-panel="status" autocomplete="off">
                         <label for="status-receipt">رمز المتابعة</label>
                         <input id="status-receipt" name="receipt" type="text" dir="ltr" spellcheck="false">
@@ -108,6 +142,6 @@
             </div>
         </main>
     </div>
-    <script src="js/portal-register.js?v=r6"></script>
+    <script src="js/portal-register.js?v=r7"></script>
 </body>
 </html>

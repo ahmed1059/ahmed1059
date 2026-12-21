@@ -459,6 +459,20 @@
       });
   }
 
+  function showIssuedCode(code) {
+    var node = document.getElementById("aj-account-code");
+    if (!node) {
+      return;
+    }
+    if (!code) {
+      node.hidden = true;
+      node.textContent = "";
+      return;
+    }
+    node.hidden = false;
+    node.textContent = "رمز التفعيل لمرة واحدة (يُعرض هنا فقط، بلا إرسال بريد أو تلغرام): " + code;
+  }
+
   function loadAccounts() {
     jsonFetch("/api/session/accounts", { headers: authHeaders(), cache: "no-store" })
       .then(function (body) {
@@ -468,10 +482,35 @@
           var li = document.createElement("li");
           li.className = "aj-card";
           var title = document.createElement("p");
-          title.textContent = (item.name || "") + " — " + item.national_id;
+          var loginId = item.login_id || item.display || item.name || "";
+          title.textContent = loginId + (item.role ? " — " + item.role : "");
           var meta = document.createElement("p");
           meta.className = "aj-card-meta";
-          meta.textContent = (item.role || "") + (item.has_password ? " · كلمة مرور محفوظة" : " · بلا كلمة مرور") + (item.is_active ? " · نشط" : " · موقف");
+          meta.textContent = (item.status_ar || "") + (item.has_password ? " · كلمة خاصة محفوظة" : " · بانتظار كلمة خاصة") + (item.is_active ? " · نشط" : " · غير نشط");
+          if (item.status === "pending") {
+            var approve = document.createElement("button");
+            approve.type = "button";
+            approve.className = "aj-detail-btn";
+            approve.textContent = "اعتماد وإصدار رمز";
+            approve.addEventListener("click", function () {
+              jsonFetch("/api/accounts/admin/approve", {
+                method: "POST",
+                headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+                body: JSON.stringify({ account_key: item.account_key || item.national_id })
+              }).then(function (payload) {
+                showIssuedCode(payload.activation_code || "");
+                toast("اعتمد الحساب. الرمز يُعرض مرة واحدة.", "success");
+                loadAccounts();
+              }).catch(function (error) {
+                toast(error.message, "error");
+              });
+            });
+            li.appendChild(title);
+            li.appendChild(meta);
+            li.appendChild(approve);
+            list.appendChild(li);
+            return;
+          }
           var btn = document.createElement("button");
           btn.type = "button";
           btn.className = "aj-detail-btn";
@@ -480,7 +519,7 @@
             jsonFetch("/api/session/accounts/active", {
               method: "POST",
               headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
-              body: JSON.stringify({ national_id: item.national_id, is_active: !item.is_active })
+              body: JSON.stringify({ national_id: item.account_key || item.national_id, is_active: !item.is_active })
             }).then(loadAccounts).catch(function (error) {
               toast(error.message, "error");
             });
@@ -488,9 +527,9 @@
           var pick = document.createElement("button");
           pick.type = "button";
           pick.className = "aj-detail-btn aj-detail-btn-secondary";
-          pick.textContent = "كلمة المرور";
+          pick.textContent = "رمز تفعيل";
           pick.addEventListener("click", function () {
-            document.getElementById("aj-account-id").value = item.national_id;
+            document.getElementById("aj-account-id").value = item.login_id || item.account_key || "";
           });
           li.appendChild(title);
           li.appendChild(meta);
@@ -506,16 +545,34 @@
 
   function savePassword(event) {
     event.preventDefault();
-    jsonFetch("/api/users/password", {
+    jsonFetch("/api/accounts/admin/activation", {
       method: "POST",
       headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
       body: JSON.stringify({
-        national_id: document.getElementById("aj-account-id").value.trim(),
-        password: document.getElementById("aj-account-pass").value
+        login_id: document.getElementById("aj-account-id").value.trim()
       })
-    }).then(function () {
-      document.getElementById("aj-account-pass").value = "";
-      toast("عُدلت كلمة المرور.", "success");
+    }).then(function (payload) {
+      showIssuedCode(payload.activation_code || "");
+      toast("صدر رمز تفعيل لمرة واحدة.", "success");
+      loadAccounts();
+    }).catch(function (error) {
+      toast(error.message, "error");
+    });
+  }
+
+  function saveManual(event) {
+    event.preventDefault();
+    jsonFetch("/api/accounts/admin/manual", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+      body: JSON.stringify({
+        handle: document.getElementById("aj-account-handle").value.trim(),
+        role: document.getElementById("aj-account-role").value
+      })
+    }).then(function (payload) {
+      document.getElementById("aj-account-handle").value = "";
+      showIssuedCode(payload.activation_code || "");
+      toast("أُضيف الحساب يدوياً. الرمز يُعرض مرة واحدة.", "success");
       loadAccounts();
     }).catch(function (error) {
       toast(error.message, "error");
@@ -711,6 +768,11 @@
     if (passForm) {
       passForm.setAttribute("autocomplete", "off");
       passForm.addEventListener("submit", savePassword);
+    }
+    var manualForm = document.getElementById("aj-account-manual");
+    if (manualForm) {
+      manualForm.setAttribute("autocomplete", "off");
+      manualForm.addEventListener("submit", saveManual);
     }
     var permForm = document.getElementById("aj-perm-form");
     if (permForm) {

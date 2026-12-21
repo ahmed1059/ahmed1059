@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="css/fonts.css?v=font1">
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme-core.css?v=space2">
-    <link rel="stylesheet" href="css/login-opening.css?v=open6">
+    <link rel="stylesheet" href="css/login-opening.css?v=open10">
     <link rel="stylesheet" href="css/page-nav.css?v=nav2">
 </head>
 <body class="login-page login-opening">
@@ -38,33 +38,69 @@
                 <div class="login-card portal-gate">
                     <h2>تسجيل الدخول</h2>
                     <div class="portal-gate-tabs" role="tablist" aria-label="نوع الدخول">
-                        <button type="button" id="gate-tab-staff" class="portal-gate-tab is-active" role="tab" aria-selected="true" aria-controls="login-form" data-gate="staff">القيادة والمنسوبون</button>
+                        <button type="button" id="gate-tab-staff" class="portal-gate-tab is-active" role="tab" aria-selected="true" aria-controls="staff-login-panel" data-gate="staff">القيادة والمنسوبون</button>
                         <button type="button" id="gate-tab-student" class="portal-gate-tab" role="tab" aria-selected="false" aria-controls="student-login-form" tabindex="-1" data-gate="student">الطالب</button>
                         <button type="button" id="gate-tab-parent" class="portal-gate-tab" role="tab" aria-selected="false" aria-controls="parent-login-form" tabindex="-1" data-gate="parent">ولي الأمر</button>
                     </div>
 
-                    <form id="login-form" class="portal-gate-panel is-active" role="tabpanel" aria-labelledby="gate-tab-staff" data-gate-panel="staff" autocomplete="off">
-                        <p class="gate-lead">رقم السجل المدني وكلمة المرور.</p>
-
-                        <label for="national-id">رقم السجل المدني</label>
-                        <input id="national-id" name="national-id-masked" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="أدخل رقم السجل المدني">
-
-                        <label for="access-key">كلمة المرور</label>
-                        <input id="access-key" name="access-key" class="password-masked" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="كلمة المرور" readonly>
-
-                        <p id="trial-banner" class="login-badge" hidden></p>
-
-                        <div class="login-actions">
-                            <button class="btn-unified-primary" type="submit">الدخول إلى المنظومة</button>
+                    <div id="staff-login-panel" class="portal-gate-panel is-active" role="tabpanel" aria-labelledby="gate-tab-staff" data-gate-panel="staff">
+                    <form id="account-login-form" autocomplete="off">
+                        <p class="gate-lead">بريد مدرستي الرسمي هو معرّف الدخول. الحساب يبقى معلّقاً حتى يعتمد المدير، وأول دخول برمز تفعيل ثم كلمة خاصة ليست البريد.</p>
+                        <label for="account-login-id">بريد مدرستي الرسمي</label>
+                        <input id="account-login-id" name="login_id" type="text" inputmode="email" dir="ltr" maxlength="120" spellcheck="false" autocomplete="off" placeholder="بريد مدرستي الرسمي">
+                        <label for="account-login-secret">كلمة المرور أو رمز التفعيل لمرة واحدة</label>
+                        <input id="account-login-secret" name="account-access-key" class="password-masked" type="text" autocomplete="off" spellcheck="false">
+                        <p class="field-help">لا تُستخدم البريد كلمة مرور أولى. بعد الاعتماد يُدخل رمز التفعيل ثم تُعيَّن كلمة خاصة.</p>
+                        <div id="account-login-password-fields" hidden>
+                            <label for="account-login-new">كلمة المرور الخاصة</label>
+                            <input id="account-login-new" class="password-masked" type="text" autocomplete="off" spellcheck="false">
+                            <label for="account-login-new-again">تأكيد كلمة المرور</label>
+                            <input id="account-login-new-again" class="password-masked" type="text" autocomplete="off" spellcheck="false">
+                            <p class="field-help">ثمانية أحرف على الأقل، وتختلف عن البريد.</p>
                         </div>
-
-                        <p id="login-message" class="login-message" role="alert"></p>
-
-                        <section id="role-choice" class="role-choice" hidden>
-                            <h2 id="role-choice-name"></h2>
-                            <div id="role-choice-actions" class="role-choice-actions"></div>
-                        </section>
+                        <div class="login-actions login-actions-row">
+                            <button class="btn-unified-primary" type="submit">الدخول إلى المنظومة</button>
+                            <a class="btn-unified-secondary" href="portal-register.html">تسجيل طوعي</a>
+                        </div>
+                        <p id="account-login-message" class="login-message" role="alert"></p>
                     </form>
+                    <details class="login-register">
+                        <summary>تسجيل طوعي بحساب معلّق</summary>
+                        <form id="account-register-form" autocomplete="off">
+                            <p class="gate-lead">بريد مدرستي الرسمي مع موافقة صريحة. لا دخول قبل اعتماد المدير يدوياً، والبريد ليس كلمة المرور.</p>
+                            <label for="account-register-email">بريد مدرستي الرسمي</label>
+                            <input id="account-register-email" name="official_email" type="text" inputmode="email" dir="ltr" maxlength="120" spellcheck="false" autocomplete="off">
+                            <label class="reg-check">
+                                <input id="account-register-consent" name="consent" type="checkbox" value="1">
+                                أوافق طوعاً على إنشاء حساب معلّق حتى يعتمد المدير، بلا سجل مدني.
+                            </label>
+                            <div class="login-actions">
+                                <button class="btn-unified-primary" type="submit">إرسال طلب الحساب</button>
+                            </div>
+                            <p id="account-register-message" class="login-message" role="alert"></p>
+                            <p id="account-register-receipt" class="login-badge" hidden></p>
+                        </form>
+                    </details>
+                    <details class="login-legacy">
+                        <summary>دخول انتقالي لحساب قائم</summary>
+                        <form id="login-form" autocomplete="off">
+                            <p class="gate-lead">توافق مؤقت للحسابات القائمة فقط.</p>
+                            <label for="national-id">رقم السجل المدني</label>
+                            <input id="national-id" name="national-id-masked" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="أدخل رقم السجل المدني">
+                            <label for="access-key">كلمة المرور</label>
+                            <input id="access-key" name="access-key" class="password-masked" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="كلمة المرور" readonly>
+                            <p id="trial-banner" class="login-badge" hidden></p>
+                            <div class="login-actions">
+                                <button class="btn-unified-primary" type="submit">دخول الحساب القائم</button>
+                            </div>
+                            <p id="login-message" class="login-message" role="alert"></p>
+                            <section id="role-choice" class="role-choice" hidden>
+                                <h2 id="role-choice-name"></h2>
+                                <div id="role-choice-actions" class="role-choice-actions"></div>
+                            </section>
+                        </form>
+                    </details>
+                    </div>
 
                     <form id="student-login-form" class="portal-gate-panel" role="tabpanel" aria-labelledby="gate-tab-student" data-gate-panel="student" autocomplete="off">
                         <p class="gate-lead" id="student-gate-lead">البريد الوزاري وكلمة المرور. رقم الجوال هو الرقم المحفوظ مع هذا البريد، ويُستخدم عند تعيين كلمة المرور أول مرة فقط.</p>
@@ -137,6 +173,7 @@
     </div>
     <script src="js/national-id-mask.js?v=m1"></script>
     <script src="js/login.js?v=open16"></script>
+    <script src="js/account-login.js?v=a4"></script>
     <script src="js/portal-login.js?v=p3"></script>
     <script src="js/portal-directory-login.js?v=d3"></script>
 <script src="js/page-nav.js?v=nav1"></script>

@@ -122,10 +122,14 @@
     return payload;
   }
 
-  function postJson(url, payload) {
+  function postJson(url, payload, token) {
+    var headers = { "Content-Type": "application/json", Accept: "application/json" };
+    if (token) {
+      headers["X-Session-Token"] = token;
+    }
     return fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: headers,
       body: JSON.stringify(payload)
     }).then(function (response) {
       return response.json().then(function (body) {
@@ -243,6 +247,76 @@
         .then(function (body) {
           showMessage(body.status_ar || "غير متاح", true);
           showReceipt(receipt, body.status_ar);
+        })
+        .catch(function () {
+          showMessage("تعذر الاتصال.", false);
+        });
+    });
+  }
+
+  var accountForm = document.getElementById("account-form");
+  if (accountForm) {
+    accountForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var consent = document.getElementById("account-consent");
+      postJson("/api/accounts/register", {
+        official_email: westernDigits(document.getElementById("account-email").value || "").trim(),
+        consent: !!(consent && consent.checked)
+      })
+        .then(function (result) {
+          if (!result.ok) {
+            showMessage(detail(result.body), false);
+            return;
+          }
+          showMessage(result.body.status_ar || "أُرسل الطلب وهو معلّق حتى اعتماد المدير.", true);
+          showReceipt(result.body.follow_code || result.body.receipt, result.body.status_ar);
+        })
+        .catch(function () {
+          showMessage("تعذر الاتصال.", false);
+        });
+    });
+  }
+
+  var activateToken = "";
+  var activateForm = document.getElementById("activate-form");
+  if (activateForm) {
+    activateForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var loginId = (document.getElementById("activate-login").value || "").trim();
+      var code = westernDigits(document.getElementById("activate-code").value || "").trim().toUpperCase();
+      var pwdBox = document.getElementById("activate-password-fields");
+      var password = document.getElementById("activate-password");
+      var confirm = document.getElementById("activate-password-confirm");
+      if (activateToken && pwdBox && !pwdBox.hidden) {
+        postJson("/api/accounts/password", {
+          password: password ? password.value : "",
+          confirm: confirm ? confirm.value : "",
+          activation_code: code
+        }, activateToken)
+          .then(function (result) {
+            if (!result.ok) {
+              showMessage(detail(result.body), false);
+              return;
+            }
+            showMessage("عُيّنت كلمة المرور. يمكن الدخول بالبريد أو الوسم.", true);
+            activateToken = "";
+          })
+          .catch(function () {
+            showMessage("تعذر الاتصال.", false);
+          });
+        return;
+      }
+      postJson("/api/accounts/activate", { login_id: loginId, activation_code: code })
+        .then(function (result) {
+          if (!result.ok) {
+            showMessage(detail(result.body), false);
+            return;
+          }
+          activateToken = result.body.token || "";
+          if (pwdBox) {
+            pwdBox.hidden = false;
+          }
+          showMessage("الرمز صحيح. عيّن كلمة مرور خاصة بك الآن.", true);
         })
         .catch(function () {
           showMessage("تعذر الاتصال.", false);

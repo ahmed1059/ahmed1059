@@ -1381,19 +1381,35 @@
 
       <section id="view-accounts" class="aj-view" hidden>
         <h1>إدارة الحسابات</h1>
+        <p class="aj-lede">بريد رسمي فريد أو وسم بديل. الاعتماد يدوي قبل أول دخول برمز تفعيل لمرة واحدة.</p>
         <p class="aj-status" id="aj-accounts-status" role="status"></p>
-        <form class="aj-form" id="aj-account-pass-form" autocomplete="off">
-          <label class="aj-soft-label">رقم الهوية
-            <input id="aj-account-id" name="national_id" type="text" inputmode="numeric" autocomplete="off" required maxlength="20">
+        <form class="aj-form" id="aj-account-manual" autocomplete="off">
+          <label class="aj-soft-label">وسم الدخول لمن لا يملك بريداً رسمياً
+            <input id="aj-account-handle" name="handle" type="text" maxlength="40" autocomplete="off" required>
           </label>
-          <label class="aj-soft-label">كلمة مرور جديدة
-            <input id="aj-account-pass" name="access-key" class="password-masked" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" required minlength="4">
+          <label class="aj-soft-label">الدور
+            <select id="aj-account-role">
+              <option value="منسوب">منسوب</option>
+              <option value="معلم">معلم</option>
+              <option value="وكيل">وكيل</option>
+              <option value="مشرف زائر">مشرف زائر</option>
+            </select>
           </label>
           <div class="aj-detail-actions">
-            <button type="submit" class="aj-detail-btn">إعادة تعيين كلمة المرور</button>
+            <button type="submit" class="aj-detail-btn">إضافة يدوية وإصدار رمز</button>
             <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-home">العودة</a>
           </div>
         </form>
+        <form class="aj-form" id="aj-account-pass-form" autocomplete="off">
+          <label class="aj-soft-label">معرّف الدخول (بريد أو وسم)
+            <input id="aj-account-id" name="login_id" type="text" autocomplete="off" required maxlength="120">
+          </label>
+          <div class="aj-detail-actions">
+            <button type="submit" class="aj-detail-btn">إصدار رمز تفعيل جديد</button>
+            <a class="aj-detail-btn aj-detail-btn-secondary" href="#view-home">العودة</a>
+          </div>
+        </form>
+        <p class="aj-lede" id="aj-account-code" hidden></p>
         <ul class="aj-cards" id="aj-accounts-list"></ul>
       </section>
 
@@ -2024,7 +2040,7 @@
   <script src="js/app-journey-plan-111.js?v=aj175"></script>
   <script src="js/app-journey-env-evidence.js?v=aj136"></script>
   <script src="js/app-journey-pilot-support.js?v=aj1"></script>
-  <script src="js/app-journey-planning.js?v=aj128"></script>
+  <script src="js/app-journey-planning.js?v=aj129"></script>
   <script src="js/app-journey-committees.js?v=aj196"></script>
   <script src="js/app-journey-desk.js?v=aj119"></script>
   <script src="js/app-journey-students-lists.js?v=aj110"></script>

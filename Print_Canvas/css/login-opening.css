@@ -229,6 +229,30 @@ body.login-opening .field-help {
     font-size: 12px;
 }
 
+body.login-opening #account-login-form {
+    margin-top: 0;
+}
+
+body.login-opening .login-legacy,
+body.login-opening .login-register {
+    margin-top: 22px;
+    padding-top: 12px;
+    border-top: 1px solid var(--login-line);
+}
+
+body.login-opening .login-register summary,
+body.login-opening .login-legacy summary {
+    cursor: pointer;
+    color: #5c675f;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+body.login-opening .login-legacy #login-form,
+body.login-opening .login-register #account-register-form {
+    margin-top: 12px;
+}
+
 body.login-opening .login-card input,
 body.login-opening .login-card select {
     box-sizing: border-box;
@@ -247,6 +271,21 @@ body.login-opening .login-card select {
 body.login-opening .password-masked {
     -webkit-text-security: disc;
     text-security: disc;
+}
+
+body.login-opening .reg-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0 0;
+    color: #5c675f;
+    font-size: 13px;
+}
+
+body.login-opening .reg-check input {
+    width: auto;
+    height: auto;
+    margin-top: 4px;
 }
 
 body.login-opening .login-card input:focus,
@@ -346,6 +385,11 @@ body.login-opening .login-card .btn-unified-primary:disabled {
 }
 
 body.login-opening .login-card .btn-unified-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    box-sizing: border-box;
     border: 1px solid var(--login-brand);
     background: #ffffff;
     color: var(--login-brand);
