@@ -398,14 +398,119 @@
   hyphens: auto;
 }
 
-.aj-nafs-print-table th:nth-child(1),
-.aj-nafs-print-table td:nth-child(1) {
+.aj-nafs-print-table:not(.aj-nafs-plan-table) th:nth-child(1),
+.aj-nafs-print-table:not(.aj-nafs-plan-table) td:nth-child(1) {
   width: 12%;
 }
 
-.aj-nafs-print-table th:nth-child(3),
-.aj-nafs-print-table td:nth-child(3) {
+.aj-nafs-print-table:not(.aj-nafs-plan-table) th:nth-child(3),
+.aj-nafs-print-table:not(.aj-nafs-plan-table) td:nth-child(3) {
   width: 34%;
+}
+
+/* خطة المعالجة (نافس) — عشرة أعمدة، أفقي، بلا كسر حرف عربي */
+.aj-nafs-plan-print {
+  width: 100%;
+}
+
+.aj-nafs-plan-lead {
+  margin: 0 0 2mm;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.aj-nafs-plan-table {
+  table-layout: fixed !important;
+  width: 100% !important;
+  border-collapse: collapse !important;
+  border: 1px solid #005a53;
+  break-before: avoid;
+  page-break-before: avoid;
+}
+
+.aj-nafs-plan-table thead {
+  display: table-header-group !important;
+}
+
+.aj-nafs-plan-table tr {
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.aj-nafs-plan-table th,
+.aj-nafs-plan-table td {
+  border: 1px solid #005a53;
+  vertical-align: top;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  hyphens: none !important;
+  line-break: auto;
+  white-space: normal;
+  padding: 1.1mm 1.3mm !important;
+  font-size: 9.5px;
+  line-height: 1.35;
+}
+
+.aj-nafs-plan-table thead th {
+  background: #e7f6f1;
+  color: #0b5e56;
+  font-weight: 700;
+  text-align: center;
+}
+
+.aj-nafs-plan-table th:nth-child(1),
+.aj-nafs-plan-table td:nth-child(1) {
+  width: 8mm;
+  max-width: 10mm;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.aj-nafs-plan-table th:nth-child(2),
+.aj-nafs-plan-table td:nth-child(2) {
+  width: 18mm;
+}
+
+.aj-nafs-plan-table th:nth-child(3),
+.aj-nafs-plan-table td:nth-child(3) {
+  width: 22mm;
+}
+
+.aj-nafs-plan-table th:nth-child(4),
+.aj-nafs-plan-table td:nth-child(4),
+.aj-nafs-plan-table th:nth-child(5),
+.aj-nafs-plan-table td:nth-child(5),
+.aj-nafs-plan-table th:nth-child(6),
+.aj-nafs-plan-table td:nth-child(6) {
+  width: 18mm;
+  white-space: nowrap !important;
+  text-align: center;
+}
+
+.aj-nafs-plan-table th:nth-child(7),
+.aj-nafs-plan-table td:nth-child(7) {
+  width: 26mm;
+}
+
+.aj-nafs-plan-table th:nth-child(8),
+.aj-nafs-plan-table td:nth-child(8) {
+  width: 30%;
+  min-width: 52mm;
+}
+
+.aj-nafs-plan-table th:nth-child(9),
+.aj-nafs-plan-table td:nth-child(9) {
+  width: 32mm;
+}
+
+.aj-nafs-plan-table th:nth-child(10),
+.aj-nafs-plan-table td:nth-child(10) {
+  width: 28mm;
+}
+
+.pm-document.aj-nafs-plan-print-doc .pm-title {
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 #view-nafes .etec-code,

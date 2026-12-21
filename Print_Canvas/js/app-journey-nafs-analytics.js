@@ -264,7 +264,7 @@
       });
   }
 
-  function tableHtml(headers, rows) {
+  function tableHtml(headers, rows, extraClass) {
     var head = headers
       .map(function (h) {
         return "<th>" + escapeHtml(h) + "</th>";
@@ -289,8 +289,13 @@
         Math.max(headers.length, 1) +
         "\">لا بيانات محفوظة.</td></tr>";
     }
+    var klass =
+      "tpl-master-sheet tpl-data-table aj-nafs-print-table" +
+      (extraClass ? " " + extraClass : "");
     return (
-      "<table class=\"tpl-master-sheet tpl-data-table aj-nafs-print-table\" style=\"width:100%;border-collapse:collapse;font-size:10.5px;\">" +
+      "<table class=\"" +
+      klass +
+      "\" style=\"width:100%;border-collapse:collapse;font-size:10.5px;\">" +
       "<thead><tr>" +
       head +
       "</tr></thead><tbody>" +
@@ -1369,13 +1374,15 @@
         title: "خطة المعالجة ورفع نواتج التعلم (نافس)",
         kind: "document",
         fileName: "خطة_المعالجة_ورفع_نواتج_التعلم_نافس",
-        orientation: "portrait",
+        orientation: "landscape",
         multiPage: true,
         list: true,
+        frameClass: "aj-nafs-plan-print-doc",
         strictIdentity: true,
         school: SCHOOL_NAME,
         bodyHtml:
-          "<p class=\"tpl-p\">خطة معالجة مدرسية — " +
+          "<div class=\"aj-nafs-plan-print\">" +
+          "<p class=\"tpl-p aj-nafs-plan-lead\">خطة معالجة مدرسية — " +
           escapeHtml(meta.grade || "") +
           " · مقيدون " +
           escapeHtml(String(meta.enrolled || "—")) +
@@ -1397,8 +1404,10 @@
               "الجهة المنفذة",
               "زمن التنفيذ"
             ],
-            rows
-          ),
+            rows,
+            "aj-nafs-plan-table"
+          ) +
+          "</div>",
         signoff: true,
         maxColumns: 2,
         signatures: (signCols || []).slice(0, 2)
