@@ -1,0 +1,405 @@
+# اختبار معزول للتسجيل الذاتي — قاعدة مؤقتة، بلا 8060 وبلا school_1059.db.
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+LIVE = ROOT / "School_Data" / "school_1059.db"
+TEMP_DB = Path(tempfile.mkdtemp(prefix="preg-unit-")) / "isolated.db"
+os.environ["DATABASE_PATH"] = str(TEMP_DB)
+os.environ["PORTAL_REGISTRATION_DB"] = str(TEMP_DB)
+os.environ.pop("PORT", None)
+
+from fastapi import HTTPException
+from starlette.requests import Request
+
+from Core_Engine import portal_registration_api as preg
+
+FORBIDDEN_FILES = (
+    "Print_Canvas/js/erp-nav.js",
+    "Print_Canvas/js/erp-suite.js",
+    "Print_Canvas/dashboard.html",
+    "Print_Canvas/js/dashboard.js",
+    "Print_Canvas/js/official-frame-core.js",
+    "Core_Engine/app.py",
+    "School_Data/school_1059.db",
+)
+ADMIN_TOKEN = "preg-admin-token"
+STAFF_TOKEN = "preg-staff-token"
+HANDLES = {"student": "طالب-أ", "teacher": "معلم-ب"}
+
+
+def _sha(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _request(path: str = "/api/portal/register/student") -> Request:
+    return Request(
+        {
+            "type": "http",
+            "asgi": {"version": "3"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": path,
+            "raw_path": path.encode("ascii"),
+            "query_string": b"",
+            "headers": [],
+            "client": ("127.0.0.1", 9),
+            "server": ("isolated", 0),
+        }
+    )
+
+
+def _seed() -> None:
+    connection = preg.connect()
+    try:
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                national_id TEXT PRIMARY KEY,
+                name TEXT,
+                role TEXT,
+                password_hash TEXT,
+                is_active INTEGER DEFAULT 1
+            );
+            CREATE TABLE IF NOT EXISTS auth_sessions (
+                token TEXT PRIMARY KEY,
+                national_id TEXT,
+                created_at TEXT,
+                limited INTEGER DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS noor_students (national_id TEXT);
+            CREATE TABLE IF NOT EXISTS noor_staff (national_id TEXT);
+            CREATE TABLE IF NOT EXISTS portal_sessions (token TEXT);
+            """
+        )
+        created = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        connection.execute(
+            "INSERT INTO users(national_id, name, role, password_hash, is_active) VALUES ('1000000001', '', 'مدير المدرسة', '', 1)"
+        )
+        connection.execute(
+            "INSERT INTO users(national_id, name, role, password_hash, is_active) VALUES ('1000000002', '', 'معلم', '', 1)"
+        )
+        connection.execute(
+            "INSERT INTO auth_sessions(token, national_id, created_at, limited) VALUES (?, '1000000001', ?, 0)",
+            (ADMIN_TOKEN, created),
+        )
+        connection.execute(
+            "INSERT INTO auth_sessions(token, national_id, created_at, limited) VALUES (?, '1000000002', ?, 0)",
+            (STAFF_TOKEN, created),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def _issue(role: str) -> str:
+    payload = preg.issue_join_code({"role": role, "ttl_minutes": 30}, x_session_token=ADMIN_TOKEN)
+    code = str(payload.get("code") or "")
+    if not code:
+        raise AssertionError("plaintext code missing from one-time response")
+    return code
+
+
+def _expire_code(code: str) -> None:
+    digest = preg.hash_join_code(code)
+    past = (datetime.now(timezone.utc) - timedelta(minutes=2)).replace(microsecond=0).isoformat()
+    connection = preg.connect()
+    try:
+        connection.execute(
+            "UPDATE portal_join_codes SET expires_at = ? WHERE code_hash = ?",
+            (past, digest),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def _counts() -> dict[str, int]:
+    connection = preg.connect()
+    try:
+        out = {}
+        for name in ("noor_students", "noor_staff", "portal_sessions"):
+            out[name] = int(connection.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0])
+        return out
+    finally:
+        connection.close()
+
+
+def _audit_actions() -> list[str]:
+    connection = preg.connect()
+    try:
+        rows = connection.execute("SELECT action FROM portal_audit_log ORDER BY id").fetchall()
+        return [str(row[0]) for row in rows]
+    finally:
+        connection.close()
+
+
+def _code_hashes() -> list[str]:
+    connection = preg.connect()
+    try:
+        rows = connection.execute("SELECT code_hash FROM portal_join_codes").fetchall()
+        return [str(row[0]) for row in rows]
+    finally:
+        connection.close()
+
+
+def _status_body(receipt: str) -> dict:
+    response = preg.register_status(receipt=receipt)
+    return json.loads(response.body.decode("utf-8"))
+
+
+def _assert(errors: list[str], cond: bool, message: str) -> None:
+    if not cond:
+        errors.append(message)
+
+
+def _expect_http(errors: list[str], message: str, status: int, call):
+    try:
+        call()
+        errors.append(f"{message} did not raise")
+        return None
+    except HTTPException as error:
+        if error.status_code != status:
+            errors.append(f"{message} status {error.status_code}")
+        return error
+
+
+def main() -> int:
+    errors: list[str] = []
+    before = {path: _sha(ROOT / path) for path in FORBIDDEN_FILES if (ROOT / path).is_file()}
+    live_before = _sha(LIVE) if LIVE.is_file() else ""
+    _seed()
+
+    routes = {getattr(route, "path", "") for route in preg.router.routes}
+    for path in (
+        "/api/portal/register/student",
+        "/api/portal/register/teacher",
+        "/api/portal/register/status",
+        "/api/portal/register/admin/approve",
+        "/api/portal/register/admin/reject",
+    ):
+        _assert(errors, path in routes, f"missing route {path}")
+
+    _expect_http(errors, "admin list without session", 401, lambda: preg.list_requests(x_session_token=""))
+    _expect_http(errors, "non-principal list", 403, lambda: preg.list_requests(x_session_token=STAFF_TOKEN))
+
+    _expect_http(
+        errors,
+        "nid payload",
+        400,
+        lambda: preg.register_student(
+            _request(),
+            {"join_code": "ABCDEFGH", "handle": "طالب-أ", "national_id": "1000000003"},
+        ),
+    )
+
+    student_code = _issue("student")
+    guardian_code = _issue("guardian")
+    teacher_code = _issue("teacher")
+    expired_code = _issue("student")
+    _expire_code(expired_code)
+
+    hashes = _code_hashes()
+    for plaintext in (student_code, guardian_code, teacher_code, expired_code):
+        _assert(errors, plaintext not in hashes, "join code stored as plaintext")
+        _assert(errors, preg.hash_join_code(plaintext) in hashes, "join code hash missing")
+
+    expired_error = _expect_http(
+        errors,
+        "expired code",
+        400,
+        lambda: preg.register_student(
+            _request(),
+            {"join_code": expired_code, "handle": HANDLES["student"], "grade_label": "٣/١"},
+        ),
+    )
+    if expired_error is not None:
+        _assert(errors, preg.EXPIRED_CODE in str(expired_error.detail), "expired detail")
+
+    pending_student = preg.register_student(
+        _request(),
+        {"join_code": student_code, "handle": HANDLES["student"], "grade_label": "٣/١"},
+    )
+    student_receipt = str(pending_student.get("receipt") or "")
+    _assert(errors, pending_student.get("status") == "pending_guardian", "student not pending_guardian")
+
+    pending_error = _expect_http(
+        errors,
+        "pending activate",
+        403,
+        lambda: preg.activate_request({"receipt": student_receipt}),
+    )
+    if pending_error is not None:
+        _assert(errors, preg.UNAPPROVED in str(pending_error.detail), "pending detail")
+    _expect_http(
+        errors,
+        "approve before guardian",
+        409,
+        lambda: preg.approve_request({"receipt": student_receipt}, x_session_token=ADMIN_TOKEN),
+    )
+
+    unknown = _status_body("reg_unknown_token_value_xxx")
+    known = _status_body(student_receipt)
+    _assert(errors, set(unknown.keys()) == set(known.keys()), "status key enumeration")
+    _assert(errors, unknown.get("status") == "unknown", "unknown status")
+    _assert(errors, unknown.get("kind") == "", "unknown kind leaked")
+    _assert(errors, "items" not in unknown, "public status listed items")
+
+    guardian = preg.confirm_guardian(
+        _request(),
+        {"receipt": student_receipt, "join_code": guardian_code},
+    )
+    _assert(errors, guardian.get("status") == "pending_admin", "student not pending_admin")
+
+    approved_student = preg.approve_request({"receipt": student_receipt}, x_session_token=ADMIN_TOKEN)
+    _assert(errors, approved_student.get("status") == "approved", "student not approved")
+    student_ok = preg.activate_request({"receipt": student_receipt})
+    _assert(errors, student_ok.get("session") is False, "session issued before directory")
+
+    pending_teacher = preg.register_teacher(
+        _request(),
+        {"join_code": teacher_code, "handle": HANDLES["teacher"], "specialty_label": "رياضيات"},
+    )
+    teacher_receipt = str(pending_teacher.get("receipt") or "")
+    _assert(errors, pending_teacher.get("status") == "pending_admin", "teacher not pending_admin")
+    _expect_http(
+        errors,
+        "pending teacher activate",
+        403,
+        lambda: preg.activate_request({"receipt": teacher_receipt}),
+    )
+
+    preg.approve_request({"receipt": teacher_receipt}, x_session_token=ADMIN_TOKEN)
+    teacher_ok = preg.activate_request({"receipt": teacher_receipt})
+    _assert(errors, teacher_ok.get("ok") is True, "approved teacher activate")
+
+    reject_code = _issue("teacher")
+    reject_reg = preg.register_teacher(
+        _request(),
+        {"join_code": reject_code, "handle": "معلم-ج", "specialty_label": "علوم"},
+    )
+    reject_receipt = str(reject_reg.get("receipt") or "")
+    rejected = preg.reject_request({"receipt": reject_receipt}, x_session_token=ADMIN_TOKEN)
+    _assert(errors, rejected.get("status") == "rejected", "reject status")
+    _expect_http(
+        errors,
+        "rejected activate",
+        403,
+        lambda: preg.activate_request({"receipt": reject_receipt}),
+    )
+
+    revoked = preg.revoke_request({"receipt": teacher_receipt}, x_session_token=ADMIN_TOKEN)
+    _assert(errors, revoked.get("status") == "revoked", "revoke status")
+    _expect_http(
+        errors,
+        "revoked activate",
+        403,
+        lambda: preg.activate_request({"receipt": teacher_receipt}),
+    )
+
+    actions = _audit_actions()
+    for needed in ("request", "approve", "reject", "revoke", "guardian_confirm"):
+        _assert(errors, needed in actions, f"audit missing {needed}")
+    _assert(errors, actions.count("request") >= 3, "audit request count")
+    _assert(errors, actions.count("approve") >= 2, "audit approve count")
+    connection = preg.connect()
+    try:
+        try:
+            connection.execute("UPDATE portal_audit_log SET action = 'x' WHERE id = 1")
+            errors.append("audit update must abort")
+        except sqlite3.Error:
+            pass
+        blob = str(
+            connection.execute(
+                "SELECT receipt, action, actor_kind, actor_hash, detail_json FROM portal_audit_log"
+            ).fetchall()
+        )
+        for needle in ("1000000001", "1000000002"):
+            if needle in blob:
+                errors.append("audit stored directory identity")
+                break
+    finally:
+        connection.close()
+
+    counts = _counts()
+    for name, value in counts.items():
+        _assert(errors, value == 0, f"{name} grew to {value}")
+
+    locked = None
+    for _ in range(preg.MAX_ATTEMPTS):
+        locked = _expect_http(
+            errors,
+            "bad join code",
+            400,
+            lambda: preg.register_teacher(
+                _request(),
+                {"join_code": "NOTACODE", "handle": HANDLES["teacher"]},
+            ),
+        )
+    _expect_http(
+        errors,
+        "rate limit",
+        429,
+        lambda: preg.register_teacher(
+            _request(),
+            {"join_code": "NOTACODE", "handle": HANDLES["teacher"]},
+        ),
+    )
+    if locked is not None:
+        _assert(errors, preg.BAD_CODE in str(locked.detail), "bad code detail")
+
+    html = (ROOT / "Print_Canvas" / "portal-register.html").read_text(encoding="utf-8")
+    admin_html = (ROOT / "Print_Canvas" / "portal-register-admin.html").read_text(encoding="utf-8")
+    js = (ROOT / "Print_Canvas" / "js" / "portal-register.js").read_text(encoding="utf-8")
+    admin_js = (ROOT / "Print_Canvas" / "js" / "portal-register-admin.js").read_text(encoding="utf-8")
+    css = (ROOT / "Print_Canvas" / "css" / "portal-register.css").read_text(encoding="utf-8")
+    for blob, label in ((html, "html"), (admin_html, "admin-html"), (js, "js"), (admin_js, "admin-js"), (css, "css")):
+        _assert(errors, "localStorage" not in blob, f"{label} persists in the browser store")
+        _assert(errors, "doc-official-header" not in blob, f"{label} uses official header")
+    _assert(errors, 'dir="rtl"' in html and 'dir="rtl"' in admin_html, "rtl missing")
+    _assert(errors, "wash-board" in html, "register missing wash-board")
+    _assert(errors, "toEastern" in js and "٠١٢٣٤٥٦٧٨٩" in js, "eastern numerals missing")
+    _assert(errors, "العودة" in html and "العودة" in admin_html, "return button missing")
+    _assert(errors, "المملكة العربية السعودية" in html, "identity column missing")
+
+    app_py = (ROOT / "Core_Engine" / "app.py").read_text(encoding="utf-8")
+    _assert(errors, "portal_registration_api" not in app_py, "app.py was modified")
+    this_src = Path(__file__).read_text(encoding="utf-8")
+    host = "Core_Engine" + ".app"
+    _assert(errors, ("from " + host) not in this_src, "test imported the host app")
+    _assert(errors, ("import " + host) not in this_src, "test imported the host app module")
+
+    after = {path: _sha(ROOT / path) for path in FORBIDDEN_FILES if (ROOT / path).is_file()}
+    for path, digest in before.items():
+        _assert(errors, after.get(path) == digest, f"forbidden file changed {path}")
+    if live_before and LIVE.is_file() and _sha(LIVE) != live_before:
+        errors.append("live school_1059.db was written")
+    if TEMP_DB.resolve() == LIVE.resolve():
+        errors.append("test used live db path")
+
+    if errors:
+        print("FAIL")
+        for item in errors:
+            print(" -", item)
+        return 1
+    print("OK")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

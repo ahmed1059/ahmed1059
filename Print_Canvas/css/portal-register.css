@@ -1,0 +1,82 @@
+/* شاشات التسجيل الذاتي المعزولة — لا تلمس قالب الوثيقة الرسمية. */
+
+body.portal-register-page .login-board.wash-board {
+    align-items: flex-start;
+    overflow: auto;
+}
+
+body.portal-register-page .login-sheet-wide {
+    width: min(720px, 100%);
+    margin: 12px auto 32px;
+}
+
+body.portal-register-page .login-card .btn-unified-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
+body.portal-register-page .reg-group {
+    margin-top: 22px;
+}
+
+body.portal-register-page .reg-group h3 {
+    margin: 0 0 8px;
+    color: #0b5e56;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+body.portal-register-page .login-card label {
+    color: #5c675f;
+    font-size: 13px;
+}
+
+body.portal-register-page .reg-table-wrap {
+    overflow-x: auto;
+}
+
+body.portal-register-page .reg-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+body.portal-register-page .reg-table th,
+body.portal-register-page .reg-table td {
+    padding: 8px 6px;
+    border-bottom: 1px solid #e2e8e6;
+    text-align: right;
+}
+
+body.portal-register-page .reg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+body.portal-register-page .reg-actions button {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid #005a53;
+    background: #ffffff;
+    color: #0b5e56;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+body.portal-register-page .reg-actions button[data-act="approve"] {
+    background: #005a53;
+    color: #ffffff;
+}
+
+@media (max-width: 390px) {
+    body.portal-register-page .login-actions-row {
+        grid-template-columns: 1fr;
+    }
+}
