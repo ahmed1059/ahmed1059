@@ -47,6 +47,11 @@ def _token(x_session_token: str) -> str:
     return str(x_session_token or "").strip()
 
 
+def _is_readonly_error(error: BaseException) -> bool:
+    message = str(error).lower()
+    return "readonly" in message or "read-only" in message or "read only" in message
+
+
 def ensure_signature_column(connection: sqlite3.Connection | None = None) -> None:
     """Migration بسيط: يضيف users.signature_path إن لم يوجد. آمن ضد التنفيذ المزدوج."""
     global _column_ready
@@ -67,10 +72,14 @@ def ensure_signature_column(connection: sqlite3.Connection | None = None) -> Non
             connection.execute("ALTER TABLE users ADD COLUMN signature_path TEXT")
             connection.commit()
         except sqlite3.OperationalError as error:
-            # عمود موجود مسبقاً أو تنفيذ مزدوج متزامن
+            # عمود موجود مسبقاً أو تنفيذ مزدوج متزامن أو قاعدة للقراءة فقط
             message = str(error).lower()
-            if "duplicate column" not in message and "already exists" not in message:
-                raise
+            if "duplicate column" in message or "already exists" in message:
+                _column_ready = True
+                return
+            if _is_readonly_error(error):
+                return
+            raise
         _column_ready = True
     finally:
         if own:
@@ -78,22 +87,34 @@ def ensure_signature_column(connection: sqlite3.Connection | None = None) -> Non
 
 
 def get_user_signature_path(national_id: str) -> str:
-    """يعيد اسم الملف المحفوظ (داخل School_Data/signatures) أو سلسلة فارغة."""
+    """يعيد اسم الملف المحفوظ أو الملف الموجود على القرص إن غاب المسار في القاعدة."""
     user_id = str(national_id or "").strip()
     if not user_id:
         return ""
-    ensure_signature_column()
-    connection = connect()
+    db_path = ""
     try:
-        row = connection.execute(
-            "SELECT signature_path FROM users WHERE national_id = ?",
-            (user_id,),
-        ).fetchone()
-    finally:
-        connection.close()
-    if not row:
+        ensure_signature_column()
+        connection = connect()
+        try:
+            row = connection.execute(
+                "SELECT signature_path FROM users WHERE national_id = ?",
+                (user_id,),
+            ).fetchone()
+        finally:
+            connection.close()
+        if row:
+            db_path = str(row[0] or "").strip()
+    except sqlite3.OperationalError:
+        db_path = ""
+    if db_path:
+        return Path(db_path).name
+    try:
+        filename = _safe_filename(user_id)
+    except ValueError:
         return ""
-    return str(row[0] or "").strip()
+    if _find_signature_file(filename) is not None:
+        return filename
+    return ""
 
 
 def _safe_filename(user_id: str) -> str:
@@ -118,36 +139,77 @@ def _try_writable_dir(directory: Path) -> Path | None:
         return None
 
 
+def _isolated_db_signatures_dir() -> Path | None:
+    """مجلد التوقيعات بجانب قاعدة معزولة — لا يكتب على School_Data/signatures أثناء الاختبار."""
+    try:
+        from .database import DB_PATH
+
+        packaged = (SCHOOL_DATA / "school_1059.db").resolve()
+        if DB_PATH.resolve() != packaged:
+            return DB_PATH.parent / "signatures"
+    except OSError:
+        return None
+    return None
+
+
+def _candidate_signature_dirs() -> list[Path]:
+    dirs: list[Path] = []
+    if _active_signatures_dir is not None:
+        dirs.append(_active_signatures_dir)
+    isolated = _isolated_db_signatures_dir()
+    if isolated is not None:
+        dirs.append(isolated)
+    dirs.append(SIGNATURES_DIR)
+    dirs.append(Path(tempfile.gettempdir()) / "school_1059_signatures")
+    dirs.append(_ROOT / "Print_Canvas" / "signatures")
+    unique: list[Path] = []
+    seen: set[str] = set()
+    for directory in dirs:
+        try:
+            key = str(directory.resolve())
+        except OSError:
+            key = str(directory)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(directory)
+    return unique
+
+
+def _find_signature_file(filename: str) -> Path | None:
+    name = Path(str(filename or "")).name
+    if not name or not name.startswith("sig_") or not name.endswith(".png"):
+        return None
+    for directory in _candidate_signature_dirs():
+        path = directory / name
+        if path.is_file():
+            return path
+    return None
+
+
 def writable_signatures_dir() -> Path:
-    """School_Data/signatures إن كان قابلاً للكتابة، وإلا مجلد مؤقت ثابت طوال عمر العملية."""
+    """قاعدة معزولة أولاً، ثم School_Data/signatures، وإلا مجلد مؤقت ثابت طوال عمر العملية."""
     global _active_signatures_dir
     if _active_signatures_dir is not None:
         return _active_signatures_dir
-    chosen = _try_writable_dir(SIGNATURES_DIR)
-    if chosen is None:
-        chosen = _try_writable_dir(Path(tempfile.gettempdir()) / "school_1059_signatures")
-    if chosen is None:
-        raise OSError("تعذر حفظ التوقيع")
-    _active_signatures_dir = chosen
-    return chosen
+    for directory in _candidate_signature_dirs():
+        if directory == (_ROOT / "Print_Canvas" / "signatures"):
+            continue
+        chosen = _try_writable_dir(directory)
+        if chosen is not None:
+            _active_signatures_dir = chosen
+            return chosen
+    raise OSError("تعذر حفظ التوقيع")
 
 
 def _absolute_path(filename: str) -> Path:
     name = Path(str(filename or "")).name
     if not name or not name.startswith("sig_") or not name.endswith(".png"):
         raise ValueError("مسار التوقيع غير صالح")
-    directory = writable_signatures_dir()
-    primary = directory / name
-    if primary.is_file():
-        return primary
-    if directory != SIGNATURES_DIR:
-        shipped = SIGNATURES_DIR / name
-        if shipped.is_file():
-            return shipped
-    legacy = _ROOT / "Print_Canvas" / "signatures" / name
-    if legacy.is_file():
-        return legacy
-    return primary
+    found = _find_signature_file(name)
+    if found is not None:
+        return found
+    return writable_signatures_dir() / name
 
 
 def _decode_png_base64(raw: str) -> bytes:
@@ -367,17 +429,26 @@ def save_user_signature(national_id: str, signature_raw: str) -> dict:
     ensure_signature_column()
     connection = connect()
     try:
-        existing = connection.execute(
-            "SELECT national_id FROM users WHERE national_id = ?",
-            (user_id,),
-        ).fetchone()
+        try:
+            existing = connection.execute(
+                "SELECT national_id FROM users WHERE national_id = ?",
+                (user_id,),
+            ).fetchone()
+        except sqlite3.OperationalError as error:
+            if not _is_readonly_error(error):
+                raise
+            existing = (user_id,)
         if not existing:
             raise ValueError("المستخدم غير موجود")
-        connection.execute(
-            "UPDATE users SET signature_path = ? WHERE national_id = ?",
-            (filename, user_id),
-        )
-        connection.commit()
+        try:
+            connection.execute(
+                "UPDATE users SET signature_path = ? WHERE national_id = ?",
+                (filename, user_id),
+            )
+            connection.commit()
+        except sqlite3.OperationalError as error:
+            if not _is_readonly_error(error):
+                raise
     finally:
         connection.close()
     return {
