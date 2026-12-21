@@ -882,22 +882,7 @@ body.portal-student {
   padding-inline: 1px;
   white-space: nowrap;
 }
-.trap-ex .math-atom,
-.trap-tile .math-atom {
-  display: inline;
-  direction: ltr;
-  unicode-bidi: isolate-override;
-  white-space: nowrap;
-}
-.trap-ex .math-atom sup,
-.trap-tile .math-atom sup {
-  display: inline;
-  font-size: 0.72em;
-  line-height: 0;
-  vertical-align: super;
-  position: relative;
-  top: -0.55em;
-}
+/* مصائد: .math-atom وsup يرثان 855–884 — بلا isolate-override ولا line-height:0 ولا رفع مزدوج */
 .flip-master-btn {
   border: 0;
   border-radius: 999px;
@@ -2191,15 +2176,7 @@ body.theme-day .portal-top-gamer {
   padding-inline: 1px;
   white-space: nowrap;
 }
-.trap-ex sup,
-.trap-tile sup {
-  display: inline;
-  font-size: 0.72em;
-  line-height: 0;
-  vertical-align: super;
-  position: relative;
-  top: -0.55em;
-}
+/* .trap-ex / .trap-tile sup يرث .math-atom sup — بلا line-height:0 ولا رفع مزدوج */
 
 .trap-ex .frac,
 .trap-rationale .frac,
