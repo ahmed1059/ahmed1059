@@ -17,7 +17,10 @@ LIVE = ROOT / "School_Data" / "school_1059.db"
 TEMP_DB = Path(tempfile.mkdtemp(prefix="preg-unit-")) / "isolated.db"
 os.environ["DATABASE_PATH"] = str(TEMP_DB)
 os.environ["PORTAL_REGISTRATION_DB"] = str(TEMP_DB)
+os.environ["PORTAL_HMAC_SECRET"] = "preg-unit-session-hmac-32chars!!"
+os.environ["PORTAL_ALLOW_LOCAL_SECRET"] = "1"
 os.environ.pop("PORT", None)
+os.environ.pop("PORTAL_EVIDENCE_STORE", None)
 
 from fastapi import HTTPException
 from starlette.requests import Request
@@ -271,6 +274,56 @@ def main() -> int:
     _assert(errors, empty_items.get("teacher", {}).get("source") == "", "unset teacher source not empty")
     _assert(errors, empty_items.get("student", {}).get("code") == "", "unset student code not empty")
     _assert(errors, empty_items.get("teacher", {}).get("code") == "", "unset teacher code not empty")
+
+    original_shared = preg._effective_shared
+
+    def _boom_shared(_connection, _role):
+        raise sqlite3.OperationalError("no such table: portal_join_settings")
+
+    preg._effective_shared = _boom_shared
+    try:
+        listed_optional = preg.list_join_codes(x_session_token=ADMIN_TOKEN)
+    except HTTPException as error:
+        errors.append(f"optional join settings read {error.status_code}")
+        listed_optional = {}
+    finally:
+        preg._effective_shared = original_shared
+    _assert(errors, listed_optional.get("ok") is True, "optional join settings read dropped session")
+    optional_items = listed_optional.get("items") or []
+    _assert(errors, len(optional_items) == 2, "optional join settings items missing")
+    _assert(
+        errors,
+        all(item.get("configured") is False for item in optional_items),
+        "optional join settings still configured",
+    )
+
+    from Core_Engine.access import mint_session_token, parse_signed_session_token, session_user
+
+    signed_token = mint_session_token("1000000001", limited=0)
+    _assert(errors, bool(parse_signed_session_token(signed_token)), "signed admin token missing")
+    restore_conn = preg.connect()
+    try:
+        restore_conn.execute("DELETE FROM auth_sessions")
+        restore_conn.commit()
+        _assert(errors, bool(session_user(signed_token)), "signed session dropped without auth_sessions row")
+        try:
+            listed_signed = preg.list_join_codes(x_session_token=signed_token)
+        except HTTPException as error:
+            errors.append(f"signed session join codes {error.status_code}")
+            listed_signed = {}
+        _assert(errors, listed_signed.get("ok") is True, "signed session join codes not ok")
+        created = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        restore_conn.execute(
+            "INSERT INTO auth_sessions(token, national_id, created_at, limited) VALUES (?, '1000000001', ?, 0)",
+            (ADMIN_TOKEN, created),
+        )
+        restore_conn.execute(
+            "INSERT INTO auth_sessions(token, national_id, created_at, limited) VALUES (?, '1000000002', ?, 0)",
+            (STAFF_TOKEN, created),
+        )
+        restore_conn.commit()
+    finally:
+        restore_conn.close()
     public_before = json.dumps(preg.register_options(), ensure_ascii=False)
     for secret in (STUDENT_ENV, TEACHER_ENV, STUDENT_SET, TEACHER_SET, STUDENT_NEXT):
         _assert(errors, secret not in public_before, "public options leaked join code before env")
@@ -635,6 +688,7 @@ def main() -> int:
     _assert(errors, "doc-official-header" not in aj_html and "doc-official-header" not in aj_js, "journey uses official header")
     _assert(errors, "PORTAL_JOIN_CODE_STUDENT" in api_src and "PORTAL_JOIN_CODE_TEACHER" in api_src, "env names missing")
     _assert(errors, "portal_join_settings" in api_src, "settings table missing")
+    _assert(errors, "require_principal" in api_src, "admin session not using access.require_principal")
     _assert(errors, "SHARED_DEFAULT" not in api_src, "hardcoded shared default remains")
     _assert(errors, 'source": "default"' not in api_src and "source': 'default'" not in api_src, "default source branch remains")
     _assert(errors, 'id="aj-join-codes-form"' in aj_html, "signed-in join form missing")

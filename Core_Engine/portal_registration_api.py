@@ -288,18 +288,25 @@ def _hashes_match(left: str, right: str) -> bool:
 
 
 def _env_shared_plain(role: str) -> str:
-    name = shared_code_env_name(role)
-    if not name:
+    try:
+        name = shared_code_env_name(role)
+        if not name:
+            return ""
+        plain = normalize_join_code(os.environ.get(name) or "")
+        return plain if _plain_is_simple(plain) else ""
+    except (OSError, TypeError, ValueError, KeyError):
         return ""
-    plain = normalize_join_code(os.environ.get(name) or "")
-    return plain if _plain_is_simple(plain) else ""
 
 
 def _effective_shared(connection: sqlite3.Connection, role: str) -> dict[str, str] | None:
-    row = connection.execute(
-        "SELECT code_hash, code_plain FROM portal_join_settings WHERE role = ? LIMIT 1",
-        (role,),
-    ).fetchone()
+    row = None
+    try:
+        row = connection.execute(
+            "SELECT code_hash, code_plain FROM portal_join_settings WHERE role = ? LIMIT 1",
+            (role,),
+        ).fetchone()
+    except sqlite3.Error:
+        row = None
     if row is not None:
         plain = normalize_join_code(row["code_plain"] or "")
         digest = str(row["code_hash"] or "")
@@ -673,6 +680,19 @@ def _require_admin(x_session_token: str) -> dict[str, str]:
     token = str(x_session_token or "").strip()
     if not token:
         raise HTTPException(status_code=401, detail="لا جلسة")
+    try:
+        from .access import require_principal
+
+        user = require_principal(token)
+        return {
+            "actor_hash": hash_actor(str(user.get("id") or "")),
+            "role": str(user.get("role") or ""),
+        }
+    except PermissionError as error:
+        message = str(error)
+        if message != "لا جلسة":
+            status = 403 if message == "هذا الإجراء للمدير" else 401
+            raise HTTPException(status_code=status, detail=message) from error
     connection = connect()
     try:
         try:
@@ -1162,7 +1182,10 @@ def _admin_mutate(
 
 
 def _shared_code_item(connection: sqlite3.Connection, role: str) -> dict[str, Any]:
-    current = _effective_shared(connection, role)
+    try:
+        current = _effective_shared(connection, role)
+    except (sqlite3.Error, RuntimeError, OSError, TypeError, ValueError):
+        current = None
     return {
         "role": role,
         "role_ar": ROLE_AR[role],
@@ -1172,15 +1195,31 @@ def _shared_code_item(connection: sqlite3.Connection, role: str) -> dict[str, An
     }
 
 
+def _empty_shared_items() -> list[dict[str, Any]]:
+    return [
+        {
+            "role": role,
+            "role_ar": ROLE_AR[role],
+            "configured": False,
+            "source": "",
+            "code": "",
+        }
+        for role in SHARED_ROLES
+    ]
+
+
 @router.get("/api/portal/register/admin/codes")
 def list_join_codes(x_session_token: str = Header(default="")):
     _require_admin(x_session_token)
-    connection = connect()
     try:
-        items = [_shared_code_item(connection, role) for role in SHARED_ROLES]
-    finally:
-        connection.close()
-    return {"ok": True, "items": items}
+        connection = connect()
+        try:
+            items = [_shared_code_item(connection, role) for role in SHARED_ROLES]
+        finally:
+            connection.close()
+        return {"ok": True, "items": items}
+    except (sqlite3.Error, RuntimeError, OSError):
+        return {"ok": True, "items": _empty_shared_items()}
 
 
 @router.post("/api/portal/register/admin/codes")
