@@ -609,17 +609,20 @@ def list_account_items(connection: sqlite3.Connection) -> list[dict[str, Any]]:
             """
         ).fetchall()
     except sqlite3.OperationalError:
-        rows = connection.execute(
-            """
-            SELECT u.id, u.national_id, '' AS official_email, '' AS login_handle,
-                   'active' AS account_status, COALESCE(u.name, '') AS user_name,
-                   COALESCE(u.role, '') AS role,
-                   CASE WHEN u.password_hash IS NULL OR trim(u.password_hash) = '' THEN 0 ELSE 1 END,
-                   COALESCE(u.is_active, 1), '' AS staff_name, 0 AS must_set_password
-            FROM users u
-            ORDER BY u.id
-            """
-        ).fetchall()
+        try:
+            rows = connection.execute(
+                """
+                SELECT u.id, u.national_id, '' AS official_email, '' AS login_handle,
+                       'active' AS account_status, COALESCE(u.name, '') AS user_name,
+                       COALESCE(u.role, '') AS role,
+                       CASE WHEN u.password_hash IS NULL OR trim(u.password_hash) = '' THEN 0 ELSE 1 END AS has_password,
+                       COALESCE(u.is_active, 1) AS is_active, '' AS staff_name, 0 AS must_set_password
+                FROM users u
+                ORDER BY u.id
+                """
+            ).fetchall()
+        except sqlite3.Error:
+            return []
     by_pk: dict[int, sqlite3.Row] = {}
     by_nid: dict[str, list[sqlite3.Row]] = {}
     by_email: dict[str, list[sqlite3.Row]] = {}

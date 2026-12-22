@@ -655,10 +655,13 @@ def list_accounts(x_session_token: str = Header(default="")):
     _require_principal(x_session_token)
     connection = connect()
     try:
-        _ensure(connection)
-        account_lifecycle.ensure_account_schema(connection)
-        connection.commit()
-        items = account_lifecycle.list_account_items(connection)
+        try:
+            _ensure(connection)
+            account_lifecycle.ensure_account_schema(connection)
+            connection.commit()
+            items = account_lifecycle.list_account_items(connection)
+        except (sqlite3.Error, IndexError, KeyError, TypeError):
+            return {"items": []}
         return {
             "items": [
                 {

@@ -397,7 +397,10 @@ def main() -> int:
     _assert(errors, ("from " + host) not in this_src, "test imported the host app")
     planning = (ROOT / "Core_Engine" / "planning_session_api.py").read_text(encoding="utf-8")
     _assert(errors, "include_router(account_lifecycle.router)" in planning, "lifecycle router not mounted")
+    accounts_fn = planning.split("def list_accounts", 1)[-1].split("def set_account_active", 1)[0]
+    _assert(errors, "except (sqlite3.Error, IndexError, KeyError, TypeError)" in accounts_fn, "accounts list still fails closed on optional read")
     life_src = (ROOT / "Core_Engine" / "account_lifecycle_api.py").read_text(encoding="utf-8")
+    _assert(errors, "AS has_password" in life_src, "accounts fallback missing has_password alias")
     _assert(errors, ("from " + host) not in life_src, "lifecycle imported host app")
     _assert(errors, "from Core_Engine import app" not in life_src, "lifecycle imported app module")
     _assert(errors, "attach_host_gates" in life_src, "host gate attach missing")
@@ -488,6 +491,17 @@ def main() -> int:
             sys.modules.pop(host, None)
         else:
             sys.modules[host] = previous
+
+    staffless = acc.connect()
+    try:
+        staffless.execute("DROP TABLE IF EXISTS noor_staff")
+        staffless.commit()
+        items = acc.list_account_items(staffless)
+        _assert(errors, isinstance(items, list) and len(items) > 0, "accounts list without staff table failed")
+    except Exception as error:  # noqa: BLE001
+        errors.append("accounts optional staff read: " + type(error).__name__)
+    finally:
+        staffless.close()
 
     after = {path: _sha(ROOT / path) for path in FORBIDDEN_FILES if (ROOT / path).is_file()}
     for path, digest in before.items():
